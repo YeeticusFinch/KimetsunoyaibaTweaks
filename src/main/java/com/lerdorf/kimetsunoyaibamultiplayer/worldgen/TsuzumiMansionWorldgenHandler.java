@@ -7,6 +7,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -15,13 +16,12 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
-import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import net.minecraft.nbt.CompoundTag;
@@ -29,7 +29,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
 import java.util.HashSet;
-import java.util.List;
+import java.util.Iterator;
 import java.util.Optional;
 import java.util.Set;
 
@@ -48,55 +48,89 @@ public final class TsuzumiMansionWorldgenHandler {
         ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID, "tsuzumi_dark_oak_tree"));
     private static final int BLEND_RADIUS = 14;
     private static final int TREE_ATTEMPTS = 32;
+    private static final int HEADQUARTERS_PLACEMENTS_PER_TICK = 32;
     private static final Set<Long> PENDING_SITES = new HashSet<>();
+    private static final Set<Long> PENDING_HEADQUARTERS_CHUNKS = new HashSet<>();
+    private static final Set<HeadquartersChunk> PLACED_HEADQUARTERS_CHUNKS = new HashSet<>();
 
     private TsuzumiMansionWorldgenHandler() {
     }
 
-    /** Replays the large HQ piece for the chunk currently being loaded. */
+    /** Places generated HQ pieces after chunk generation has finished. */
     @net.minecraftforge.eventbus.api.SubscribeEvent
-    public static void onHeadquartersChunkLoad(ChunkEvent.Load event) {
-        try {
-            if (!(event.getLevel() instanceof ServerLevel level)
-                || level.dimension() != Level.OVERWORLD) {
-                return;
-            }
+    public static void repairHeadquartersWhenPlayerArrives(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
+            || player.level().isClientSide() || player.level().dimension() != Level.OVERWORLD
+            || player.tickCount % 20 != 0) {
+            return;
+        }
 
+        try {
+            ServerLevel level = player.serverLevel();
             Structure headquarters = level.registryAccess().registryOrThrow(Registries.STRUCTURE)
                 .get(HEADQUARTERS_ID);
             if (headquarters == null) {
                 return;
             }
 
-            ChunkPos chunkPos = event.getChunk().getPos();
+            // Covers chunks that were already loaded before this handler ran.
+            PENDING_HEADQUARTERS_CHUNKS.add(new ChunkPos(player.blockPosition()).toLong());
+            processPendingHeadquarters(level, headquarters);
+        } catch (Exception exception) {
+            System.err.println("[Headquarters] Error repairing generated structure: " + exception);
+        }
+    }
+
+    private static void processPendingHeadquarters(ServerLevel level, Structure headquarters) {
+        Iterator<Long> pending = PENDING_HEADQUARTERS_CHUNKS.iterator();
+        int placements = 0;
+        while (pending.hasNext() && placements < HEADQUARTERS_PLACEMENTS_PER_TICK) {
+            ChunkPos chunkPos = new ChunkPos(pending.next());
+            pending.remove();
+            placements++;
+
             BoundingBox chunkBox = new BoundingBox(
-                chunkPos.getMinBlockX(), level.getMinBuildHeight() + 1, chunkPos.getMinBlockZ(),
+                chunkPos.getMinBlockX(), level.getMinBuildHeight(), chunkPos.getMinBlockZ(),
                 chunkPos.getMaxBlockX(), level.getMaxBuildHeight() - 1, chunkPos.getMaxBlockZ());
             for (StructureStart start : level.structureManager().startsForStructure(
-                SectionPos.of(chunkPos, level.getMinSection()), headquarters)) {
+                net.minecraft.core.SectionPos.of(chunkPos, level.getMinSection()), headquarters)) {
                 if (start == null || !start.isValid() || !start.getBoundingBox().intersects(chunkBox)) {
                     continue;
                 }
 
-                List<StructurePiece> pieces = start.getPieces();
-                if (pieces.isEmpty()) {
+                HeadquartersChunk placement = new HeadquartersChunk(siteKey(start.getBoundingBox()), chunkPos.toLong());
+                if (PLACED_HEADQUARTERS_CHUNKS.contains(placement)) {
                     continue;
                 }
-                BoundingBox firstBox = pieces.get(0).getBoundingBox();
-                BlockPos placementAnchor = new BlockPos(
-                    firstBox.getCenter().getX(), firstBox.minY(), firstBox.getCenter().getZ());
-                for (StructurePiece piece : pieces) {
-                    if (piece instanceof PoolElementStructurePiece poolPiece
-                        && piece.getBoundingBox().intersects(chunkBox)) {
-                        poolPiece.place(level, level.structureManager(),
-                            level.getChunkSource().getGenerator(), level.random, chunkBox,
-                            placementAnchor, false);
-                    }
+
+                try {
+                    start.placeInChunk(level, level.structureManager(),
+                        level.getChunkSource().getGenerator(), level.random,
+                        chunkBox, start.getChunkPos());
+                    PLACED_HEADQUARTERS_CHUNKS.add(placement);
+                    System.out.println("[Headquarters] Placed headquarters chunk " + chunkPos
+                        + " for " + start.getBoundingBox());
+                } catch (Exception exception) {
+                    System.err.println("[Headquarters] Error placing chunk " + chunkPos + ": " + exception);
                 }
             }
-        } catch (Exception exception) {
-            System.err.println("[Headquarters] Error placing structure piece: " + exception);
         }
+    }
+
+    @net.minecraftforge.eventbus.api.SubscribeEvent
+    public static void clearHeadquartersRepairs(ServerStoppingEvent event) {
+        PENDING_HEADQUARTERS_CHUNKS.clear();
+        PLACED_HEADQUARTERS_CHUNKS.clear();
+    }
+
+    /** Queues only; structure lookup here can deadlock while a chunk is generating. */
+    @net.minecraftforge.eventbus.api.SubscribeEvent
+    public static void queueHeadquartersChunk(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel level)
+            || level.dimension() != Level.OVERWORLD) {
+            return;
+        }
+        PENDING_HEADQUARTERS_CHUNKS.add(event.getChunk().getPos().toLong());
     }
 
     // Structure lookup from ChunkEvent.Load can synchronously request neighboring chunks
@@ -266,6 +300,9 @@ public final class TsuzumiMansionWorldgenHandler {
 
     private static long siteKey(BoundingBox box) {
         return net.minecraft.core.BlockPos.asLong(box.minX(), box.minY(), box.minZ());
+    }
+
+    private record HeadquartersChunk(long site, long chunk) {
     }
 
     private static final class TsuzumiMansionSavedData extends SavedData {

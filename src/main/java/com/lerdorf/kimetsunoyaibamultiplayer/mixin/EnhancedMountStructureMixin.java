@@ -39,6 +39,11 @@ public class EnhancedMountStructureMixin {
     private static final ResourceKey<Structure> TSUZUMI_MANSION = ResourceKey.create(
             net.minecraft.core.registries.Registries.STRUCTURE,
             ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "tsuzumi_mansion"));
+    private static final ResourceKey<Structure> HEADQUARTERS = ResourceKey.create(
+            net.minecraft.core.registries.Registries.STRUCTURE,
+            ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "headquarters"));
+    private static final RandomSpreadStructurePlacement HEADQUARTERS_PLACEMENT =
+            new RandomSpreadStructurePlacement(50, 25, RandomSpreadType.LINEAR, 481927365);
 
     @Inject(method = "tryGenerateStructure", at = @At("HEAD"), cancellable = true)
     private void kimetsu$limitNatagumoStructures(StructureSet.StructureSelectionEntry entry,
@@ -51,6 +56,17 @@ public class EnhancedMountStructureMixin {
                     (ChunkGenerator) (Object) this,
                     randomState,
                     new RandomSpreadStructurePlacement(8, 4, RandomSpreadType.LINEAR, 733184921),
+                    seed,
+                    chunkPos)) {
+                cir.setReturnValue(false);
+            }
+            return;
+        }
+        if (HEADQUARTERS.equals(key)) {
+            if (!TsuzumiMansionCandidates.isPreferred(
+                    (ChunkGenerator) (Object) this,
+                    randomState,
+                    HEADQUARTERS_PLACEMENT,
                     seed,
                     chunkPos)) {
                 cir.setReturnValue(false);

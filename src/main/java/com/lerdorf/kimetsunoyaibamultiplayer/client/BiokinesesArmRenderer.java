@@ -44,8 +44,8 @@ public final class BiokinesesArmRenderer {
         KimetsunoyaibaMultiplayer.MODID, "textures/misc/biokineses_flesh.png");
     private static final RenderType ARM_RENDER_TYPE = RenderType.entityCutoutNoCull(FLESH_TEXTURE);
     private static final RenderType BONE_RENDER_TYPE = RenderType.entityCutoutNoCull(BONE_TEXTURE);
-    private static final int ARM_FLESH = 0x9E2634;
-    private static final int ARM_FLESH_HIGHLIGHT = 0xB53A48;
+    private static final int ARM_FLESH = 0x68131C;
+    private static final int ARM_FLESH_HIGHLIGHT = 0x7C1B28;
     private static final int BONE_TINT = 0xE2DCCF;
     private static final int SPIKE_WHITE = 0xF5F2E9;
     private static final int PATH_SEGMENTS = 24;
@@ -285,6 +285,7 @@ public final class BiokinesesArmRenderer {
                                             float au, float av, float bu, float bv, float cu, float cv) {
         previewVertex(a, SPIKE_WHITE, matrix, normal, buffer, au, av);
         previewVertex(b, SPIKE_WHITE, matrix, normal, buffer, bu, bv);
+        previewVertex(c, SPIKE_WHITE, matrix, normal, buffer, cu, cv);
         previewVertex(c, SPIKE_WHITE, matrix, normal, buffer, cu, cv);
     }
 
@@ -656,6 +657,7 @@ public final class BiokinesesArmRenderer {
                                      float au, float av, float bu, float bv, float cu, float cv) {
         vertex(a, color, level, cameraPosition, matrix, normal, buffer, au, av);
         vertex(b, color, level, cameraPosition, matrix, normal, buffer, bu, bv);
+        vertex(c, color, level, cameraPosition, matrix, normal, buffer, cu, cv);
         vertex(c, color, level, cameraPosition, matrix, normal, buffer, cu, cv);
     }
 

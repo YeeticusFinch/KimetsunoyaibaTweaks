@@ -181,6 +181,7 @@ public final class Biokineses {
     private static final double BLADES_WHIP_SWEEP_ANGLE = Math.toRadians(90.0D);
     private static final double BLADES_WHIP_ARC = 8.0D;
     private static final double BLADES_MAX_HORIZONTAL_SPEED = 0.08D;
+    private static final int BLADES_ROTATION_RELEASE_TICK = 15;
     private static final float BLADES_DAMAGE = 10.0F;
     private static final int MASSACRE_CLEANUP_TICK = 70;
     private static final int MASSACRE_RETRACTION_TICK = 54;
@@ -575,6 +576,10 @@ public final class Biokineses {
 
     private static void maintainBladesMovement(LivingEntity entity, float lockedYaw, float lockedPitch) {
         MovementHelper.setRotation(entity, lockedYaw, lockedPitch);
+        maintainBladesMovementSpeed(entity);
+    }
+
+    private static void maintainBladesMovementSpeed(LivingEntity entity) {
         Vec3 up = GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
         Vec3 velocity = CombatGravityFrame.velocity(entity);
         double verticalSpeed = velocity.dot(up);
@@ -773,7 +778,11 @@ public final class Biokineses {
                         cleanupForm(entity);
                         return;
                     }
-                    maintainBladesMovement(entity, lockedYaw, lockedPitch);
+                    if (tick < BLADES_ROTATION_RELEASE_TICK) {
+                        maintainBladesMovement(entity, lockedYaw, lockedPitch);
+                    } else {
+                        maintainBladesMovementSpeed(entity);
+                    }
                     Vec3 currentCenter = shockwaveCenter(entity);
                     Vec3 currentUp = GravityDirectionHelper.localToWorld(entity,
                         new Vec3(0.0D, 1.0D, 0.0D)).normalize();
@@ -810,7 +819,7 @@ public final class Biokineses {
                             }
                         }
                     }
-                    if (tick == 15) {
+                    if (tick == BLADES_ROTATION_RELEASE_TICK) {
                         spawnBloodLanceFan(serverLevel, entity, currentCenter, currentForward, currentUp,
                             10, 0.5D, Math.toRadians(2.0D), BLADES_DAMAGE);
                         for (int index = -2; index <= 3; index++) {
