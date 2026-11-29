@@ -8,14 +8,6 @@
 				"body": {
 					"rotation": [0, 0, 0]
 				},
-				"head": {
-					"rotation": {
-						"0.0": {
-							"post": [0, 0, 0],
-							"lerp_mode": "catmullrom"
-						}
-					}
-				},
 				"right_arm": {
 					"rotation": {
 						"0.0": {

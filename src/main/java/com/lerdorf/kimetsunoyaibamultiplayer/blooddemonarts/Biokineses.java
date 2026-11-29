@@ -158,9 +158,11 @@ public final class Biokineses {
     private static final float FORCED_TRANSITION_DAMAGE = 30.0F;
     private static final int FORCED_TRANSITION_DEBUFF_TICKS = 200;
     private static final double FORCED_TRANSITION_RANGE = 80.0D;
-    private static final double FORCED_TRANSITION_VINE_SPEED = 2.0D;
+    private static final double FORCED_TRANSITION_VINE_SPEED = 3.0D;
     private static final double FORCED_TRANSITION_VINE_WIDTH = 0.75D;
     private static final double FORCED_TRANSITION_SLITHER_AMPLITUDE = 0.9D;
+    private static final double FORCED_TRANSITION_ARM_STEM_LENGTH = 0.9D;
+    private static final int FORCED_TRANSITION_PATH_SEGMENTS = 14;
     private static final int SHOCKWAVE_CHARGE_END_TICK = 12;
     private static final int SHOCKWAVE_BLAST_END_TICK = 26;
     private static final int SHOCKWAVE_CLEANUP_TICK = 30;
@@ -774,8 +776,8 @@ public final class Biokineses {
                 public void run() {
                     if (!entity.isAlive()) {
                         discardBoneWhips(whips, true);
-                        setModelVariant(entity, 0);
                         cleanupForm(entity);
+                        setModelVariant(entity, 2);
                         return;
                     }
                     if (tick < BLADES_ROTATION_RELEASE_TICK) {
@@ -831,8 +833,8 @@ public final class Biokineses {
                     // so the last callback for a 30-tick duration is tick 29.
                     if (tick == BLADES_CLEANUP_TICK - 1) {
                         retractBladesWhips(whips, entity);
-                        setModelVariant(entity, 0);
                         cleanupForm(entity);
+                        setModelVariant(entity, 2);
                     }
                     tick++;
                 }
@@ -1958,6 +1960,7 @@ public final class Biokineses {
                 vines.add(vine);
             }
             GuardStateHelper.setGuardState(entity, FORCED_TRANSITION_DAMAGE, formId, true);
+            AnimationHelper.playAnimation(entity, "right_arm_forward", FORCED_TRANSITION_END_TICK);
 
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
@@ -1965,7 +1968,6 @@ public final class Biokineses {
                  private int latchTick = -1;
                  private boolean outcomeResolved;
                  private Vec3 endpoint;
-                 private final List<Vec3> traversedPath = new ArrayList<>();
 
                 @Override
                 public void run() {
@@ -1977,23 +1979,19 @@ public final class Biokineses {
 
                     if (tick <= 40) {
                         limitMovement(entity, 0.5D);
-                        AnimationHelper.playAnimation(entity, "right_arm_forward", 2);
                         Vec3 start = forcedTransitionArmPosition(entity);
-                         Vec3 targetPoint = selectedTarget == null
-                             ? start : forcedTransitionTargetPoint(selectedTarget);
+                        Vec3 targetPoint = selectedTarget == null
+                            ? start : forcedTransitionTargetPoint(selectedTarget);
 
-                         if (traversedPath.isEmpty()) {
-                             traversedPath.add(start);
-                             endpoint = start;
-                         } else {
-                             traversedPath.set(0, start);
-                         }
+                        if (endpoint == null) {
+                            endpoint = start;
+                        }
 
                          if (latchedTarget == null) {
                              endpoint = forcedTransitionNextEndpoint(endpoint, targetPoint, entity, tick);
-                             traversedPath.add(endpoint);
                              if (!vines.isEmpty() && vines.get(0).isAlive()) {
-                                 vines.get(0).updateTransition(start, endpoint, traversedPath);
+                                 vines.get(0).updateTransition(start, endpoint,
+                                     forcedTransitionPath(start, endpoint, entity, tick));
                              }
                             LivingEntity hit = findForcedTransitionHit(serverLevel, entity, start, endpoint,
                                 selectedTarget == null ? null : selectedTarget.entity);
@@ -2004,12 +2002,10 @@ public final class Biokineses {
                         } else {
                              Vec3 attachedPoint = latchedTarget.position()
                                  .add(0.0D, latchedTarget.getBbHeight() * 0.5D, 0.0D);
-                             if (!traversedPath.isEmpty()) {
-                                 traversedPath.set(traversedPath.size() - 1, attachedPoint);
+                              if (!vines.isEmpty() && vines.get(0).isAlive()) {
+                                  vines.get(0).updateTransition(start, attachedPoint,
+                                      forcedTransitionPath(start, attachedPoint, entity, tick));
                              }
-                             if (!vines.isEmpty() && vines.get(0).isAlive()) {
-                                 vines.get(0).updateTransition(start, attachedPoint, traversedPath);
-                            }
                             int attachedTicks = tick - latchTick;
                             if (attachedTicks >= 0 && attachedTicks < FORCED_TRANSITION_LATCH_TICKS
                                 && attachedTicks % FORCED_TRANSITION_DAMAGE_INTERVAL == 0) {
@@ -2022,9 +2018,10 @@ public final class Biokineses {
                         }
                      } else if (tick == FORCED_TRANSITION_END_TICK) {
                          discardVines(vines);
-                         AnimationHelper.stopAnimation(entity, "right_arm_forward");
-                         AnimationHelper.playAnimation(entity, "kimetsunoyaiba:cancel", 1);
                          cleanupForm(entity);
+                         // cleanupForm stops the held pose; play cancel afterward so
+                         // the cancel animation is not removed by that stop packet.
+                         AnimationHelper.playAnimation(entity, "kimetsunoyaiba:cancel", 1);
                      }
 
                     tick++;
@@ -2323,10 +2320,53 @@ public final class Biokineses {
         // right-arm anchor on the server, recalculated while the user moves.
         Vec3 head = CombatGravityFrame.eye(entity);
         Vec3 forward = CombatGravityFrame.look(entity).normalize();
-        Vec3 right = forward.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 right = new Vec3(0.0D, 1.0D, 0.0D).cross(forward).normalize();
         Vec3 localArm = head.add(0.0D, -0.4D, 0.0D)
             .add(right.scale(0.3D)).add(forward.scale(0.2D));
         return CombatGravityFrame.world(localArm);
+    }
+
+    private static List<Vec3> forcedTransitionPath(Vec3 start, Vec3 endpoint,
+                                                    LivingEntity owner, int tick) {
+        Vec3 forward = CombatGravityFrame.world(CombatGravityFrame.look(owner)).normalize();
+        if (forward.lengthSqr() < 1.0E-8D) {
+            forward = new Vec3(0.0D, 0.0D, 1.0D);
+        }
+        Vec3 up = CombatGravityFrame.world(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 right = up.cross(forward);
+        if (right.lengthSqr() < 1.0E-8D) {
+            right = new Vec3(1.0D, 0.0D, 0.0D);
+        } else {
+            right = right.normalize();
+        }
+
+        double distance = start.distanceTo(endpoint);
+        double stemLength = Math.min(FORCED_TRANSITION_ARM_STEM_LENGTH,
+            Math.max(0.15D, distance * 0.35D));
+        Vec3 stemEnd = start.add(forward.scale(stemLength));
+        Vec3 toEndpoint = endpoint.subtract(stemEnd);
+        Vec3 control = stemEnd.add(forward.scale(Math.min(1.5D, distance * 0.25D)))
+            .add(toEndpoint.scale(0.35D));
+        double phase = owner.getId() * 0.37D;
+
+        List<Vec3> path = new ArrayList<>(FORCED_TRANSITION_PATH_SEGMENTS + 1);
+        path.add(start);
+        path.add(stemEnd);
+        for (int index = 2; index <= FORCED_TRANSITION_PATH_SEGMENTS; index++) {
+            double progress = (index - 1.0D) / (FORCED_TRANSITION_PATH_SEGMENTS - 1.0D);
+            double inverse = 1.0D - progress;
+            Vec3 point = stemEnd.scale(inverse * inverse)
+                .add(control.scale(2.0D * inverse * progress))
+                .add(endpoint.scale(progress * progress));
+            double envelope = Math.sin(progress * Math.PI);
+            double sideWave = Math.sin(tick * 0.72D + progress * 8.0D + phase)
+                * 0.35D * envelope;
+            double upWave = Math.cos(tick * 0.54D + progress * 6.0D + phase)
+                * 0.18D * envelope;
+            path.add(point.add(right.scale(sideWave)).add(up.scale(upWave)));
+        }
+        path.set(path.size() - 1, endpoint);
+        return path;
     }
 
     private static Vec3 forcedTransitionTargetPoint(TransitionTarget target) {

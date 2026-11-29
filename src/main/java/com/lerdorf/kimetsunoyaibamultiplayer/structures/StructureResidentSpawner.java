@@ -13,6 +13,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -115,6 +117,9 @@ public class StructureResidentSpawner {
                 Entity doma = domaType.create(level);
                 if (doma != null) {
                     BlockPos spawn = findSpawnablePosition(level, center);
+                    if (spawn == null) {
+                        return;
+                    }
                     doma.moveTo(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5, level.random.nextFloat() * 360F, 0);
                     level.addFreshEntity(doma);
                     lastSpawnTime.put(key, now);
@@ -135,17 +140,23 @@ public class StructureResidentSpawner {
     }
 
     private static BlockPos findSpawnablePosition(ServerLevel level, BlockPos origin) {
-        // Simple search: try center, then small offsets
+        // Never synchronously load/generate chunks from EntityJoinLevelEvent.
         int[] offsets = {0, 1, -1, 2, -2, 3, -3};
         for (int dx : offsets) {
             for (int dz : offsets) {
-                BlockPos p = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                        origin.offset(dx, 0, dz));
-                if (p.getY() > level.getMinBuildHeight()) {
-                    return p;
+                BlockPos column = origin.offset(dx, 0, dz);
+                ChunkAccess chunk = level.getChunkSource().getChunkNow(column.getX() >> 4, column.getZ() >> 4);
+                if (chunk == null) {
+                    continue;
+                }
+                int localX = column.getX() & 15;
+                int localZ = column.getZ() & 15;
+                int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, localX, localZ);
+                if (y > level.getMinBuildHeight()) {
+                    return new BlockPos(column.getX(), y, column.getZ());
                 }
             }
         }
-        return origin;
+        return null;
     }
 }

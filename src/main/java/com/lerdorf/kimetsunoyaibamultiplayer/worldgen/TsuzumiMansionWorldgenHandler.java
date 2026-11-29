@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -49,6 +50,7 @@ public final class TsuzumiMansionWorldgenHandler {
     private static final int BLEND_RADIUS = 14;
     private static final int TREE_ATTEMPTS = 32;
     private static final int HEADQUARTERS_PLACEMENTS_PER_TICK = 32;
+    private static final int HEADQUARTERS_TREE_CLEARANCE = 48;
     private static final Set<Long> PENDING_SITES = new HashSet<>();
     private static final Set<Long> PENDING_HEADQUARTERS_CHUNKS = new HashSet<>();
     private static final Set<HeadquartersChunk> PLACED_HEADQUARTERS_CHUNKS = new HashSet<>();
@@ -83,11 +85,17 @@ public final class TsuzumiMansionWorldgenHandler {
 
     private static void processPendingHeadquarters(ServerLevel level, Structure headquarters) {
         Iterator<Long> pending = PENDING_HEADQUARTERS_CHUNKS.iterator();
+        Set<Long> structureChunks = new HashSet<>();
         int placements = 0;
         while (pending.hasNext() && placements < HEADQUARTERS_PLACEMENTS_PER_TICK) {
             ChunkPos chunkPos = new ChunkPos(pending.next());
             pending.remove();
             placements++;
+
+            if (!level.isLoaded(new BlockPos(chunkPos.getMinBlockX(), level.getMinBuildHeight(),
+                chunkPos.getMinBlockZ()))) {
+                continue;
+            }
 
             BoundingBox chunkBox = new BoundingBox(
                 chunkPos.getMinBlockX(), level.getMinBuildHeight(), chunkPos.getMinBlockZ(),
@@ -98,15 +106,18 @@ public final class TsuzumiMansionWorldgenHandler {
                     continue;
                 }
 
+                queueHeadquartersChunks(structureChunks, start.getBoundingBox());
                 HeadquartersChunk placement = new HeadquartersChunk(siteKey(start.getBoundingBox()), chunkPos.toLong());
                 if (PLACED_HEADQUARTERS_CHUNKS.contains(placement)) {
                     continue;
                 }
 
                 try {
+                    prepareHeadquartersChunk(level, start.getBoundingBox(), chunkBox);
                     start.placeInChunk(level, level.structureManager(),
                         level.getChunkSource().getGenerator(), level.random,
                         chunkBox, start.getChunkPos());
+                    removeHeadquartersTrees(level, start.getBoundingBox(), chunkBox);
                     PLACED_HEADQUARTERS_CHUNKS.add(placement);
                     System.out.println("[Headquarters] Placed headquarters chunk " + chunkPos
                         + " for " + start.getBoundingBox());
@@ -115,6 +126,117 @@ public final class TsuzumiMansionWorldgenHandler {
                 }
             }
         }
+        PENDING_HEADQUARTERS_CHUNKS.addAll(structureChunks);
+    }
+
+    private static void queueHeadquartersChunks(Set<Long> target, BoundingBox box) {
+        int minChunkX = net.minecraft.core.SectionPos.blockToSectionCoord(box.minX());
+        int maxChunkX = net.minecraft.core.SectionPos.blockToSectionCoord(box.maxX());
+        int minChunkZ = net.minecraft.core.SectionPos.blockToSectionCoord(box.minZ());
+        int maxChunkZ = net.minecraft.core.SectionPos.blockToSectionCoord(box.maxZ());
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                target.add(ChunkPos.asLong(chunkX, chunkZ));
+            }
+        }
+    }
+
+    private static void prepareHeadquartersChunk(ServerLevel level, BoundingBox structureBox,
+                                                 BoundingBox chunkBox) {
+        int groundY = structureBox.minY() - 1;
+        int minX = Math.max(structureBox.minX(), chunkBox.minX());
+        int maxX = Math.min(structureBox.maxX(), chunkBox.maxX());
+        int minZ = Math.max(structureBox.minZ(), chunkBox.minZ());
+        int maxZ = Math.min(structureBox.maxZ(), chunkBox.maxZ());
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                clearHeadquartersVegetation(level, structureBox, x, z, groundY);
+
+                int surfaceY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+                if (surfaceY > groundY) {
+                    for (int y = groundY + 1; y <= surfaceY; y++) {
+                        level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                    }
+                } else if (surfaceY < groundY) {
+                    for (int y = surfaceY + 1; y <= groundY; y++) {
+                        level.setBlock(new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState(), 3);
+                    }
+                }
+                level.setBlock(new BlockPos(x, groundY, z), Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+            }
+        }
+    }
+
+    private static void clearHeadquartersVegetation(ServerLevel level, BoundingBox structureBox,
+                                                    int x, int z, int groundY) {
+        int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1;
+        int minY = Math.max(level.getMinBuildHeight(), groundY - 2);
+        int maxY = Math.min(level.getMaxBuildHeight() - 1,
+            Math.max(structureBox.maxY() + HEADQUARTERS_TREE_CLEARANCE,
+                surfaceY + HEADQUARTERS_TREE_CLEARANCE));
+        for (int y = minY; y <= maxY; y++) {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (isHeadquartersVegetation(level.getBlockState(pos))) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+    }
+
+    private static boolean isHeadquartersVegetation(BlockState state) {
+        return state.is(BlockTags.LEAVES)
+            || state.is(BlockTags.LOGS)
+            || state.is(BlockTags.FLOWERS)
+            || state.is(BlockTags.SAPLINGS)
+            || state.is(Blocks.GRASS)
+            || state.is(Blocks.TALL_GRASS)
+            || state.is(Blocks.FERN)
+            || state.is(Blocks.LARGE_FERN)
+            || state.is(Blocks.DEAD_BUSH)
+            || state.is(Blocks.VINE)
+            || state.is(Blocks.SWEET_BERRY_BUSH);
+    }
+
+    private static void removeHeadquartersTrees(ServerLevel level, BoundingBox structureBox,
+                                                BoundingBox chunkBox) {
+        int minX = Math.max(structureBox.minX(), chunkBox.minX());
+        int maxX = Math.min(structureBox.maxX(), chunkBox.maxX());
+        int minZ = Math.max(structureBox.minZ(), chunkBox.minZ());
+        int maxZ = Math.min(structureBox.maxZ(), chunkBox.maxZ());
+        int minY = Math.max(level.getMinBuildHeight(), structureBox.minY());
+        int maxY = Math.min(level.getMaxBuildHeight() - 1, structureBox.maxY() + HEADQUARTERS_TREE_CLEARANCE);
+        Set<Long> treeColumns = new HashSet<>();
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int y = minY; y <= maxY; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (level.getBlockState(pos).is(BlockTags.LEAVES)) {
+                        treeColumns.add(columnKey(x, z));
+                        break;
+                    }
+                }
+            }
+        }
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!treeColumns.contains(columnKey(x, z))) {
+                    continue;
+                }
+                for (int y = minY; y <= maxY; y++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    BlockState state = level.getBlockState(pos);
+                    if (state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES)) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+    }
+
+    private static long columnKey(int x, int z) {
+        return ((long) x << 32) ^ (z & 0xFFFFFFFFL);
     }
 
     @net.minecraftforge.eventbus.api.SubscribeEvent

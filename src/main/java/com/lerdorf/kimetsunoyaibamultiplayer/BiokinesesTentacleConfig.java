@@ -9,9 +9,9 @@ public final class BiokinesesTentacleConfig {
         "left_upper", "left_lower", "left_combat", "right_upper", "right_lower", "right_combat"
     };
 
-    private static final double[] DEFAULT_START_LEFT = {0.30D, 0.30D, 0.40D, -0.30D, -0.30D, -0.40D};
-    private static final double[] DEFAULT_START_UP = {0.34D, -0.18D, 0.18D, 0.34D, -0.18D, 0.18D};
-    private static final double[] DEFAULT_START_FORWARD = {0.08D, 0.08D, 0.18D, 0.08D, 0.08D, 0.18D};
+    private static final double[] DEFAULT_START_LEFT = {0.20D, 0.10D, 0.15D, -0.20D, -0.10D, -0.15D};
+    private static final double[] DEFAULT_START_UP = {-0.15D, -0.35D, -0.25D, -0.15D, -0.35D, -0.25D};
+    private static final double[] DEFAULT_START_FORWARD = {0.0D, -0.05D, 0.0D, 0.0D, -0.05D, 0.0D};
     private static final double[] DEFAULT_TARGET_LEFT = {1.35D, 1.35D, 1.15D, -1.35D, -1.35D, -1.15D};
     private static final double[] DEFAULT_TARGET_UP = {1.75D, 0.95D, 1.35D, 1.75D, 0.95D, 1.35D};
     private static final double[] DEFAULT_TARGET_FORWARD = {0.10D, 0.10D, 0.45D, 0.10D, 0.10D, 0.45D};
@@ -146,11 +146,11 @@ public final class BiokinesesTentacleConfig {
     public static void init(ForgeConfigSpec.Builder builder) {
         builder.push("biokineses-tentacles");
         fleshWidthSpec = builder.comment("Full width of the thin red flesh section in blocks")
-            .defineInRange("flesh-width", 0.08D, 0.001D, 2.0D);
+            .defineInRange("flesh-width", 0.04D, 0.001D, 2.0D);
         boneWidthSpec = builder.comment("Full width of the bone section in blocks")
-            .defineInRange("bone-width", 0.105D, 0.001D, 2.0D);
+            .defineInRange("bone-width", 0.08D, 0.001D, 2.0D);
         boneLengthSpec = builder.comment("Length of the bone section in blocks")
-            .defineInRange("bone-length", 0.70D, 0.01D, 8.0D);
+            .defineInRange("bone-length", 0.6D, 0.01D, 8.0D);
         spikeLengthSpec = builder.comment("Length of each spike in blocks")
             .defineInRange("spike-length", 0.48D, 0.01D, 4.0D);
         spikeWidthSpec = builder.comment("Full width of each spike in blocks")
@@ -196,7 +196,7 @@ public final class BiokinesesTentacleConfig {
                 .defineInRange("anchor-radius", 3.0D, 0.0D, 32.0D);
 
             arcLeft[arm] = offset(builder, "arc-left", 0.0D, "Visual arc factor toward the user's left");
-            arcUp[arm] = offset(builder, "arc-up", 0.0D, "Visual arc factor upward");
+            arcUp[arm] = offset(builder, "arc-up", 0.4D, "Visual arc factor upward");
             arcForward[arm] = offset(builder, "arc-forward", 0.0D, "Visual arc factor forward");
             builder.pop();
         }
