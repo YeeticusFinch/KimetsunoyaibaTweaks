@@ -142,14 +142,20 @@ public final class BiokinesesArmRenderer {
             }
             Vec3 tip = source.lerp(target, Mth.clamp(progress, 0.0D, 1.0D));
             Vec3 terminalDirection = anchorTerminalDirection(entity, data, arm, target, torso);
+            Vec3 fleshTarget = terminalDirection == null
+                ? tip : tip.subtract(terminalDirection.scale(BiokinesesTentacleConfig.spikeLength));
             double maxReach = data.getMode(arm) == IBiokinesesArmData.MODE_ABILITY
                 ? Math.max(BiokinesesArmController.TENTACLE_REACH,
                     source.distanceTo(target) + 0.8D)
                 : BiokinesesArmController.TENTACLE_REACH;
             boolean applyVisualArc = data.getMode(arm) == IBiokinesesArmData.MODE_ANCHOR
                 && data.hasAnchor(arm);
-            List<Vec3> path = createIkPath(source, tip, torso, arm, terminalDirection, maxReach,
+            List<Vec3> path = createIkPath(source, fleshTarget, torso, arm, terminalDirection, maxReach,
                 applyVisualArc);
+            if (terminalDirection != null) {
+                path = new ArrayList<>(path);
+                path.add(tip);
+            }
             renderArmPath(path, BiokinesesTentacleConfig.spikeLength, entity, cameraPosition, matrix, normal,
                 armBuffer, boneBuffer, arm);
             renderSpike(path.get(path.size() - 2), path.get(path.size() - 1), entity,
@@ -182,14 +188,20 @@ public final class BiokinesesArmRenderer {
 
         for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
             Vec3 source = armSource(torso, arm);
-            Vec3 target = torso.origin().add(torsoVector(torso, new Vec3(
+            Vec3 tip = torso.origin().add(torsoVector(torso, new Vec3(
                 BiokinesesTentacleConfig.targetLeft(arm),
                 BiokinesesTentacleConfig.targetUp(arm),
                 BiokinesesTentacleConfig.targetForward(arm))));
             Vec3 terminalDirection = configuredTargetDirection(torso, arm);
+            Vec3 fleshTarget = terminalDirection == null
+                ? tip : tip.subtract(terminalDirection.scale(BiokinesesTentacleConfig.spikeLength));
             double maxReach = Math.max(BiokinesesArmController.TENTACLE_REACH,
-                source.distanceTo(target) + 0.8D);
-            List<Vec3> path = createIkPath(source, target, torso, arm, terminalDirection, maxReach, true);
+                source.distanceTo(tip) + 0.8D);
+            List<Vec3> path = createIkPath(source, fleshTarget, torso, arm, terminalDirection, maxReach, true);
+            if (terminalDirection != null) {
+                path = new ArrayList<>(path);
+                path.add(tip);
+            }
             renderPreviewArmPath(path, BiokinesesTentacleConfig.spikeLength, matrix, normal,
                 armBuffer, boneBuffer, arm);
             renderPreviewSpike(path.get(path.size() - 2), path.get(path.size() - 1),
@@ -480,12 +492,6 @@ public final class BiokinesesArmRenderer {
             double sway = Math.sin(progress * Math.PI * 2.0D + arm * 0.85D) * 0.065D
                 * Math.sin(progress * Math.PI);
             path.add(point.add(bendDirection.scale(sway)));
-        }
-        if (terminalDirection != null && path.size() > 1) {
-            Vec3 tip = path.get(path.size() - 1);
-            double terminalLength = Math.min(BiokinesesTentacleConfig.spikeLength,
-                Math.max(0.12D, tip.distanceTo(start) * 0.25D));
-            path.set(path.size() - 2, tip.subtract(terminalDirection.scale(terminalLength)));
         }
         return path;
     }

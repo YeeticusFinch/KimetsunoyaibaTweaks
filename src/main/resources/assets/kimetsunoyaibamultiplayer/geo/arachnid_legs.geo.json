@@ -30,8 +30,17 @@
 					"pivot": [0, 24, 0]
 				},
 				{
-					"name": "mandible",
+					"name": "abdomen",
 					"parent": "armorBody",
+					"pivot": [0, 12, 8.25],
+					"cubes": [
+						{"origin": [-7, 5, 5.25], "size": [14, 11, 15], "pivot": [0, 12, 8.25], "rotation": [40, 0, 0], "uv": [0, 0]},
+						{"origin": [-5, 5, -1], "size": [10, 7, 11], "uv": [0, 26]}
+					]
+				},
+				{
+					"name": "mandible",
+					"parent": "abdomen",
 					"pivot": [-2.75, 11.75, -1.75],
 					"rotation": [-33.30524, 22.13991, -4.11405],
 					"cubes": [
@@ -41,21 +50,12 @@
 				},
 				{
 					"name": "mandible2",
-					"parent": "armorBody",
+					"parent": "abdomen",
 					"pivot": [2.75, 11.75, -1.75],
 					"rotation": [-33.30524, -22.13991, 4.11405],
 					"cubes": [
 						{"origin": [0.75, 6.75, -3.75], "size": [4, 7, 4], "uv": [0, 68]},
 						{"origin": [1.1, 1.6, -2.675], "size": [3.3, 5.8, 3.3], "pivot": [-0.25, 5, -2.025], "rotation": [22.5, 0, 0], "uv": [74, 32]}
-					]
-				},
-				{
-					"name": "abdomen",
-					"parent": "armorBody",
-					"pivot": [0, 12, 8.25],
-					"cubes": [
-						{"origin": [-7, 5, 5.25], "size": [14, 11, 15], "pivot": [0, 12, 8.25], "rotation": [39.37039, 3.18965, -2.96934], "uv": [0, 0]},
-						{"origin": [-5, 5, -1], "size": [10, 7, 11], "uv": [0, 26]}
 					]
 				},
 				{

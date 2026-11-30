@@ -1,15 +1,39 @@
 {
-  "type": "minecraft:jigsaw",
-  "start_pool": "kimetsunoyaibamultiplayer:headquarters",
-  "size": 1,
-  "max_distance_from_center": 116,
+  "type": "kimetsunoyaibamultiplayer:large_tiled",
   "spawn_overrides": {},
   "step": "surface_structures",
   "terrain_adaptation": "beard_box",
-  "start_height": {
-    "absolute": 0
-  },
-  "project_start_to_heightmap": "WORLD_SURFACE_WG",
   "biomes": "#minecraft:is_overworld",
-  "use_expansion_hack": false
+  "tile_size": 48,
+  "tiles_x": 4,
+  "tiles_z": 4,
+  "tiles_per_sector": 4,
+  "placement_spacing": 50,
+  "placement_salt": 481927365,
+  "ring_spacing": 3500,
+  "first_ring_radius": 3500,
+  "ring_band": 0.4,
+  "rotation": "none",
+  "foundation_y": 80,
+  "blend_distance": 24,
+  "foundation_block": "minecraft:stone",
+  "blend_block": "minecraft:grass_block",
+  "tiles": [
+    {"x": 0, "y": 0, "z": 0, "template": "kimetsunoyaibamultiplayer:0_0_0_headquarters"},
+    {"x": 0, "y": 0, "z": 1, "template": "kimetsunoyaibamultiplayer:0_0_48_headquarters"},
+    {"x": 0, "y": 0, "z": 2, "template": "kimetsunoyaibamultiplayer:0_0_96_headquarters"},
+    {"x": 0, "y": 0, "z": 3, "template": "kimetsunoyaibamultiplayer:0_0_144_headquarters"},
+    {"x": 1, "y": 0, "z": 0, "template": "kimetsunoyaibamultiplayer:48_0_0_headquarters"},
+    {"x": 1, "y": 0, "z": 1, "template": "kimetsunoyaibamultiplayer:48_0_48_headquarters"},
+    {"x": 1, "y": 0, "z": 2, "template": "kimetsunoyaibamultiplayer:48_0_96_headquarters"},
+    {"x": 1, "y": 0, "z": 3, "template": "kimetsunoyaibamultiplayer:48_0_144_headquarters"},
+    {"x": 2, "y": 0, "z": 0, "template": "kimetsunoyaibamultiplayer:96_0_0_headquarters"},
+    {"x": 2, "y": 0, "z": 1, "template": "kimetsunoyaibamultiplayer:96_0_48_headquarters"},
+    {"x": 2, "y": 0, "z": 2, "template": "kimetsunoyaibamultiplayer:96_0_96_headquarters"},
+    {"x": 2, "y": 0, "z": 3, "template": "kimetsunoyaibamultiplayer:96_0_144_headquarters"},
+    {"x": 3, "y": 0, "z": 0, "template": "kimetsunoyaibamultiplayer:144_0_0_headquarters"},
+    {"x": 3, "y": 0, "z": 1, "template": "kimetsunoyaibamultiplayer:144_0_48_headquarters"},
+    {"x": 3, "y": 0, "z": 2, "template": "kimetsunoyaibamultiplayer:144_0_96_headquarters"},
+    {"x": 3, "y": 0, "z": 3, "template": "kimetsunoyaibamultiplayer:144_0_144_headquarters"}
+  ]
 }

@@ -6,9 +6,16 @@
     }
   ],
   "placement": {
-    "type": "minecraft:random_spread",
+    "type": "kimetsunoyaibamultiplayer:large_tiled",
     "spacing": 50,
-    "separation": 25,
-    "salt": 481927365
+    "salt": 481927365,
+    "tile_size": 48,
+    "tiles_x": 4,
+    "tiles_z": 4,
+    "tiles_per_sector": 4,
+    "ring_spacing": 3500,
+    "first_ring_radius": 3500,
+    "ring_band": 0.4,
+    "rotation": "none"
   }
 }
