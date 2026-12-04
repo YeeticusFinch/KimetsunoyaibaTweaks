@@ -295,17 +295,33 @@ public final class BiokinesesAuraRenderer {
             Vec3 edge = surface.columnCenter.add(side.axis(basis).scale(side.sign * 0.5D))
                 .add(side.normal(basis).scale(SURFACE_OFFSET));
             Vec3 top = edge.add(basis.upVec.scale(surface.offset));
-            double edgeHeight = edge.subtract(origin).dot(basis.upVec);
-            Vec3 bottom = edge.add(basis.upVec.scale(lower - edgeHeight));
-            Vec3 first = top.subtract(side.otherAxis(basis).scale(0.5D));
-            Vec3 second = top.add(side.otherAxis(basis).scale(0.5D));
+            double depth = surface.height - lower;
+            Vec3 outward = side.normal(basis);
+            Vec3 topEdge = top.subtract(side.otherAxis(basis).scale(0.5D));
+            Vec3 topEdgeOther = top.add(side.otherAxis(basis).scale(0.5D));
+            Vec3 sampleEdge = surface.columnCenter
+                .add(side.axis(basis).scale(side.sign * 0.5D))
+                .subtract(side.otherAxis(basis).scale(0.5D));
+            Vec3 sampleEdgeOther = surface.columnCenter
+                .add(side.axis(basis).scale(side.sign * 0.5D))
+                .add(side.otherAxis(basis).scale(0.5D));
+
+            // A side is a vertical view of the same projection, not a stretched
+            // copy of its top edge. Moving downward by one block advances the
+            // projection one block outward. The mapping is linear, so the
+            // whole side can remain one quad instead of adding one quad per
+            // wall block.
+            Vec3 bottom = top.subtract(basis.upVec.scale(depth));
+            Vec3 first = topEdge;
+            Vec3 second = topEdgeOther;
             Vec3 third = bottom.add(side.otherAxis(basis).scale(0.5D));
             Vec3 fourth = bottom.subtract(side.otherAxis(basis).scale(0.5D));
+            Vec3 bottomSampleOffset = outward.scale(depth);
             drawQuad(buffer, matrix, normalMatrix, first, second, third, fourth,
-                side.uv(first, origin, basis, radius, rotation),
-                side.uv(second, origin, basis, radius, rotation),
-                side.uv(third, origin, basis, radius, rotation),
-                side.uv(fourth, origin, basis, radius, rotation),
+                uv(sampleEdge, origin, basis, radius, rotation),
+                uv(sampleEdgeOther, origin, basis, radius, rotation),
+                uv(sampleEdgeOther.add(bottomSampleOffset), origin, basis, radius, rotation),
+                uv(sampleEdge.add(bottomSampleOffset), origin, basis, radius, rotation),
                 side.normal(basis), opacity);
         }
     }

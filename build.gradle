@@ -3,6 +3,7 @@ plugins {
     id 'idea'
     id 'maven-publish'
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
 }
 
 version = mod_version
@@ -218,6 +219,8 @@ dependencies {
         exclude group: 'org.apache.logging.log4j', module: 'log4j-core'
         exclude group: 'org.slf4j', module: 'slf4j-api'
     }
+    // GeckoLib's Molang API references McLib's MathBuilder at compile time.
+    implementation("com.eliotlash.mclib:mclib:20")
 
     // Kimetsunoyaiba base mod (for mixin targets)
     compileOnly fg.deobf(files("libs/KimetsunoYaiba-ver3-forge-1.20.1.jar"))
@@ -348,6 +351,11 @@ publishing {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
+}
+
+mixin {
+    add sourceSets.main, "kimetsunoyaibamultiplayer.refmap.json"
+    config "kimetsunoyaibamultiplayer.mixins.json"
 }
 
 // Standalone worldgen checks do not run Mixin's processor or overwrite the mod refmap.

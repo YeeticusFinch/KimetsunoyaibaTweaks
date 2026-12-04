@@ -18,6 +18,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.entities.BloodTornadoSpawner;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BloodLanceEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BoneWhipEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BreathingSlayerEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.AbstractDemonEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.FleshVineEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities;
 import com.lerdorf.kimetsunoyaibamultiplayer.events.DemonEyesSyncHandler;
@@ -52,6 +53,7 @@ import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.monster.Vindicator;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
@@ -62,8 +64,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -90,10 +94,11 @@ public final class Biokineses {
     public static final int FORM_FORCED_TRANSITION = 3907;
     public static final int FORM_SHOCKWAVE_ENERGY_BLAST = 3908;
     public static final int FORM_BLADES_OF_DISASTER = 3909;
-    public static final int FORM_BLOOD_KINGS_MASSACRE = 3910;
-    public static final int FORM_DEMON_KINGS_WRATH = 3911;
-    public static final int FORM_DEMON_KINGS_BLOOD_DANCE = 3912;
-    public static final int FORM_ABHORRENT_GALAXY = 3913;
+    public static final int FORM_VENGEFUL_ABYSS_FISSURE = 3910;
+    public static final int FORM_BLOOD_KINGS_MASSACRE = 3911;
+    public static final int FORM_DEMON_KINGS_WRATH = 3912;
+    public static final int FORM_DEMON_KINGS_BLOOD_DANCE = 3913;
+    public static final int FORM_ABHORRENT_GALAXY = 3914;
 
     private static final int CHARGE_TICKS = 18;
     private static final int ARM_TOGGLE_COOLDOWN_TICKS = 20;
@@ -153,6 +158,7 @@ public final class Biokineses {
     private static final float DESCENDENCE_BRAMBLE_WIDTH = 0.12F;
     private static final double DESCENDENCE_BRAMBLE_START_SPREAD = 6.0D;
     private static final int FORCED_TRANSITION_END_TICK = 50;
+    private static final int FORCED_TRANSITION_RESET_TICKS = 3;
     private static final int FORCED_TRANSITION_LATCH_TICKS = 20;
     private static final int FORCED_TRANSITION_DAMAGE_INTERVAL = 10;
     private static final float FORCED_TRANSITION_DAMAGE = 30.0F;
@@ -163,6 +169,27 @@ public final class Biokineses {
     private static final double FORCED_TRANSITION_SLITHER_AMPLITUDE = 0.9D;
     private static final double FORCED_TRANSITION_ARM_STEM_LENGTH = 0.9D;
     private static final int FORCED_TRANSITION_PATH_SEGMENTS = 14;
+    private static final int FISSURE_EXTENSION_END_TICK = 10;
+    private static final int FISSURE_SUCTION_END_TICK = 40;
+    private static final int FISSURE_STRIKE_TICK = 41;
+    private static final int FISSURE_SURGE_END_TICK = 51;
+    private static final int FISSURE_RETRACTION_END_TICK = 62;
+    // The documented cleanup ends the animation/vine at 50 while tentacle retraction continues.
+    private static final int FISSURE_CLEANUP_TICK = 50;
+    private static final int FISSURE_SEQUENCE_END_TICK = 63;
+    private static final int FISSURE_MOUTH_COUNT = 20;
+    private static final int FISSURE_INHALE_PARTICLE_LIFETIME = 10;
+    private static final int FISSURE_INHALE_RANDOM_DELAY = 5;
+    private static final int FISSURE_SPARK_COUNT = 10;
+    private static final double FISSURE_RANGE = 60.0D;
+    private static final double FISSURE_MOUTH_RADIUS = 20.0D;
+    private static final double FISSURE_PATH_RADIUS = 5.0D;
+    private static final float FISSURE_DAMAGE = 12.0F;
+    private static final int FISSURE_EFFECT_TICKS = 100;
+    private static final double FISSURE_TENTACLE_SWING = 4.0D;
+    private static final double FISSURE_TENTACLE_PHASE_STEP = Math.PI / 3.0D;
+    private static final double FISSURE_TENTACLE_DELAY = 0.45D;
+    private static final int ACTION_ANIMATION_LAYER = 3000;
     private static final int SHOCKWAVE_CHARGE_END_TICK = 12;
     private static final int SHOCKWAVE_BLAST_END_TICK = 26;
     private static final int SHOCKWAVE_CLEANUP_TICK = 30;
@@ -192,10 +219,16 @@ public final class Biokineses {
     private static final float MASSACRE_AURA_OPACITY = 0.72F;
     private static final double MASSACRE_AURA_MAX_DEPTH = 10.0D;
     private static final double MASSACRE_AURA_UP_OFFSET = 2.0D;
+    private static final double MASSACRE_TENTACLE_DELAY = 0.6D;
+    private static final double MASSACRE_TENTACLE_SPEED = 0.31D;
     private static final int WRATH_CLEANUP_TICK = 83;
+    private static final int WRATH_CHARGE_END_TICK = 15;
     private static final int WRATH_WHIP_START_TICK = 16;
     private static final int WRATH_WHIP_END_TICK = 66;
+    private static final int WRATH_RETRACTION_START_TICK = 67;
+    private static final int WRATH_RETRACTION_END_TICK = 82;
     private static final int WRATH_SHOCKWAVE_TICK = 56;
+    private static final double WRATH_RADIUS = 25.0D;
     private static final float WRATH_DAMAGE = 16.0F;
     private static final int BLOOD_DANCE_TARGET_TICK = 15;
     private static final int BLOOD_DANCE_DANCE_END_TICK = 76;
@@ -207,6 +240,7 @@ public final class Biokineses {
     private static final int ABHORRENT_RETRACTION_END_TICK = 96;
     private static final int ABHORRENT_CLEANUP_TICK = 97;
     private static final float ABHORRENT_DAMAGE = 12.0F;
+    private static final int ABHORRENT_MOUTH_COUNT = 8;
     public static final String MODEL_VARIANT_TAG = "BiokinesesModelVariant";
     private static final Vec3 WHITE = new Vec3(1.0D, 1.0D, 1.0D);
     private static final ResourceLocation KNY_LIGHTNING_PARTICLE =
@@ -291,6 +325,13 @@ public final class Biokineses {
                     "Cross two bone whips into a devastating slash followed by blood projectiles.",
                     6,
                     Biokineses::executeBladesOfDisaster
+                ),
+                new BloodDemonArtForm(
+                    FORM_VENGEFUL_ABYSS_FISSURE,
+                    "Vengeful Abyss, Fissure",
+                    "Extend a flesh arm that pulls enemies inward before unleashing paralyzing energy and tentacles.",
+                    8,
+                    Biokineses::executeVengefulAbyssFissure
                 ),
                 new BloodDemonArtForm(
                     FORM_BLOOD_KINGS_MASSACRE,
@@ -434,21 +475,70 @@ public final class Biokineses {
 
     private static List<Vec3> buildMassacreThrashPath(Vec3 start, Vec3 end,
                                                        RandomSource random, int seed) {
-        int points = 28;
+        int points = 36;
         List<Vec3> path = new ArrayList<>(points + 1);
-        Vec3 tangent = end.subtract(start).normalize();
+        Vec3 delta = end.subtract(start);
+        Vec3 tangent = delta.lengthSqr() < 1.0E-8D
+            ? new Vec3(0.0D, 0.0D, 1.0D) : delta.normalize();
         Vec3 reference = Math.abs(tangent.y) < 0.9D
             ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
         Vec3 side = tangent.cross(reference).normalize();
         Vec3 otherSide = tangent.cross(side).normalize();
-        Vec3 arc = randomUnitVector(random).scale(5.0D);
+        Vec3 arc = randomUnitVector(random).scale(6.5D);
+        Vec3 secondArc = randomUnitVector(random).scale(3.5D);
+        Vec3 firstControl = start.lerp(end, 0.26D)
+            .add(arc.scale(0.7D)).add(side.scale(random.nextDouble() * 2.0D - 1.0D));
+        Vec3 secondControl = start.lerp(end, 0.74D)
+            .subtract(arc.scale(0.45D)).add(secondArc);
         for (int index = 0; index <= points; index++) {
             double progress = index / (double) points;
             double envelope = Math.sin(progress * Math.PI);
             double phase = seed * 0.17D + progress * Math.PI * 6.0D;
-            Vec3 point = start.lerp(end, progress).add(arc.scale(envelope))
+            Vec3 point = bezierPoint(start, firstControl, secondControl, end, progress)
+                .add(arc.scale(Math.sin(progress * Math.PI * 2.0D) * envelope))
                 .add(side.scale(Math.sin(phase) * 0.9D * envelope))
-                .add(otherSide.scale(Math.cos(phase * 0.73D) * 0.9D * envelope));
+                .add(otherSide.scale(Math.cos(phase * 0.73D) * 1.2D * envelope))
+                .add(secondArc.scale(Math.sin(progress * Math.PI * 4.0D + seed) * 0.35D * envelope));
+            path.add(point);
+        }
+        return path;
+    }
+
+    private static Vec3 massacreBoneWhipTarget(LivingEntity owner, Vec3 center, Vec3 forward,
+                                                Vec3 up, int whipIndex, int tick, double radius) {
+        int trajectoryIndex = IBiokinesesArmData.ARM_COUNT + whipIndex;
+        return massacreWhipTarget(owner, center, forward, up, trajectoryIndex, tick, radius);
+    }
+
+    private static List<Vec3> buildMassacreBoneWhipPath(LivingEntity owner, Vec3 center,
+                                                        Vec3 forward, Vec3 up, int whipIndex,
+                                                        int tick, double radius) {
+        Vec3 start = armAnchor(owner, whipIndex == 0);
+        Vec3 previous = massacreBoneWhipTarget(owner, center, forward, up, whipIndex, tick - 1, radius);
+        Vec3 target = massacreBoneWhipTarget(owner, center, forward, up, whipIndex, tick, radius);
+        Vec3 next = massacreBoneWhipTarget(owner, center, forward, up, whipIndex, tick + 1, radius);
+        Vec3 tangent = next.subtract(previous);
+        if (tangent.lengthSqr() < 1.0E-8D) {
+            tangent = target.subtract(start);
+        }
+        tangent = tangent.lengthSqr() < 1.0E-8D ? forward : tangent.normalize();
+        Vec3 side = tangent.cross(up);
+        if (side.lengthSqr() < 1.0E-8D) {
+            side = tangent.cross(forward);
+        }
+        side = side.lengthSqr() < 1.0E-8D ? new Vec3(1.0D, 0.0D, 0.0D) : side.normalize();
+        Vec3 arc = side.scale(Math.sin(tick * 0.91D + whipIndex * 2.3D) * 4.0D)
+            .add(up.scale(Math.cos(tick * 0.67D + whipIndex) * 2.5D));
+        Vec3 firstControl = start.lerp(target, 0.25D).add(arc);
+        Vec3 secondControl = target.subtract(tangent.scale(Math.min(8.0D, start.distanceTo(target) * 0.3D)))
+            .subtract(arc.scale(0.55D));
+        List<Vec3> path = new ArrayList<>(29);
+        for (int index = 0; index <= 28; index++) {
+            double progress = index / 28.0D;
+            double envelope = Math.sin(progress * Math.PI);
+            Vec3 point = bezierPoint(start, firstControl, secondControl, target, progress)
+                .add(side.scale(Math.sin(progress * Math.PI * 7.0D + tick * 0.8D) * 1.1D * envelope))
+                .add(up.scale(Math.cos(progress * Math.PI * 5.0D + whipIndex) * 0.8D * envelope));
             path.add(point);
         }
         return path;
@@ -667,7 +757,7 @@ public final class Biokineses {
     }
 
     private static void applyMassacreDamage(ServerLevel level, LivingEntity owner, Vec3 center,
-                                            double radius, float damage) {
+                                             double radius, float damage) {
         AABB area = new AABB(center, center).inflate(radius);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area,
             candidate -> candidate != owner && candidate.isAlive() && !candidate.isSpectator())) {
@@ -677,6 +767,27 @@ public final class Biokineses {
                 if (pull.lengthSqr() > 1.0E-8D) {
                     MovementHelper.addVelocity(target, pull.normalize().scale(0.3D));
                 }
+                Vec3 impact = target.getBoundingBox().getCenter();
+                level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y, impact.z,
+                    2, 0.15D, 0.15D, 0.15D, 0.02D);
+            }
+        }
+    }
+
+    private static void applyWrathDamage(ServerLevel level, LivingEntity owner, Vec3 center,
+                                         double radius, float damage) {
+        double radiusSquared = radius * radius;
+        AABB area = new AABB(center, center).inflate(radius);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area,
+            candidate -> candidate != owner && candidate.isAlive() && !candidate.isSpectator())) {
+            if (target.position().distanceToSqr(center) > radiusSquared
+                || !target.getRandom().nextBoolean()) {
+                continue;
+            }
+            if (Damager.hurt(owner, target, damage, true)) {
+                target.addEffect(new MobEffectInstance(MobEffects.WITHER, 200, 4, false, true, true));
+                MovementHelper.addVelocity(target, randomUnitVector(owner.getRandom())
+                    .scale(0.45D + owner.getRandom().nextDouble() * 0.4D));
                 Vec3 impact = target.getBoundingBox().getCenter();
                 level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y, impact.z,
                     2, 0.15D, 0.15D, 0.15D, 0.02D);
@@ -842,6 +953,356 @@ public final class Biokineses {
         });
     }
 
+    private static void executeVengefulAbyssFissure(LivingEntity entity, Level level, int formId) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+
+        CombatGravityFrame.run(entity, () -> {
+            List<FleshVineEntity> vines = new ArrayList<>();
+            List<UUID> sparks = new ArrayList<>();
+            Vec3 targetLocation = fissureTargetLocation(entity);
+            setModelVariant(entity, 1);
+            GuardStateHelper.setGuardState(entity, FISSURE_DAMAGE, formId, true);
+            playBiokinesesAnimation(entity, "right_arm_forward", FISSURE_CLEANUP_TICK);
+
+            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(serverLevel);
+            if (vine != null) {
+                vine.initializeTransition(fissureArmAnchor(entity), entity, entity.getRandom().nextInt(),
+                    FleshVineEntity.DEFAULT_DIAMETER, FISSURE_RETRACTION_END_TICK + 2);
+                vine.setMouthCount(FISSURE_MOUTH_COUNT);
+                serverLevel.addFreshEntity(vine);
+                vines.add(vine);
+            }
+
+            AbilityScheduler.scheduleRepeating(entity, new Runnable() {
+                private int tick;
+                private boolean tentaclesClaimed;
+                private boolean tentaclesRetracting;
+                private boolean cleanedUp;
+                private final int[] inhaleCooldowns = new int[FISSURE_MOUTH_COUNT];
+
+                @Override
+                public void run() {
+                    if (!entity.isAlive()) {
+                        discardVines(vines);
+                        clearFissureSparks(serverLevel, sparks, entity);
+                        if (tentaclesClaimed && !tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                        }
+                        cleanupForm(entity);
+                        return;
+                    }
+
+                    Vec3 start = fissureArmAnchor(entity);
+                    Vec3 forward = GravityDirectionHelper.getLookDirection(entity).normalize();
+                    Vec3 up = GravityDirectionHelper.localToWorld(entity,
+                        new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+                    List<Vec3> path = buildFissurePath(start, targetLocation, forward, up, tick);
+                    if (!vines.isEmpty() && vines.get(0).isAlive() && tick <= FISSURE_RETRACTION_END_TICK) {
+                        vines.get(0).updateTransition(start, path.get(path.size() - 1), path);
+                    }
+
+                    if (tick <= FISSURE_SUCTION_END_TICK) {
+                        limitMovement(entity, 0.5D);
+                        if (tick >= FISSURE_EXTENSION_END_TICK) {
+                            List<Vec3> mouths = fissureMouthPoints(path);
+                            spawnFissureInhaleParticles(serverLevel, mouths, inhaleCooldowns, entity.getRandom());
+                            pullFissureTargets(serverLevel, entity, mouths);
+                            if (tick % 10 == 0) {
+                                pullFissureBlocks(serverLevel, entity, mouths);
+                            }
+                        }
+                    }
+
+                    if (tick == FISSURE_STRIKE_TICK) {
+                        playBiokinesesAnimation(entity, "heel_drop", FISSURE_CLEANUP_TICK - tick);
+                        spawnFissureStrike(serverLevel, entity, path, sparks);
+                        paralyzeFissureTargets(serverLevel, entity, path);
+                        BiokinesesArmController.claimAllForAbility(entity);
+                        tentaclesClaimed = true;
+                    }
+
+                    if (!cleanedUp && tick >= FISSURE_STRIKE_TICK && tick <= FISSURE_SURGE_END_TICK) {
+                        limitMovement(entity, 0.1D);
+                        updateFissureTentacles(serverLevel, entity, targetLocation, forward, up, tick);
+                    } else if (!cleanedUp && tick >= FISSURE_STRIKE_TICK + 1
+                        && tick <= FISSURE_RETRACTION_END_TICK) {
+                        limitMovement(entity, 0.1D);
+                        if (!tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                            tentaclesRetracting = true;
+                        }
+                    }
+
+                    if (tick == FISSURE_CLEANUP_TICK) {
+                        discardVines(vines);
+                        clearFissureSparks(serverLevel, sparks, entity);
+                        if (tentaclesClaimed && !tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                        }
+                        // Retract() is allowed to run during the strike, but the
+                        // completed form must return to the normal follow offsets
+                        // instead of retaining its retraction position.
+                        BiokinesesArmController.releaseAbilityClaim(entity);
+                        setModelVariant(entity, 0);
+                        cleanupForm(entity);
+                        cleanedUp = true;
+                    }
+                    if (tick == FISSURE_SEQUENCE_END_TICK) {
+                        clearFissureSparks(serverLevel, sparks, entity);
+                    }
+                    tick++;
+                }
+            }, 1, FISSURE_SEQUENCE_END_TICK + 1);
+        });
+    }
+
+    private static Vec3 fissureTargetLocation(LivingEntity entity) {
+        return CombatGravityFrame.eye(entity).add(
+            GravityDirectionHelper.getLookDirection(entity).normalize().scale(FISSURE_RANGE));
+    }
+
+    private static Vec3 fissureArmAnchor(LivingEntity entity) {
+        // armAnchor's side basis points toward the user's physical left. The
+        // Fissure arm is the user's right arm, so use the right-side branch.
+        return armAnchor(entity, true);
+    }
+
+    private static List<Vec3> buildFissurePath(Vec3 start, Vec3 target, Vec3 forward, Vec3 up, int tick) {
+        double endpointProgress = tick <= FISSURE_SURGE_END_TICK
+            ? 1.0D : Math.max(0.0D, 1.0D - (tick - FISSURE_SURGE_END_TICK)
+                / (double) (FISSURE_RETRACTION_END_TICK - FISSURE_SURGE_END_TICK));
+        Vec3 end = start.lerp(target, endpointProgress);
+        double controlDistance = Math.min(20.0D, Math.max(1.0D, tick));
+        Vec3 control = start.add(forward.scale(controlDistance));
+        List<Vec3> path = new ArrayList<>(21);
+        for (int index = 0; index <= 20; index++) {
+            double progress = index / 20.0D;
+            double inverse = 1.0D - progress;
+            Vec3 point = start.scale(inverse * inverse)
+                .add(control.scale(2.0D * inverse * progress))
+                .add(end.scale(progress * progress));
+            path.add(point.add(up.scale(Math.sin(progress * Math.PI) * 0.15D)));
+        }
+        return path;
+    }
+
+    private static List<Vec3> fissureMouthPoints(List<Vec3> path) {
+        List<Vec3> mouths = new ArrayList<>(FISSURE_MOUTH_COUNT);
+        for (int index = 0; index < FISSURE_MOUTH_COUNT; index++) {
+            double progress = index / (double) (FISSURE_MOUTH_COUNT - 1);
+            double pathIndex = progress * (path.size() - 1);
+            int lower = Math.min(path.size() - 1, (int) pathIndex);
+            int upper = Math.min(path.size() - 1, lower + 1);
+            mouths.add(path.get(lower).lerp(path.get(upper), pathIndex - lower));
+        }
+        return mouths;
+    }
+
+    private static void spawnFissureInhaleParticles(ServerLevel level, List<Vec3> mouths,
+                                                    int[] cooldowns, RandomSource random) {
+        for (int index = 0; index < mouths.size() && index < cooldowns.length; index++) {
+            if (cooldowns[index] > 0) {
+                cooldowns[index]--;
+                continue;
+            }
+
+            Vec3 mouth = mouths.get(index);
+            level.sendParticles(ModParticles.INHALE.get(), mouth.x, mouth.y, mouth.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+            cooldowns[index] = FISSURE_INHALE_PARTICLE_LIFETIME
+                + random.nextInt(FISSURE_INHALE_RANDOM_DELAY + 1);
+        }
+    }
+
+    private static void pullFissureTargets(ServerLevel level, LivingEntity owner, List<Vec3> mouths) {
+        if (mouths.isEmpty()) {
+            return;
+        }
+        Vec3 min = mouths.get(0);
+        Vec3 max = min;
+        for (Vec3 mouth : mouths) {
+            min = new Vec3(Math.min(min.x, mouth.x), Math.min(min.y, mouth.y), Math.min(min.z, mouth.z));
+            max = new Vec3(Math.max(max.x, mouth.x), Math.max(max.y, mouth.y), Math.max(max.z, mouth.z));
+        }
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+            new AABB(min, max).inflate(FISSURE_MOUTH_RADIUS), candidate -> candidate != owner
+                && candidate.isAlive() && !candidate.isSpectator())) {
+            Vec3 nearest = nearestPoint(mouths, target.getBoundingBox().getCenter());
+            Vec3 pull = nearest.subtract(target.getBoundingBox().getCenter());
+            double distanceSqr = pull.lengthSqr();
+            if (distanceSqr > FISSURE_MOUTH_RADIUS * FISSURE_MOUTH_RADIUS
+                || distanceSqr < 1.0E-8D) {
+                continue;
+            }
+            double distance = Math.sqrt(distanceSqr);
+            MovementHelper.addVelocity(target, pull.scale((0.025D + (1.0D - distance
+                / FISSURE_MOUTH_RADIUS) * 0.16D) / distance));
+        }
+    }
+
+    private static void pullFissureBlocks(ServerLevel level, LivingEntity owner, List<Vec3> mouths) {
+        if (!level.getGameRules().getBoolean(net.mcreator.kimetsunoyaiba.init.KimetsunoyaibaModGameRules.KIMETSUBLOCKBREAK)) {
+            return;
+        }
+        for (Vec3 mouth : mouths) {
+            BlockPos pos = BlockPos.containing(mouth.add(
+                owner.getRandom().nextDouble() * 20.0D - 10.0D,
+                owner.getRandom().nextDouble() * 20.0D - 10.0D,
+                owner.getRandom().nextDouble() * 20.0D - 10.0D));
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir() || !state.getFluidState().isEmpty() || state.getDestroySpeed(level, pos) < 0.0F) {
+                continue;
+            }
+            FallingBlockEntity fallingBlock = FallingBlockEntity.fall(level, pos, state);
+            Vec3 pull = mouth.subtract(Vec3.atCenterOf(pos));
+            if (pull.lengthSqr() > 1.0E-8D) {
+                fallingBlock.setDeltaMovement(pull.normalize().scale(0.35D));
+            }
+        }
+    }
+
+    private static Vec3 nearestPoint(List<Vec3> points, Vec3 position) {
+        Vec3 nearest = points.get(0);
+        double nearestDistance = nearest.distanceToSqr(position);
+        for (int index = 1; index < points.size(); index++) {
+            Vec3 point = points.get(index);
+            double distance = point.distanceToSqr(position);
+            if (distance < nearestDistance) {
+                nearest = point;
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
+    }
+
+    private static void spawnFissureStrike(ServerLevel level, LivingEntity owner, List<Vec3> path,
+                                            List<UUID> sparks) {
+        for (Vec3 point : path) {
+            level.sendParticles(ParticleTypes.FLASH, point.x, point.y, point.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+        for (int index = 0; index < FISSURE_SPARK_COUNT; index++) {
+            UUID sparkId = UUID.randomUUID();
+            sparks.add(sparkId);
+            Vec3 start = path.get((index * (path.size() - 1)) / (FISSURE_SPARK_COUNT - 1));
+            Vec3 end = start.add(randomUnitVector(owner.getRandom()).scale(5.0D));
+            sendFissureSpark(level, sparkId, start, end, true, 10);
+        }
+        level.playSound(null, owner.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM,
+            SoundSource.HOSTILE, 1.0F, 1.0F);
+        level.playSound(null, owner.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER,
+            SoundSource.HOSTILE, 1.0F, 1.0F);
+    }
+
+    private static void paralyzeFissureTargets(ServerLevel level, LivingEntity owner, List<Vec3> path) {
+        Vec3 min = path.get(0);
+        Vec3 max = min;
+        for (Vec3 point : path) {
+            min = new Vec3(Math.min(min.x, point.x), Math.min(min.y, point.y), Math.min(min.z, point.z));
+            max = new Vec3(Math.max(max.x, point.x), Math.max(max.y, point.y), Math.max(max.z, point.z));
+        }
+        List<Vec3> mouths = fissureMouthPoints(path);
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+            new AABB(min, max).inflate(FISSURE_PATH_RADIUS + 1.0D), candidate -> candidate != owner
+                && candidate.isAlive() && !candidate.isSpectator())) {
+            Vec3 targetPoint = target.getBoundingBox().getCenter();
+            boolean nearPath = false;
+            for (int index = 1; index < path.size(); index++) {
+                if (distanceToSegmentSqr(targetPoint, path.get(index - 1), path.get(index))
+                    <= (FISSURE_PATH_RADIUS + target.getBbWidth() * 0.5D)
+                        * (FISSURE_PATH_RADIUS + target.getBbWidth() * 0.5D)) {
+                    nearPath = true;
+                    break;
+                }
+            }
+            if (!nearPath && nearestPoint(mouths, targetPoint).distanceToSqr(targetPoint)
+                > 36.0D) {
+                continue;
+            }
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
+                FISSURE_EFFECT_TICKS, 19, false, false, true));
+            MobEffect suffocation = KnYEffects.getSuffocationEffect();
+            if (suffocation != null) {
+                target.addEffect(new MobEffectInstance(suffocation,
+                    FISSURE_EFFECT_TICKS, 0, false, false, true));
+            }
+            MovementHelper.setVelocity(target, Vec3.ZERO);
+            cancelShockwaveTargetActions(target);
+            scheduleShockwaveLightningParticles(owner, target);
+        }
+    }
+
+    private static void updateFissureTentacles(ServerLevel level, LivingEntity owner, Vec3 target,
+                                               Vec3 forward, Vec3 up, int tick) {
+        double surgeProgress = Math.min(1.0D, (tick - FISSURE_STRIKE_TICK)
+            / (double) (FISSURE_SURGE_END_TICK - FISSURE_STRIKE_TICK));
+        double surgeDuration = FISSURE_SURGE_END_TICK - FISSURE_STRIKE_TICK;
+        Vec3 side = up.cross(forward);
+        if (side.lengthSqr() < 1.0E-8D) {
+            side = new Vec3(1.0D, 0.0D, 0.0D);
+        } else {
+            side = side.normalize();
+        }
+        for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
+            double phase = arm * FISSURE_TENTACLE_PHASE_STEP;
+            double armDelay = arm * FISSURE_TENTACLE_DELAY;
+            double delayedProgress = Math.max(0.0D, Math.min(1.0D,
+                (surgeProgress * surgeDuration - armDelay) / (surgeDuration - armDelay)));
+            double easedProgress = delayedProgress * delayedProgress
+                * (3.0D - 2.0D * delayedProgress);
+            double swingPhase = tick * 0.55D - phase;
+            double swingEnvelope = Math.sin(delayedProgress * Math.PI);
+            Vec3 radialOffset = side.scale(Math.cos(phase) * 3.0D)
+                .add(up.scale(Math.sin(phase) * 3.0D));
+            Vec3 swingOffset = side.scale(Math.sin(swingPhase) * FISSURE_TENTACLE_SWING * swingEnvelope)
+                .add(up.scale(Math.cos(swingPhase * 0.83D) * FISSURE_TENTACLE_SWING
+                    * 0.55D * swingEnvelope));
+            Vec3 endpoint = target.add(radialOffset).add(swingOffset);
+            Vec3 armStart = fissureArmAnchor(owner);
+            Vec3 current = bezierPoint(armStart,
+                armStart.add(forward.scale(14.0D)).add(swingOffset.scale(0.35D)),
+                target.subtract(forward.scale(12.0D)).add(radialOffset.scale(0.6D)), endpoint,
+                easedProgress);
+            BiokinesesArmController.setAbilityTarget(owner, arm, current);
+            List<Vec3> tentaclePath = buildWhipPath(
+                armAnchor(owner, arm % 2 == 0), current, swingOffset, 0.35D,
+                owner.getId() + arm * 31 + tick);
+            damageBoneWhipPath(level, owner, tentaclePath, FISSURE_DAMAGE, 0.9D);
+            Vec3 slash = tentaclePath.get(tentaclePath.size() - 1);
+            level.sendParticles(ModParticles.BLACKRED_SLASH.get(), slash.x, slash.y, slash.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+    }
+
+    private static Vec3 bezierPoint(Vec3 start, Vec3 firstControl, Vec3 secondControl, Vec3 end,
+                                     double progress) {
+        double inverse = 1.0D - progress;
+        return start.scale(inverse * inverse * inverse)
+            .add(firstControl.scale(3.0D * inverse * inverse * progress))
+            .add(secondControl.scale(3.0D * inverse * progress * progress))
+            .add(end.scale(progress * progress * progress));
+    }
+
+    private static void sendFissureSpark(ServerLevel level, UUID sparkId, Vec3 start, Vec3 end,
+                                         boolean spawn, int lifetime) {
+        ModNetworking.sendToNearby(new ThunderLightningSparkSyncPacket(
+            sparkId, true, spawn, start, end, Vec3.ZERO, randomUnitVector(level.getRandom()).scale(2.0D),
+            WHITE, WHITE, 0.1F, lifetime, true), level, start.x, start.y, start.z, 128.0D);
+    }
+
+    private static void clearFissureSparks(ServerLevel level, List<UUID> sparks, LivingEntity owner) {
+        Vec3 position = owner.position();
+        for (UUID sparkId : sparks) {
+            ModNetworking.sendToNearby(new ThunderLightningSparkSyncPacket(
+                sparkId, false, false, Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, Vec3.ZERO,
+                WHITE, WHITE, 0.1F, 1, true), level,
+                position.x, position.y, position.z, 128.0D);
+        }
+        sparks.clear();
+    }
+
     private static void executeDemonKingsBloodDance(LivingEntity entity, Level level, int formId) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
@@ -850,16 +1311,18 @@ public final class Biokineses {
             List<LivingEntity> targets = selectBloodDanceTargets(serverLevel, entity);
             List<BoneWhipEntity> whips = new ArrayList<>();
             List<LivingEntity> whipTargets = new ArrayList<>();
+            List<Integer> whipTargetIndices = new ArrayList<>();
+            List<Boolean> whipAttached = new ArrayList<>();
+            boolean[] tentacleAttached = new boolean[IBiokinesesArmData.ARM_COUNT];
             setModelVariant(entity, 2);
             BiokinesesArmController.claimAllForAbility(entity);
             GuardStateHelper.setGuardState(entity, BLOOD_DANCE_DAMAGE, formId, true);
             AnimationHelper.playAnimation(entity, "kneel", BLOOD_DANCE_CLEANUP_TICK);
-            setBloodDanceArmTargets(entity, targets, 0);
 
             for (int index = IBiokinesesArmData.ARM_COUNT; index < targets.size(); index++) {
                 LivingEntity target = targets.get(index);
                 Vec3 start = shockwaveCenter(entity);
-                Vec3 end = target.getBoundingBox().getCenter();
+                Vec3 end = bloodDanceAcquisitionPoint(entity, target, index, 0);
                 BoneWhipEntity whip = createBoneWhip(serverLevel, entity, start, end,
                     buildWhipPath(start, end, GravityDirectionHelper.localToWorld(entity,
                         new Vec3(0.0D, 1.5D, 0.0D)), 0.35D, entity.getId() + index),
@@ -867,6 +1330,10 @@ public final class Biokineses {
                 if (whip != null) {
                     whips.add(whip);
                     whipTargets.add(target);
+                    whipTargetIndices.add(index);
+                    whipAttached.add(false);
+                } else {
+                    targets.set(index, null);
                 }
             }
 
@@ -876,7 +1343,8 @@ public final class Biokineses {
                 @Override
                 public void run() {
                     if (!entity.isAlive()) {
-                        discardBoneWhips(whips);
+                        discardBoneWhips(whips, true);
+                        BiokinesesArmController.retract(entity);
                         clearAbilityTargets(entity);
                         BiokinesesArmController.releaseAbilityClaim(entity);
                         cleanupForm(entity);
@@ -885,48 +1353,75 @@ public final class Biokineses {
 
                     if (tick <= BLOOD_DANCE_TARGET_TICK) {
                         limitMovement(entity, 0.0D);
-                    }
-                    setBloodDanceArmTargets(entity, targets, tick);
-
-                    for (int index = 0; index < whipTargets.size(); index++) {
-                        LivingEntity target = whipTargets.get(index);
-                        if (target == null || !target.isAlive()) {
-                            continue;
-                        }
-                        Vec3 start = shockwaveCenter(entity);
-                        Vec3 targetPoint = tick <= BLOOD_DANCE_TARGET_TICK
-                            ? start.lerp(target.getBoundingBox().getCenter(),
-                                Math.min(1.0D, tick / (double) BLOOD_DANCE_TARGET_TICK))
-                            : bloodDanceTargetPoint(entity, index + IBiokinesesArmData.ARM_COUNT, tick);
-                        List<Vec3> path = buildWhipPath(start, targetPoint,
-                            GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 1.5D, 0.0D)),
-                            0.45D, entity.getId() + index * 13 + tick);
-                        updateBoneWhip(whips.get(index), start, targetPoint,
-                            GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 1.0D, 0.0D)), path);
-                        if (tick >= BLOOD_DANCE_TARGET_TICK && tick <= BLOOD_DANCE_DANCE_END_TICK) {
-                            moveDanceTarget(target, targetPoint);
-                        }
-                    }
-
-                    if (tick >= BLOOD_DANCE_TARGET_TICK && tick <= BLOOD_DANCE_DANCE_END_TICK) {
-                        for (int index = 0; index < Math.min(IBiokinesesArmData.ARM_COUNT, targets.size()); index++) {
-                            LivingEntity target = targets.get(index);
-                            if (target != null && target.isAlive()) {
-                                moveDanceTarget(target, bloodDanceTargetPoint(entity, index, tick));
+                        updateBloodDanceAcquisition(entity, targets, tentacleAttached, tick);
+                        for (int index = 0; index < whipTargets.size(); index++) {
+                            LivingEntity target = whipTargets.get(index);
+                            if (target == null || !target.isAlive()) {
+                                continue;
+                            }
+                            Vec3 start = shockwaveCenter(entity);
+                            Vec3 targetPoint = bloodDanceAcquisitionPoint(entity, target,
+                                index + IBiokinesesArmData.ARM_COUNT, tick);
+                            List<Vec3> path = buildWhipPath(start, targetPoint,
+                                GravityDirectionHelper.localToWorld(entity,
+                                    new Vec3(0.0D, 1.5D, 0.0D)),
+                                0.35D, entity.getId() + index * 13 + tick);
+                            updateBoneWhip(whips.get(index), start, targetPoint,
+                                GravityDirectionHelper.localToWorld(entity,
+                                    new Vec3(0.0D, 1.0D, 0.0D)), path);
+                            if (targetPoint.distanceTo(target.getBoundingBox().getCenter()) <= 1.75D) {
+                                whipAttached.set(index, true);
+                            } else if (tick == BLOOD_DANCE_TARGET_TICK) {
+                                whipTargets.set(index, null);
+                                targets.set(whipTargetIndices.get(index), null);
                             }
                         }
+                    } else if (tick <= BLOOD_DANCE_DANCE_END_TICK) {
+                        if (tick == BLOOD_DANCE_TARGET_TICK + 1) {
+                            attachAbilityTargets(entity, targets);
+                        }
+                        updateBloodDanceArms(entity, targets, tentacleAttached, tick);
+
+                        for (int index = 0; index < whipTargets.size(); index++) {
+                            LivingEntity target = whipTargets.get(index);
+                            if (target == null || !target.isAlive()) {
+                                continue;
+                            }
+                            Vec3 start = shockwaveCenter(entity);
+                            Vec3 targetPoint = whipAttached.get(index)
+                                ? bloodDanceTargetPoint(entity,
+                                    index + IBiokinesesArmData.ARM_COUNT, tick)
+                                : bloodDanceFlailPoint(entity,
+                                    index + IBiokinesesArmData.ARM_COUNT, tick);
+                            List<Vec3> path = buildWhipPath(start, targetPoint,
+                                randomUnitVector(entity.getRandom()).scale(4.0D),
+                                0.65D, entity.getId() + index * 13 + tick);
+                            updateBoneWhip(whips.get(index), start, targetPoint,
+                                GravityDirectionHelper.localToWorld(entity,
+                                    new Vec3(0.0D, 1.0D, 0.0D)), path);
+                            if (whipAttached.get(index)) {
+                                moveDanceTarget(target, targetPoint);
+                                spinDanceTarget(target, tick,
+                                    index + IBiokinesesArmData.ARM_COUNT);
+                            }
+                            Vec3 slash = path.get(path.size() - 1);
+                            serverLevel.sendParticles(ModParticles.BLACKRED_SLASH.get(),
+                                slash.x, slash.y, slash.z, 1,
+                                0.0D, 0.0D, 0.0D, 0.0D);
+                        }
+
                         if (tick % 10 == 0) {
                             damageBloodDanceTargets(serverLevel, entity, targets);
                         }
-                    } else if (tick == BLOOD_DANCE_TARGET_TICK + 1) {
-                        attachAbilityTargets(entity, targets);
-                    } else if (tick > BLOOD_DANCE_DANCE_END_TICK
-                        && tick <= BLOOD_DANCE_RETRACTION_END_TICK) {
+                    } else if (tick <= BLOOD_DANCE_RETRACTION_END_TICK
+                        && tick == BLOOD_DANCE_DANCE_END_TICK + 1) {
                         clearAbilityTargets(entity);
+                        BiokinesesArmController.retract(entity);
+                        retractBloodDanceWhips(whips, entity);
                     }
 
                     if (tick == BLOOD_DANCE_CLEANUP_TICK) {
-                        discardBoneWhips(whips);
+                        discardBoneWhips(whips, true);
                         clearAbilityTargets(entity);
                         BiokinesesArmController.releaseAbilityClaim(entity);
                         setModelVariant(entity, 0);
@@ -936,6 +1431,97 @@ public final class Biokineses {
                 }
             }, 1, BLOOD_DANCE_CLEANUP_TICK + 1);
         });
+    }
+
+    private static void updateBloodDanceAcquisition(LivingEntity owner,
+                                                    List<LivingEntity> targets,
+                                                    boolean[] attached, int tick) {
+        for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
+            if (arm >= targets.size()) {
+                BiokinesesArmController.setAbilityTarget(owner, arm,
+                    bloodDanceFlailPoint(owner, arm, tick));
+                continue;
+            }
+            LivingEntity target = targets.get(arm);
+            if (target == null || !target.isAlive()) {
+                BiokinesesArmController.setAbilityTarget(owner, arm,
+                    bloodDanceFlailPoint(owner, arm, tick));
+                continue;
+            }
+            Vec3 endpoint = bloodDanceAcquisitionPoint(owner, target, arm, tick);
+            BiokinesesArmController.setAbilityTarget(owner, arm, endpoint);
+            if (endpoint.distanceTo(target.getBoundingBox().getCenter()) <= 1.75D) {
+                attached[arm] = true;
+            } else if (tick == BLOOD_DANCE_TARGET_TICK && !attached[arm]) {
+                targets.set(arm, null);
+            }
+        }
+    }
+
+    private static void updateBloodDanceArms(LivingEntity owner, List<LivingEntity> targets,
+                                             boolean[] attached, int tick) {
+        for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
+            LivingEntity target = arm < targets.size() ? targets.get(arm) : null;
+            Vec3 endpoint;
+            if (attached[arm] && target != null && target.isAlive()) {
+                endpoint = bloodDanceTargetPoint(owner, arm, tick);
+                moveDanceTarget(target, endpoint);
+                spinDanceTarget(target, tick, arm);
+            } else {
+                endpoint = bloodDanceFlailPoint(owner, arm, tick);
+            }
+            BiokinesesArmController.setAbilityTarget(owner, arm, endpoint);
+        }
+    }
+
+    private static Vec3 bloodDanceAcquisitionPoint(LivingEntity owner, LivingEntity target,
+                                                   int index, int tick) {
+        Vec3 start = shockwaveCenter(owner);
+        Vec3 targetPoint = target.getBoundingBox().getCenter();
+        Vec3 delta = targetPoint.subtract(start);
+        double distance = delta.length();
+        if (distance < 1.0E-6D) {
+            return targetPoint;
+        }
+        double progress = Math.min(1.0D, tick * 2.0D / distance);
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        double arcHeight = Math.min(4.0D, distance * 0.3D)
+            * Math.sin(progress * Math.PI);
+        double phase = index * 0.7D + owner.getId() * 0.11D;
+        Vec3 lateral = randomPerpendicular(delta.normalize())
+            .scale(Math.sin(progress * Math.PI + phase) * 0.45D
+                * Math.sin(progress * Math.PI));
+        return start.lerp(targetPoint, progress).add(up.scale(arcHeight)).add(lateral);
+    }
+
+    private static Vec3 bloodDanceFlailPoint(LivingEntity owner, int index, int tick) {
+        Vec3 center = shockwaveCenter(owner);
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+        return massacreWhipTarget(owner, center, forward, up, index, tick, 25.0D);
+    }
+
+    private static void spinDanceTarget(LivingEntity target, int tick, int index) {
+        float yawDelta = 24.0F + (float) Math.sin(tick * 0.73D + index * 1.9D) * 28.0F;
+        float pitch = (float) Math.sin(tick * 0.91D + index * 1.37D) * 65.0F;
+        target.setYRot(target.getYRot() + yawDelta);
+        target.setYHeadRot(target.getYRot());
+        target.setXRot(pitch);
+    }
+
+    private static void retractBloodDanceWhips(List<BoneWhipEntity> whips, LivingEntity owner) {
+        Vec3 center = shockwaveCenter(owner);
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+        for (BoneWhipEntity whip : whips) {
+            if (whip.isAlive()) {
+                whip.beginRetract(center, center, forward, up);
+            }
+        }
+        whips.clear();
     }
 
     private static void executeAbhorrentGalaxy(LivingEntity entity, Level level, int formId) {
@@ -1032,19 +1618,6 @@ public final class Biokineses {
         return targets.size() > 15 ? new ArrayList<>(targets.subList(0, 15)) : targets;
     }
 
-    private static void setBloodDanceArmTargets(LivingEntity owner, List<LivingEntity> targets, int tick) {
-        for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
-            if (arm >= targets.size() || !targets.get(arm).isAlive()) {
-                continue;
-            }
-            Vec3 target = tick <= BLOOD_DANCE_TARGET_TICK
-                ? targets.get(arm).getBoundingBox().getCenter()
-                : tick <= BLOOD_DANCE_DANCE_END_TICK
-                    ? bloodDanceTargetPoint(owner, arm, tick) : shockwaveCenter(owner);
-            BiokinesesArmController.setAbilityTarget(owner, arm, target);
-        }
-    }
-
     private static Vec3 bloodDanceTargetPoint(LivingEntity owner, int index, int tick) {
         Vec3 center = shockwaveCenter(owner);
         Vec3 up = GravityDirectionHelper.localToWorld(owner, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
@@ -1061,9 +1634,10 @@ public final class Biokineses {
             return;
         }
         for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
-            if (arm < targets.size() && targets.get(arm).isAlive()) {
-                data.setHeldEntityId(arm, targets.get(arm).getId());
-                data.setTargetEntityId(arm, targets.get(arm).getId());
+            LivingEntity target = arm < targets.size() ? targets.get(arm) : null;
+            if (target != null && target.isAlive()) {
+                data.setHeldEntityId(arm, target.getId());
+                data.setTargetEntityId(arm, target.getId());
             }
         }
     }
@@ -1088,7 +1662,7 @@ public final class Biokineses {
     private static void damageBloodDanceTargets(ServerLevel level, LivingEntity owner,
                                                 List<LivingEntity> targets) {
         for (LivingEntity target : targets) {
-            if (!target.isAlive() || !target.getRandom().nextBoolean()) {
+            if (target == null || !target.isAlive() || !target.getRandom().nextBoolean()) {
                 continue;
             }
             if (Damager.hurt(owner, target, BLOOD_DANCE_DAMAGE, true)) {
@@ -1124,14 +1698,70 @@ public final class Biokineses {
         Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
         int armCount = IBiokinesesArmData.ARM_COUNT;
         for (int arm = 0; arm < armCount; arm++) {
-            double phase = tick * 0.72D + arm * Math.PI * 2.0D / armCount;
-            double elevation = Math.sin(tick * 0.91D + arm * 1.37D) * 0.62D;
-            Vec3 horizontal = horizontalDirection(forward, up, phase);
-            Vec3 direction = horizontal.scale(Math.cos(elevation))
-                .add(up.scale(Math.sin(elevation))).normalize();
             BiokinesesArmController.setAbilityTarget(owner, arm,
-                center.add(direction.scale(radius)));
+                massacreWhipTarget(owner, center, forward, up, arm, tick, radius));
         }
+    }
+
+    private static void setWrathArmTargets(LivingEntity owner, int tick, double radius,
+                                           boolean chargeup) {
+        Vec3 center = shockwaveCenter(owner);
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+        for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
+            Vec3 target;
+            if (chargeup) {
+                double progress = Math.max(0.0D, Math.min(1.0D,
+                    tick / (double) WRATH_CHARGE_END_TICK));
+                double angle = arm * Math.PI * 2.0D / IBiokinesesArmData.ARM_COUNT
+                    + progress * Math.PI * 3.0D;
+                Vec3 radial = horizontalDirection(forward, up, angle)
+                    .scale(3.0D - progress * 1.5D);
+                double height = 1.5D + progress * 5.0D;
+                target = center.add(radial).add(up.scale(height))
+                    .add(forward.scale(Math.sin(angle * 1.7D) * 0.75D));
+            } else {
+                target = massacreWhipTarget(owner, center, forward, up, arm, tick, radius);
+            }
+            BiokinesesArmController.setAbilityTarget(owner, arm, target);
+        }
+    }
+
+    private static Vec3 massacreWhipTarget(LivingEntity owner, Vec3 center, Vec3 forward, Vec3 up,
+                                           int arm, int tick, double radius) {
+        Vec3 current = massacreWhipWaypoint(owner, center, forward, up, arm, tick, radius);
+        Vec3 previous = massacreWhipWaypoint(owner, center, forward, up, arm, tick - 1, radius);
+        Vec3 next = massacreWhipWaypoint(owner, center, forward, up, arm, tick + 1, radius);
+        Vec3 nextNext = massacreWhipWaypoint(owner, center, forward, up, arm, tick + 2, radius);
+        Vec3 firstControl = current.add(next.subtract(previous).scale(1.0D / 6.0D));
+        Vec3 secondControl = next.subtract(nextNext.subtract(current).scale(1.0D / 6.0D));
+        Vec3 target = bezierPoint(current, firstControl, secondControl, next, 0.5D);
+        Vec3 offset = target.subtract(center);
+        double maxRadius = Math.max(0.5D, radius);
+        if (offset.lengthSqr() > maxRadius * maxRadius) {
+            target = center.add(offset.normalize().scale(maxRadius));
+        }
+        return target;
+    }
+
+    private static Vec3 massacreWhipWaypoint(LivingEntity owner, Vec3 center, Vec3 forward, Vec3 up,
+                                             int arm, int tick, double radius) {
+        double phase = owner.getId() * 0.137D + arm * 2.17D;
+        double time = tick * MASSACRE_TENTACLE_SPEED - arm * MASSACRE_TENTACLE_DELAY;
+        double angle = time * (0.72D + arm * 0.035D)
+            + Math.sin(time * 0.83D + phase) * 1.15D
+            + Math.cos(time * 1.37D - phase * 0.7D) * 0.45D
+            + arm * Math.PI * 2.0D / IBiokinesesArmData.ARM_COUNT;
+        double elevation = Math.max(-0.9D, Math.min(0.9D,
+            Math.sin(time * 0.67D + phase * 1.3D) * 0.72D
+                + Math.cos(time * 0.41D - phase) * 0.22D));
+        double radiusFactor = 0.78D + 0.22D
+            * (0.5D + 0.5D * Math.sin(time * 0.53D + phase * 0.8D));
+        Vec3 horizontal = horizontalDirection(forward, up, angle);
+        Vec3 direction = horizontal.scale(Math.cos(elevation))
+            .add(up.scale(Math.sin(elevation))).normalize();
+        return center.add(direction.scale(Math.max(0.5D, radius) * radiusFactor));
     }
 
     private static void updateAbhorrentAuras(ServerLevel level, LivingEntity owner, UUID darkAuraId,
@@ -1181,6 +1811,7 @@ public final class Biokineses {
             }
             vine.initializeTransition(start, owner, owner.getRandom().nextInt(),
                 FleshVineEntity.DEFAULT_DIAMETER, ABHORRENT_CLEANUP_TICK + 2);
+            vine.setMouthCount(ABHORRENT_MOUTH_COUNT);
             vine.updateTransition(start, end, buildWhipPath(start, end, up.scale(4.0D), 0.5D,
                 owner.getId() + index));
             level.addFreshEntity(vine);
@@ -1358,6 +1989,7 @@ public final class Biokineses {
                         Vec3 end = center.add(horizontalDirection(forward, up, -Math.PI * 0.5D).scale(0.75D));
                         List<Vec3> path = buildMassacreHorizontalSpiral(start, center, forward, up,
                             -Math.PI * 0.5D, 0.75D, entity.getId());
+                        path.set(path.size() - 1, end);
                         BoneWhipEntity whip = createBoneWhip(serverLevel, entity, start, end,
                             path, MASSACRE_CLEANUP_TICK);
                         if (whip != null) {
@@ -1373,6 +2005,7 @@ public final class Biokineses {
                         Vec3 end = center.add(horizontalDirection(forward, up, Math.PI * 0.25D).scale(1.0D));
                         List<Vec3> path = buildMassacreVerticalSpiral(start, center, forward, up,
                             Math.PI * 0.25D, 1.0D, entity.getId() + 1);
+                        path.set(path.size() - 1, end);
                         BoneWhipEntity whip = createBoneWhip(serverLevel, entity, start, end,
                             path, MASSACRE_CLEANUP_TICK);
                         if (whip != null) {
@@ -1400,40 +2033,46 @@ public final class Biokineses {
                     if (tick >= 11 && tick < 23 && !whips.isEmpty()) {
                         Vec3 leftStart = armAnchor(entity, true);
                         double progress = (tick - 11) / 12.0D;
-                        double radius = 0.75D + progress * 4.25D;
-                        double angle = -Math.PI * 0.5D + progress * Math.PI * 2.5D;
+                        double launchProgress = Math.pow(Math.max(0.0D, Math.min(1.0D, progress)), 0.35D);
+                        double radius = 0.75D + launchProgress * 4.25D;
+                        double angle = -Math.PI * 0.5D + launchProgress * Math.PI * 3.5D;
                         Vec3 leftEnd = center.add(horizontalDirection(forward, up, angle).scale(radius));
                         List<Vec3> leftPath = buildMassacreHorizontalSpiral(leftStart, center, forward, up,
                             angle, radius, entity.getId() + tick);
+                        leftPath.set(leftPath.size() - 1, leftEnd);
                         updateBoneWhip(whips.get(0), leftStart, leftEnd, up, leftPath);
                         spawnMassacreWhipParticles(serverLevel, leftPath);
                     }
                     if (tick >= 17 && tick < 23 && whips.size() > 1) {
                         Vec3 rightStart = armAnchor(entity, false);
                         double progress = (tick - 17) / 6.0D;
-                        double radius = 1.0D + progress * 9.0D;
-                        double angle = Math.PI * 0.25D + progress * Math.PI * 3.0D;
+                        double launchProgress = Math.pow(Math.max(0.0D, Math.min(1.0D, progress)), 0.32D);
+                        double radius = 1.0D + launchProgress * 9.0D;
+                        double angle = Math.PI * 0.25D + launchProgress * Math.PI * 4.5D;
                         Vec3 rightEnd = center.add(horizontalDirection(forward, up, angle)
-                            .scale(radius * Math.cos(progress * Math.PI * 3.0D)))
-                            .add(up.scale(radius * Math.sin(progress * Math.PI * 3.0D)));
+                            .scale(radius * Math.cos(launchProgress * Math.PI * 4.5D)))
+                            .add(up.scale(radius * Math.sin(launchProgress * Math.PI * 4.5D)));
                         List<Vec3> rightPath = buildMassacreVerticalSpiral(rightStart, center, forward, up,
                             angle, radius, entity.getId() + tick + 7);
+                        rightPath.set(rightPath.size() - 1, rightEnd);
                         updateBoneWhip(whips.get(1), rightStart, rightEnd, up, rightPath);
                         spawnMassacreWhipParticles(serverLevel, rightPath);
                     }
                     if (tick >= 23 && tick <= 53 && whips.size() == 2) {
+                        Vec3 leftEnd = massacreBoneWhipTarget(entity, center, forward, up, 0, tick,
+                            MASSACRE_AURA_RADIUS);
+                        List<Vec3> leftPath = buildMassacreBoneWhipPath(entity, center, forward, up,
+                            0, tick, MASSACRE_AURA_RADIUS);
                         Vec3 leftStart = armAnchor(entity, true);
-                        Vec3 leftEnd = randomMassacreWhipTarget(entity, center, null);
-                        List<Vec3> leftPath = buildMassacreThrashPath(leftStart, leftEnd,
-                            entity.getRandom(), entity.getId() + tick);
                         updateBoneWhip(whips.get(0), leftStart, leftEnd, up, leftPath);
                         spawnMassacreWhipParticles(serverLevel, leftPath);
                         damageBoneWhipPath(serverLevel, entity, leftPath, MASSACRE_DAMAGE, 0.75D);
 
+                        Vec3 rightEnd = massacreBoneWhipTarget(entity, center, forward, up, 1, tick,
+                            MASSACRE_AURA_RADIUS);
+                        List<Vec3> rightPath = buildMassacreBoneWhipPath(entity, center, forward, up,
+                            1, tick, MASSACRE_AURA_RADIUS);
                         Vec3 rightStart = armAnchor(entity, false);
-                        Vec3 rightEnd = randomMassacreWhipTarget(entity, center, leftEnd);
-                        List<Vec3> rightPath = buildMassacreThrashPath(rightStart, rightEnd,
-                            entity.getRandom(), entity.getId() + tick + 31);
                         updateBoneWhip(whips.get(1), rightStart, rightEnd, up, rightPath);
                         spawnMassacreWhipParticles(serverLevel, rightPath);
                         damageBoneWhipPath(serverLevel, entity, rightPath, MASSACRE_DAMAGE, 0.75D);
@@ -1445,15 +2084,24 @@ public final class Biokineses {
                         double radius = 25.0D - progress * 24.0D;
                         setMassacreArmTargets(entity, tick, radius);
                         Vec3 leftStart = armAnchor(entity, true);
-                        Vec3 leftEnd = randomMassacreWhipTarget(entity, center, null, radius);
-                        List<Vec3> leftPath = buildMassacreThrashPath(leftStart, leftEnd,
-                            entity.getRandom(), entity.getId() + tick + 61);
+                        Vec3 leftEnd = massacreBoneWhipTarget(entity, center, forward, up, 0, tick, radius);
+                        List<Vec3> leftPath = buildMassacreBoneWhipPath(entity, center, forward, up,
+                            0, tick, radius);
                         updateBoneWhip(whips.get(0), leftStart, leftEnd, up, leftPath);
                         Vec3 rightStart = armAnchor(entity, false);
-                        Vec3 rightEnd = randomMassacreWhipTarget(entity, center, leftEnd, radius);
-                        List<Vec3> rightPath = buildMassacreThrashPath(rightStart, rightEnd,
-                            entity.getRandom(), entity.getId() + tick + 83);
+                        Vec3 rightEnd = massacreBoneWhipTarget(entity, center, forward, up, 1, tick, radius);
+                        List<Vec3> rightPath = buildMassacreBoneWhipPath(entity, center, forward, up,
+                            1, tick, radius);
                         updateBoneWhip(whips.get(1), rightStart, rightEnd, up, rightPath);
+                    }
+                    if (tick == MASSACRE_CLEANUP_TICK - 1 && whips.size() == 2) {
+                        for (int index = 0; index < whips.size(); index++) {
+                            BoneWhipEntity whip = whips.get(index);
+                            if (whip.isAlive()) {
+                                whip.beginRetract(armAnchor(entity, index == 0), center, forward, up);
+                            }
+                        }
+                        whips.clear();
                     }
                     if (tick >= 23 && tick <= 53) {
                         applyMassacreDamage(serverLevel, entity, center, 25.0D, MASSACRE_DAMAGE);
@@ -1495,7 +2143,7 @@ public final class Biokineses {
                 @Override
                 public void run() {
                     if (!entity.isAlive()) {
-                        discardBoneWhips(whips);
+                        discardBoneWhips(whips, true);
                         clearShockwaveSparks(serverLevel, radialSparks, targetSparks, entity);
                         entity.setNoGravity(false);
                         BiokinesesArmController.releaseAbilityClaim(entity);
@@ -1505,37 +2153,68 @@ public final class Biokineses {
                     }
                     Vec3 center = shockwaveCenter(entity);
                     Vec3 up = GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+                    Vec3 forward = GravityDirectionHelper.getLookDirection(entity).normalize();
+
+                    if (tick <= WRATH_CHARGE_END_TICK) {
+                        entity.setNoGravity(false);
+                        limitMovement(entity, 0.5D);
+                        setWrathArmTargets(entity, tick, WRATH_RADIUS, true);
+                        spawnChargeDust(serverLevel, entity, tick);
+                    }
+
+                    if (tick == WRATH_WHIP_START_TICK) {
+                        serverLevel.playSound(null, entity.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE,
+                            SoundSource.HOSTILE, 1.0F, 0.75F);
+                        serverLevel.playSound(null, entity.blockPosition(), SoundEvents.GUARDIAN_ATTACK,
+                            SoundSource.HOSTILE, 1.0F, 0.75F);
+                        for (int index = 0; index < 4; index++) {
+                            boolean left = index < 2;
+                            Vec3 start = armAnchor(entity, left);
+                            Vec3 end = center.add(randomUnitVector(entity.getRandom()).scale(WRATH_RADIUS));
+                            BoneWhipEntity whip = createBoneWhip(serverLevel, entity, start, end,
+                                buildWhipPath(start, end,
+                                    randomUnitVector(entity.getRandom()).scale(6.0D), 1.0D,
+                                    entity.getId() + index * 17),
+                                WRATH_CLEANUP_TICK + FleshVineEntity.FADE_DURATION + 2);
+                            if (whip != null) {
+                                whips.add(whip);
+                            }
+                        }
+                    }
+
                     if (tick >= WRATH_WHIP_START_TICK && tick <= WRATH_WHIP_END_TICK) {
                         entity.setNoGravity(true);
                         limitMovement(entity, 0.25D);
-                        while (whips.size() < 4) {
-                            boolean left = whips.size() < 2;
-                            Vec3 start = armAnchor(entity, left);
-                            Vec3 end = center.add(randomUnitVector(entity.getRandom()).scale(25.0D));
-                            BoneWhipEntity whip = createBoneWhip(serverLevel, entity, start, end,
-                                buildWhipPath(start, end, randomUnitVector(entity.getRandom()).scale(5.0D), 0.8D,
-                                    entity.getRandom().nextInt()), WRATH_CLEANUP_TICK);
-                            if (whip == null) {
-                                break;
-                            }
-                            whips.add(whip);
-                        }
+                        setWrathArmTargets(entity, tick, WRATH_RADIUS, false);
                         for (int index = 0; index < whips.size(); index++) {
-                            Vec3 start = armAnchor(entity, index >= 2);
-                            Vec3 end = center.add(randomUnitVector(entity.getRandom()).scale(25.0D));
+                            Vec3 start = armAnchor(entity, index < 2);
+                            Vec3 end = center.add(randomUnitVector(entity.getRandom()).scale(WRATH_RADIUS));
                             List<Vec3> path = buildWhipPath(start, end,
-                                randomUnitVector(entity.getRandom()).scale(5.0D), 0.8D, tick + index * 19);
+                                randomUnitVector(entity.getRandom()).scale(6.0D), 1.0D,
+                                tick + index * 19);
                             updateBoneWhip(whips.get(index), start, end, up, path);
                             serverLevel.sendParticles(ModParticles.BLACKRED_SLASH.get(), end.x, end.y, end.z,
                                 1, 0.0D, 0.0D, 0.0D, 0.0D);
                         }
+                        for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
+                            Vec3 endpoint = massacreWhipTarget(entity, center, forward, up,
+                                arm, tick, WRATH_RADIUS);
+                            serverLevel.sendParticles(ModParticles.BLACKRED_SLASH.get(),
+                                endpoint.x, endpoint.y, endpoint.z, 1,
+                                0.0D, 0.0D, 0.0D, 0.0D);
+                        }
+                        spawnWrathSlashSphere(serverLevel, center, WRATH_RADIUS, entity, 8);
                         if (tick % 5 == 0) {
-                            applyMassacreDamage(serverLevel, entity, center, 25.0D, WRATH_DAMAGE);
+                            applyWrathDamage(serverLevel, entity, center, WRATH_RADIUS, WRATH_DAMAGE);
                         }
                         if (tick % 2 == 0) {
-                            Vec3 explosion = randomSpherePoint(center, 25.0D, entity);
+                            Vec3 explosion = randomSpherePoint(center, WRATH_RADIUS, entity);
+                            Level.ExplosionInteraction interaction =
+                                serverLevel.getGameRules().getBoolean(
+                                    net.mcreator.kimetsunoyaiba.init.KimetsunoyaibaModGameRules.KIMETSUBLOCKBREAK)
+                                    ? Level.ExplosionInteraction.BLOCK : Level.ExplosionInteraction.NONE;
                             serverLevel.explode(entity, explosion.x, explosion.y, explosion.z, 1.0F,
-                                Level.ExplosionInteraction.MOB);
+                                interaction);
                         }
                     }
                     if (tick == WRATH_SHOCKWAVE_TICK) {
@@ -1559,19 +2238,27 @@ public final class Biokineses {
                         }
                         applyShockwaveTargets(serverLevel, entity, center, radius, shockedTargets, targetSparks);
                     }
-                    if (tick >= 67 && tick <= 82) {
+                    if (tick >= WRATH_RETRACTION_START_TICK && tick <= WRATH_RETRACTION_END_TICK) {
                         entity.setNoGravity(false);
                         limitMovement(entity, 0.1D);
-                        double radius = 25.0D - 24.0D * (tick - 67) / 15.0D;
-                        for (BoneWhipEntity whip : whips) {
-                            Vec3 start = armAnchor(entity, whips.indexOf(whip) >= 2);
+                        double radius = WRATH_RADIUS
+                            - (WRATH_RADIUS - 1.0D)
+                                * (tick - WRATH_RETRACTION_START_TICK)
+                                / (double) (WRATH_RETRACTION_END_TICK - WRATH_RETRACTION_START_TICK);
+                        setWrathArmTargets(entity, tick, radius, false);
+                        for (int index = 0; index < whips.size(); index++) {
+                            BoneWhipEntity whip = whips.get(index);
+                            Vec3 start = armAnchor(entity, index < 2);
                             Vec3 end = center.add(randomUnitVector(entity.getRandom()).scale(radius));
                             updateBoneWhip(whip, start, end, up,
-                                buildWhipPath(start, end, randomUnitVector(entity.getRandom()).scale(2.0D), 0.35D, tick));
+                                buildWhipPath(start, end,
+                                    randomUnitVector(entity.getRandom()).scale(2.0D), 0.4D,
+                                    tick + index * 19));
                         }
+                        spawnWrathDustSphere(serverLevel, center, radius, entity);
                     }
                     if (tick == WRATH_CLEANUP_TICK) {
-                        discardBoneWhips(whips);
+                        discardBoneWhips(whips, true);
                         clearShockwaveSparks(serverLevel, radialSparks, targetSparks, entity);
                         entity.setNoGravity(false);
                         BiokinesesArmController.releaseAbilityClaim(entity);
@@ -1960,7 +2647,7 @@ public final class Biokineses {
                 vines.add(vine);
             }
             GuardStateHelper.setGuardState(entity, FORCED_TRANSITION_DAMAGE, formId, true);
-            AnimationHelper.playAnimation(entity, "right_arm_forward", FORCED_TRANSITION_END_TICK);
+            playBiokinesesAnimation(entity, "right_arm_forward", FORCED_TRANSITION_END_TICK);
 
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
@@ -2016,13 +2703,10 @@ public final class Biokineses {
                                 outcomeResolved = true;
                             }
                         }
-                     } else if (tick == FORCED_TRANSITION_END_TICK) {
-                         discardVines(vines);
-                         cleanupForm(entity);
-                         // cleanupForm stops the held pose; play cancel afterward so
-                         // the cancel animation is not removed by that stop packet.
-                         AnimationHelper.playAnimation(entity, "kimetsunoyaiba:cancel", 1);
-                     }
+                      } else if (tick == FORCED_TRANSITION_END_TICK) {
+                          discardVines(vines);
+                          cleanupForcedTransition(entity);
+                      }
 
                     tick++;
                 }
@@ -2169,7 +2853,7 @@ public final class Biokineses {
         AABB searchArea = new AABB(center, center).inflate(radius);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, searchArea,
             candidate -> candidate != owner && candidate.isAlive() && !candidate.isSpectator())) {
-            if (target.position().distanceToSqr(center) > radiusSquared) {
+            if (target.getBoundingBox().getCenter().distanceToSqr(center) > radiusSquared) {
                 continue;
             }
 
@@ -2184,8 +2868,8 @@ public final class Biokineses {
                 SHOCKWAVE_TARGET_SPARK_TICKS);
 
             if (shockedTargets.add(target.getUUID())) {
+                MovementHelper.setVelocity(target, Vec3.ZERO);
                 if (Damager.hurt(owner, target, SHOCKWAVE_DAMAGE, true)) {
-                    MovementHelper.setVelocity(target, Vec3.ZERO);
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                         SHOCKWAVE_TARGET_EFFECT_TICKS, 19, false, false, true));
                     MobEffect suffocation = KnYEffects.getSuffocationEffect();
@@ -2290,6 +2974,24 @@ public final class Biokineses {
         return center.add(direction.normalize().scale(radius));
     }
 
+    private static void spawnWrathSlashSphere(ServerLevel level, Vec3 center, double radius,
+                                              LivingEntity owner, int count) {
+        for (int index = 0; index < count; index++) {
+            Vec3 point = randomSpherePoint(center, radius, owner);
+            level.sendParticles(ModParticles.BLACKRED_SLASH.get(), point.x, point.y, point.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+    }
+
+    private static void spawnWrathDustSphere(ServerLevel level, Vec3 center, double radius,
+                                             LivingEntity owner) {
+        for (int index = 0; index < 18; index++) {
+            Vec3 point = randomSpherePoint(center, radius, owner);
+            CombatGravityFrame.sendWorldParticles(level, BLACK_DUST, point.x, point.y, point.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+    }
+
     private static TransitionTarget selectForcedTransitionTarget(ServerLevel level, LivingEntity owner) {
         Vec3 start = CombatGravityFrame.world(CombatGravityFrame.eye(owner));
         Vec3 direction = CombatGravityFrame.world(CombatGravityFrame.look(owner)).normalize();
@@ -2318,9 +3020,11 @@ public final class Biokineses {
     private static Vec3 forcedTransitionArmPosition(LivingEntity entity) {
         // PlayerAnimator's arm bone is client-only. Use the same head-relative
         // right-arm anchor on the server, recalculated while the user moves.
-        Vec3 head = CombatGravityFrame.eye(entity);
-        Vec3 forward = CombatGravityFrame.look(entity).normalize();
-        Vec3 right = new Vec3(0.0D, 1.0D, 0.0D).cross(forward).normalize();
+         Vec3 head = CombatGravityFrame.eye(entity);
+         Vec3 forward = CombatGravityFrame.look(entity).normalize();
+         // In the local combat frame, forward x up is the user's right side.
+         // Using up x forward mirrored the flesh vine onto the left arm.
+         Vec3 right = forward.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
         Vec3 localArm = head.add(0.0D, -0.4D, 0.0D)
             .add(right.scale(0.3D)).add(forward.scale(0.2D));
         return CombatGravityFrame.world(localArm);
@@ -3010,6 +3714,20 @@ public final class Biokineses {
         }
 
         @SubscribeEvent
+        public static void onLivingDeath(LivingDeathEvent event) {
+            LivingEntity entity = event.getEntity();
+            if (entity.level().isClientSide()
+                || !GuardStateHelper.isCustomBreathingActive(entity)) {
+                return;
+            }
+
+            // AbilityScheduler removes dead owners before invoking their task,
+            // so perform animation cleanup from the death event as well.
+            AbilityScheduler.cancelAll(entity.getUUID());
+            cleanupForm(entity);
+        }
+
+        @SubscribeEvent
         public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
             if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()
                 || !event.player.swinging || event.player.swingTime != 0
@@ -3020,13 +3738,68 @@ public final class Biokineses {
         }
     }
 
+    private static void playBiokinesesAnimation(LivingEntity entity, String animationName, int durationTicks) {
+
+        if (entity instanceof Player player) {
+            // All player BDA action poses share this layer.
+            AnimationHelper.playAnimationOnLayer(player, animationName, durationTicks, 1.0F,
+                ACTION_ANIMATION_LAYER);
+        } else if (entity instanceof BreathingSlayerEntity slayer) {
+            slayer.playGeckoAnimation(animationName, durationTicks);
+        } else if (entity instanceof AbstractDemonEntity demon) {
+            demon.playGeckoAnimation(animationName, durationTicks);
+        } else {
+            // Generic MobPlayerAnimator entities use their fixed entity action layer.
+            AnimationHelper.playAnimationOnLayer(entity, animationName, durationTicks, 1.0F, 1000);
+        }
+    }
+
+    /**
+     * Clears both sides of a Biokineses action pose. PlayerAnimator and
+     * MobPlayerAnimator own animation layers independently from GeckoLib, so
+     * resetting only the entity's Gecko animation leaves looping poses such as
+     * right_arm_forward (including its torso rotation) behind.
+     */
+    private static void stopBiokinesesAnimation(LivingEntity entity) {
+        AnimationHelper.stopAnimation(entity, "right_arm_forward");
+        AnimationHelper.stopAnimation(entity, "speed_attack_sword");
+        if (entity instanceof BreathingSlayerEntity slayer) {
+            slayer.playGeckoAnimation("idle", 0);
+        } else if (entity instanceof AbstractDemonEntity demon) {
+            demon.playGeckoAnimation("idle", 0);
+        }
+    }
+
+    /**
+     * Replace Forced Transition's full-body pose with a very short, accelerated
+     * sword attack before removing the action layer. This forces PlayerAnimator
+     * to evaluate a new pose before the layer is removed, which avoids leaving
+     * right_arm_forward's torso rotation latched on some clients.
+     */
+    private static void cleanupForcedTransition(LivingEntity entity) {
+        setModelVariant(entity, 0);
+        GuardStateHelper.clearGuardState(entity);
+        GuardStateHelper.clearAttackFlag(entity);
+        stopBiokinesesAnimation(entity);
+
+        if (entity instanceof BreathingSlayerEntity slayer) {
+            slayer.playGeckoAnimation("idle", 0);
+        } else if (entity instanceof AbstractDemonEntity demon) {
+            demon.playGeckoAnimation("idle", 0);
+        } else {
+            AnimationHelper.playAnimationOnLayer(entity, "speed_attack_sword",
+                FORCED_TRANSITION_RESET_TICKS, 4.0F, ACTION_ANIMATION_LAYER);
+            AbilityScheduler.scheduleOnce(entity,
+                () -> AnimationHelper.stopAnimation(entity, "speed_attack_sword"),
+                FORCED_TRANSITION_RESET_TICKS);
+        }
+    }
+
     private static void cleanupForm(LivingEntity entity) {
         setModelVariant(entity, 0);
         GuardStateHelper.clearGuardState(entity);
         GuardStateHelper.clearAttackFlag(entity);
-        if (entity instanceof Player player) {
-            ModNetworking.sendToAllClients(AnimationSyncPacket.createStopPacket(player.getUUID()));
-        }
+        stopBiokinesesAnimation(entity);
     }
 
     private static final class Bramble {

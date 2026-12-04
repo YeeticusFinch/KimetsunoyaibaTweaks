@@ -47,6 +47,7 @@ public abstract class LivingEntityMixin extends Entity
 		super(type, world);
 	}
 
+
 	@WrapOperation(method = "Lnet/minecraft/world/entity/LivingEntity;travel(Lnet/minecraft/world/phys/Vec3;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getY()D"))
 	private double wrapOperation_travel_getY(LivingEntity livingEntity, Operation<Double> original)
 	{

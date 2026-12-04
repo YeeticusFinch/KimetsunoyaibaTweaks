@@ -89,6 +89,8 @@ public class FleshVineEntity extends Entity {
         SynchedEntityData.defineId(FleshVineEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> DATA_WIDTH =
         SynchedEntityData.defineId(FleshVineEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> DATA_MOUTH_COUNT =
+        SynchedEntityData.defineId(FleshVineEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_LIFETIME =
         SynchedEntityData.defineId(FleshVineEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_FADE_TICKS =
@@ -129,6 +131,7 @@ public class FleshVineEntity extends Entity {
         setOwner(owner == null ? null : owner.getUUID());
         setSeed(seed);
         setWidth((float) diameter);
+        setMouthCount(0);
         setLifetime(lifetime);
         setStart(start);
         setEnd(end);
@@ -143,6 +146,7 @@ public class FleshVineEntity extends Entity {
         setOwner(owner == null ? null : owner.getUUID());
         setSeed(seed);
         setWidth((float) diameter);
+        setMouthCount(0);
         setLifetime(SURGE_LIFETIME);
         setStart(start);
         setDirection(forward);
@@ -159,6 +163,7 @@ public class FleshVineEntity extends Entity {
         setOwner(owner == null ? null : owner.getUUID());
         setSeed(seed);
         setWidth((float) diameter);
+        setMouthCount(0);
         setLifetime(lifetime);
         setStart(start);
         setEnd(start);
@@ -219,6 +224,7 @@ public class FleshVineEntity extends Entity {
         entityData.define(DATA_PROGRESS, 0.0F);
         entityData.define(DATA_PHASE, 0.0F);
         entityData.define(DATA_WIDTH, (float) DEFAULT_DIAMETER);
+        entityData.define(DATA_MOUTH_COUNT, 0);
         entityData.define(DATA_LIFETIME, 1);
         entityData.define(DATA_FADE_TICKS, 0);
         entityData.define(DATA_REMOVAL_MODE, REMOVAL_NONE);
@@ -438,6 +444,10 @@ public class FleshVineEntity extends Entity {
         return entityData.get(DATA_WIDTH);
     }
 
+    public int getMouthCount() {
+        return entityData.get(DATA_MOUTH_COUNT);
+    }
+
     public int getLifetime() {
         return entityData.get(DATA_LIFETIME);
     }
@@ -604,6 +614,10 @@ public class FleshVineEntity extends Entity {
         entityData.set(DATA_WIDTH, Math.max(0.05F, width));
     }
 
+    public void setMouthCount(int count) {
+        entityData.set(DATA_MOUTH_COUNT, Math.max(0, count));
+    }
+
     public void setLifetime(int lifetime) {
         entityData.set(DATA_LIFETIME, Math.max(1, lifetime));
     }
@@ -748,6 +762,7 @@ public class FleshVineEntity extends Entity {
         tag.putFloat("Progress", getProgress());
         tag.putFloat("Phase", getPhase());
         tag.putFloat("Width", getWidth());
+        tag.putInt("MouthCount", getMouthCount());
         tag.putInt("Lifetime", getLifetime());
         UUID owner = entityData.get(DATA_OWNER).orElse(null);
         if (owner != null) {
@@ -779,6 +794,7 @@ public class FleshVineEntity extends Entity {
         setProgress(tag.getFloat("Progress"));
         setPhase(tag.getFloat("Phase"));
         setWidth(tag.getFloat("Width"));
+        setMouthCount(tag.getInt("MouthCount"));
         setLifetime(tag.getInt("Lifetime"));
         if (tag.hasUUID("Owner")) {
             setOwner(tag.getUUID("Owner"));

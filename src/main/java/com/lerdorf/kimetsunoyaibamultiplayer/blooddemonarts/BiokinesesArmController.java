@@ -194,19 +194,66 @@ public final class BiokinesesArmController {
         }
     }
 
-    /** Returns a full arm allocation to the normal four-anchor/two-combat split. */
+    /**
+     * Returns a full arm allocation to the normal four-anchor/two-combat split.
+     *
+     * <p>This also cancels any ability retraction. A form may call this after
+     * {@link #retract(LivingEntity)} has already completed, in which case the
+     * old implementation left the arms inactive with world-space targets.</p>
+     */
     public static void releaseAbilityClaim(LivingEntity entity) {
         if (entity.level().isClientSide()) {
             return;
         }
         IBiokinesesArmData data = data(entity);
-        if (data == null || !data.isActive()) {
+        if (data == null) {
             return;
         }
+
+        if (!entity.isAlive()) {
+            releaseHeldEntities(entity, data);
+            data.setActive(false);
+            data.setRetracting(false);
+            data.setClimbing(false);
+            data.setExpiresAt(0L);
+            data.setAllocationMode(IBiokinesesArmData.ALLOCATION_NORMAL);
+            data.clearTraversalInput();
+            for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
+                data.setMode(arm, IBiokinesesArmData.MODE_IDLE);
+                data.setTarget(arm, entity.position());
+                data.setHeldEntityId(arm, -1);
+                data.setTargetEntityId(arm, -1);
+                data.setAttackUntil(arm, 0L);
+                data.setAttackCooldownUntil(arm, 0L);
+                data.clearAnchor(arm);
+            }
+            sync(entity, true);
+            return;
+        }
+
+        // Re-arm the normal follow controller even if a prior retraction already
+        // drove active=false and reset the expiration time.
+        activateForAbility(entity);
+        data = data(entity);
+        if (data == null) {
+            return;
+        }
+        stopLocomotion(entity, data);
+        data.clearTraversalInput();
+        data.setClimbing(false);
+        data.setRetracting(false);
         data.setAllocationMode(IBiokinesesArmData.ALLOCATION_NORMAL);
+        data.setAirborneTicks(0);
+        data.setClimbingTicks(0);
+        releaseHeldEntities(entity, data);
         for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
             data.setMode(arm, IBiokinesesArmData.MODE_COMBAT);
             data.setTarget(arm, defaultTarget(entity, arm));
+            data.setHeldEntityId(arm, -1);
+            data.setTargetEntityId(arm, -1);
+            data.setAttackUntil(arm, 0L);
+            data.setAttackCooldownUntil(arm, 0L);
+            data.clearAnchor(arm);
         }
         sync(entity, true);
     }
@@ -601,9 +648,10 @@ public final class BiokinesesArmController {
 
     private static void refreshFollowTargets(LivingEntity entity, IBiokinesesArmData data) {
         for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
-            if ((data.getMode(arm) == IBiokinesesArmData.MODE_COMBAT
-                && data.getAllocationMode() == IBiokinesesArmData.ALLOCATION_NORMAL)
-                || data.getMode(arm) == IBiokinesesArmData.MODE_ABILITY) {
+            // Ability targets are written by the active form every tick. Do not
+            // replace those scripted trajectories with the standby target.
+            if (data.getMode(arm) == IBiokinesesArmData.MODE_COMBAT
+                && data.getAllocationMode() == IBiokinesesArmData.ALLOCATION_NORMAL) {
                 data.setTarget(arm, defaultTarget(entity, arm));
             }
         }

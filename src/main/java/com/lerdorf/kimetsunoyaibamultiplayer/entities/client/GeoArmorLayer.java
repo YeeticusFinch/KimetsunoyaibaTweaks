@@ -1,6 +1,7 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.entities.client;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.items.AndonBakamaItem;
+import com.lerdorf.kimetsunoyaibamultiplayer.items.ArachnidLegsItem;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.KyogaiEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.KyogaiDrumsItem;
 import net.minecraft.client.model.HumanoidModel;
@@ -35,6 +36,11 @@ public class GeoArmorLayer<T extends LivingEntity & GeoAnimatable> extends ItemA
     protected ItemStack getArmorItemForBone(GeoBone bone, T animatable) {
         String boneName = bone.getName();
 
+        if (ArachnidLegsItem.isEquipped(animatable)
+            && (boneName.equals("armorLeftBoot") || boneName.equals("armorRightBoot"))) {
+            return null;
+        }
+
         // Kyogai's drum item is intentionally not an ArmorItem, but its GeckoLib
         // model still uses the armor bones on the entity model.
         if (animatable instanceof KyogaiEntity kyogai
@@ -51,14 +57,24 @@ public class GeoArmorLayer<T extends LivingEntity & GeoAnimatable> extends ItemA
             case "armorRightBoot":
                 return this.bootsStack;
 
-            // Leggings
-            case "armorLeftLeg":
-            case "armorRightLeg":
-                return this.leggingsStack;
+        // Leggings
+        case "armorLeftLeg":
+        case "armorRightLeg":
+            // Arachnid legs are rooted at armorBody. Rendering them from a
+            // leg bone would render the complete animated item a second time.
+            if (!this.leggingsStack.isEmpty()
+                && this.leggingsStack.getItem() instanceof ArachnidLegsItem) {
+                return null;
+            }
+            return this.leggingsStack;
 
             // Body bone can belong to chestplate or leggings depending on armor item.
             // Andon Bakama is leg-slot armor that uses armorBody in its geo.
             case "armorBody":
+                if (!this.leggingsStack.isEmpty()
+                    && this.leggingsStack.getItem() instanceof ArachnidLegsItem) {
+                    return this.leggingsStack;
+                }
                 if (!this.leggingsStack.isEmpty() && this.leggingsStack.getItem() instanceof AndonBakamaItem) {
                     return this.leggingsStack;
                 }
@@ -96,7 +112,8 @@ public class GeoArmorLayer<T extends LivingEntity & GeoAnimatable> extends ItemA
                 return EquipmentSlot.LEGS;
 
             case "armorBody":
-                if (stack.getItem() instanceof AndonBakamaItem) {
+                if (stack.getItem() instanceof ArachnidLegsItem
+                    || stack.getItem() instanceof AndonBakamaItem) {
                     return EquipmentSlot.LEGS;
                 }
                 return EquipmentSlot.CHEST;

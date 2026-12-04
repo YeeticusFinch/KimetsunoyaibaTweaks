@@ -19,10 +19,13 @@
     "CommandsMixin",
     "DemonizedSerpentParticlesMixin",
     "StructureTemplateMixin",
+    "ChunkGeneratorStructureStateAccessor",
     "EnhancedMountStructureMixin",
     "PrimaryLevelDataSaveMixin",
     "NatagumoTerrainMixin",
-    "NatagumoDensityMixin"
+    "NatagumoDensityMixin",
+    "ArachnidLegsEntityMixin",
+    "ArachnidLegsLivingEntityMixin"
   ],
   "client": [
     "BridgerPreviewFallingBlockMixin",
@@ -44,6 +47,8 @@
       "EntityGlowingMixin",
       "LovePlayerRendererMixin",
       "PuppetGeoBoneCaptureMixin",
+      "ArachnidLegsHumanoidArmorLayerMixin",
+      "ArachnidLegsGeoEntityRendererMixin",
     "DustParticleMixin",
     "EntityRenderDispatcherAccessor",
      "FearGameRendererMixin",

@@ -102,7 +102,7 @@ public class AnimationSyncHandler {
         }
 
         if (stopAnimation || animationId == null) {
-            stopPlayerAnimation(playerUUID, clientPlayer);
+            stopPlayerAnimation(playerUUID, clientPlayer, animationId, layerPriority);
         } else {
             playAnimation(playerUUID, clientPlayer, animationId, currentTick, animationLength, isLooping, animationData, speed, layerPriority);
 
@@ -172,24 +172,36 @@ public class AnimationSyncHandler {
         }
     }
 
-    private static void stopPlayerAnimation(UUID playerUUID, AbstractClientPlayer player) {
+    private static void stopPlayerAnimation(UUID playerUUID, AbstractClientPlayer player,
+                                            ResourceLocation animationId, int layerPriority) {
         try {
             ActiveAnimation activeAnim = syncedAnimations.remove(playerUUID);
+            AnimationStack animationStack = PlayerAnimationAccess.getPlayerAnimLayer(player);
+            int requestedLayer = layerPriority > 0 ? layerPriority : 3000;
+
             if (activeAnim != null && activeAnim.modifierLayer != null) {
-                AnimationStack animationStack = PlayerAnimationAccess.getPlayerAnimLayer(player);
-                if (animationStack != null) {
+                // Clear the modifier before removing its layer. This also handles a
+                // cancellation thread that has already detached the animation.
+                try {
                     activeAnim.modifierLayer.setAnimation(null);
+                } catch (Exception ignored) {
+                    // Removing the layer below is still sufficient to clear the pose.
+                }
+            }
+
+            if (animationStack != null) {
+                // Do not rely solely on syncedAnimations: local playback and packet
+                // delivery can race, leaving the action layer untracked.
+                animationStack.removeLayer(requestedLayer);
+
+                // Also remove a stale tracked layer if an older animation was recorded
+                // under a different priority (for example, a legacy fallback layer).
+                if (activeAnim != null && activeAnim.layerPriority != requestedLayer) {
                     animationStack.removeLayer(activeAnim.layerPriority);
                 }
 
                 if (Config.logDebug) {
                     Log.info("Successfully stopped animation for player {}", player.getName().getString());
-                }
-            } else {
-                // A local animation can outlive its tracking entry; clear the default action layer too.
-                AnimationStack animationStack = PlayerAnimationAccess.getPlayerAnimLayer(player);
-                if (animationStack != null) {
-                    animationStack.removeLayer(3000);
                 }
             }
         } catch (Exception e) {

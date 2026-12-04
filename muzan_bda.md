@@ -311,7 +311,7 @@ Tick 0:
 
 Ticks 1-10 (flesh vine extension):
 
-- Play the right_arm_forward animation on loop
+- Play the right_arm_forward animation on loop (with the right arm facing the direction the user is looking)
 - User moves at half movement speed
 - A flesh vine with the starting point attached to the user's right arm starts moving towards that target location, (in the direction the user is looking, the end position is always facing forward, moving in a mostly straight line)
 - The path of the flesh vine arcs between the user and the end point (similar to a bezier curve, with the control point being up to 20 blocks in front of the user (depending on the tick, it starts at 1 block in front, and then it's 20 blocks in front by tick 20)

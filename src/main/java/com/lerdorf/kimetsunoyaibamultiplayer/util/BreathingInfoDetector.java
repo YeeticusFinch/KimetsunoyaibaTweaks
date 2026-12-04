@@ -556,11 +556,16 @@ public class BreathingInfoDetector {
             return null;
         }
 
-        // Determine variation from synced breathes value (if it matches this form)
+        // Custom swords store the selected variation in PlayerBreathingData, not in the
+        // breathes value (breathes stays a plain base form ID). Only decode a variation
+        // from breathes when it is actually encoded; otherwise decoding a plain form ID
+        // would always yield variation 0 and clobber the synced variation index, which
+        // is why the HUD stayed on "1/N" for enhanced love breathing.
         double cachedBreathes = com.lerdorf.kimetsunoyaibamultiplayer.client.BreathingFormTracker
             .getCachedForm(player.getUUID(), player.getMainHandItem());
         double breathesValue = cachedBreathes > 0.0 ? cachedBreathes : player.getPersistentData().getDouble("breathes");
-        if (com.lerdorf.kimetsunoyaibamultiplayer.util.VariationEncoder.getFormId(breathesValue) == form.getFormId()) {
+        if (com.lerdorf.kimetsunoyaibamultiplayer.util.VariationEncoder.isEncoded(breathesValue)
+            && com.lerdorf.kimetsunoyaibamultiplayer.util.VariationEncoder.getFormId(breathesValue) == form.getFormId()) {
             variationIndex = com.lerdorf.kimetsunoyaibamultiplayer.util.VariationEncoder.getVariationIndex(breathesValue);
         }
 

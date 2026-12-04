@@ -1,3 +1,6 @@
+1.6.5707
+- Fixed headquarters structure generation
+
 1.6.5706
 - Added Enhanced Thunder Breathing
 - Added Tsuzumi Mansion structure

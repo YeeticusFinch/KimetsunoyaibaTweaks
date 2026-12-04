@@ -57,7 +57,11 @@ public class FleshVineRenderer<T extends FleshVineEntity> extends EntityRenderer
         Matrix3f normal = poseStack.last().normal();
         VertexConsumer buffer = bufferSource.getBuffer(RenderType.entityTranslucent(getBodyTexture()));
         renderTube(path, entity, matrix, normal, buffer);
-        renderTip(path, entity, poseStack, bufferSource, packedLight);
+        BakedModel tipModel = getTipModel(entity);
+        if (tipModel != null) {
+            renderTip(path, entity, poseStack, bufferSource, packedLight, tipModel);
+            renderMouths(path, entity, poseStack, bufferSource, packedLight, tipModel);
+        }
 
         poseStack.popPose();
     }
@@ -174,15 +178,16 @@ public class FleshVineRenderer<T extends FleshVineEntity> extends EntityRenderer
         return center.add(side.scale(Math.cos(angle) * radius)).add(binormal.scale(Math.sin(angle) * radius));
     }
 
-    private void renderTip(List<Vec3> path, FleshVineEntity entity, PoseStack poseStack,
-                           MultiBufferSource bufferSource, int packedLight) {
+    private BakedModel getTipModel(FleshVineEntity entity) {
         Minecraft minecraft = Minecraft.getInstance();
         BakedModel model = minecraft.getItemRenderer().getModel(
             new net.minecraft.world.item.ItemStack(getTipItem()),
             entity.level(), null, entity.getId());
-        if (model == null || model == minecraft.getModelManager().getMissingModel()) {
-            return;
-        }
+        return model == null || model == minecraft.getModelManager().getMissingModel() ? null : model;
+    }
+
+    private void renderTip(List<Vec3> path, FleshVineEntity entity, PoseStack poseStack,
+                           MultiBufferSource bufferSource, int packedLight, BakedModel model) {
         Vec3 tip = path.get(path.size() - 1);
         Vec3 previous = path.get(path.size() - 2);
         Vec3 direction = tip.subtract(previous);
@@ -202,6 +207,84 @@ public class FleshVineRenderer<T extends FleshVineEntity> extends EntityRenderer
             RenderType.entityTranslucent(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS));
         renderBakedTip(model, poseStack, buffer, light, entity.getFadeAlpha(), entity.getSeed());
         poseStack.popPose();
+    }
+
+    private void renderMouths(List<Vec3> path, FleshVineEntity entity, PoseStack poseStack,
+                              MultiBufferSource bufferSource, int packedLight, BakedModel model) {
+        int mouthCount = entity.getMouthCount();
+        if (mouthCount <= 0 || path.size() < 2) {
+            return;
+        }
+
+        double totalLength = pathLength(path);
+        if (totalLength < 1.0E-5D) {
+            return;
+        }
+
+        float alpha = entity.getFadeAlpha();
+        float scale = entity.getWidth() / (float) TIP_MODEL_DIAMETER * 0.25F;
+        VertexConsumer buffer = bufferSource.getBuffer(
+            RenderType.entityTranslucent(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS));
+        for (int index = 0; index < mouthCount; index++) {
+            // Keep mouths on the body, leaving the terminal flesh-vine tip intact.
+            double progress = (index + 1.0D) / (mouthCount + 1.0D);
+            PathSample sample = samplePath(path, totalLength * progress);
+            Vec3 outward = randomOutwardDirection(sample.tangent(), entity.getSeed(), index);
+            Vec3 mouth = sample.position().add(outward.scale(0.1D));
+
+            poseStack.pushPose();
+            poseStack.translate(mouth.x, mouth.y, mouth.z);
+            poseStack.mulPose(rotationBetween(new Vec3(0.0D, 0.0D, 1.0D), outward));
+            poseStack.scale(scale, scale, scale);
+            int light = LevelRenderer.getLightColor(entity.level(), BlockPos.containing(mouth));
+            renderBakedTip(model, poseStack, buffer, light, alpha, entity.getSeed() + index * 31);
+            poseStack.popPose();
+        }
+    }
+
+    private static double pathLength(List<Vec3> path) {
+        double length = 0.0D;
+        for (int index = 1; index < path.size(); index++) {
+            length += path.get(index - 1).distanceTo(path.get(index));
+        }
+        return length;
+    }
+
+    private static PathSample samplePath(List<Vec3> path, double distance) {
+        double remaining = Math.max(0.0D, distance);
+        for (int index = 1; index < path.size(); index++) {
+            Vec3 start = path.get(index - 1);
+            Vec3 end = path.get(index);
+            Vec3 segment = end.subtract(start);
+            double segmentLength = segment.length();
+            if (segmentLength < 1.0E-6D) {
+                continue;
+            }
+            if (remaining <= segmentLength) {
+                return new PathSample(start.lerp(end, remaining / segmentLength),
+                    segment.scale(1.0D / segmentLength));
+            }
+            remaining -= segmentLength;
+        }
+        Vec3 last = path.get(path.size() - 1);
+        Vec3 previous = path.get(path.size() - 2);
+        Vec3 tangent = last.subtract(previous);
+        return new PathSample(last, tangent.lengthSqr() < 1.0E-6D
+            ? new Vec3(0.0D, 0.0D, 1.0D) : tangent.normalize());
+    }
+
+    private static Vec3 randomOutwardDirection(Vec3 tangent, int seed, int index) {
+        Vec3 reference = Math.abs(tangent.y) < 0.9D
+            ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
+        Vec3 side = tangent.cross(reference);
+        if (side.lengthSqr() < 1.0E-6D) {
+            side = tangent.cross(new Vec3(0.0D, 0.0D, 1.0D));
+        }
+        side = side.normalize();
+        Vec3 binormal = tangent.cross(side).normalize();
+        RandomSource random = RandomSource.create(seed * 31L + index * 9973L + 17L);
+        double angle = random.nextDouble() * Math.PI * 2.0D;
+        return side.scale(Math.cos(angle)).add(binormal.scale(Math.sin(angle))).normalize();
     }
 
     private static void renderBakedTip(BakedModel model, PoseStack poseStack, VertexConsumer buffer,
@@ -271,5 +354,8 @@ public class FleshVineRenderer<T extends FleshVineEntity> extends EntityRenderer
 
     protected net.minecraft.world.item.Item getTipItem() {
         return ModItems.FLESH_VINE_TIP.get();
+    }
+
+    private record PathSample(Vec3 position, Vec3 tangent) {
     }
 }

@@ -20,7 +20,7 @@ public final class InhaleParticle extends TextureSheetParticle {
         this.sprites = sprites;
         setSprite(sprites.get(0, FRAME_COUNT));
         lifetime = FRAME_COUNT;
-        quadSize = 0.8F;
+        quadSize = 2.4F;
         alpha = 0.65F;
         hasPhysics = false;
         xd = xSpeed;
