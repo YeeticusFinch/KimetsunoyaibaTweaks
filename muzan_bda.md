@@ -568,8 +568,6 @@ _Flesh vines, tentacles_
 
 The user extends two large fleshy arms mottled with mouths, along with their back tentacles and leg tentacles, rotating them in a large spiral motion. The mouths on the arms are all sucking in air, pulling in nearby entities to be chewed by their hungry gnashing maws while the tentacles whip around and slice everything nearby
 
-<img width="1448" height="1086" alt="image" src="https://github.com/user-attachments/assets/832eb478-95da-4492-96f4-71d448752df2" />
-
 Tick 0
 
 - Activate the six back tentacles (if they aren't active already, if they are active, then just take them out of whatever mode they are currently on, ending the biokineses climbing if that's happening, and place them on standby)

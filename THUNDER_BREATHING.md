@@ -472,7 +472,7 @@ Ticks 15-25
 
 - `B` starts at 0, and increases by 1 every tick, such that `B` is 10 by tick 25
 - The user runs forward, traveling 2 blocks per tick
-- Every tick a lightning bolt is created, the start location being `(5 - B*0.5)` blocks behind the user, the end location being X blocks in front of and Z blocks above the user's position at that tick. `X = (6-B/2)`, and `Y = (15 * B)`, and yes these location calculations are local gravity aware. These lightning bolts have the colors orange and red (instead of primary and secondary colors)
+- Every tick a lightning bolt is created, the start location being `(4 - B*0.5)` blocks behind the user and 1.5 blocks below (so at tick 10 it will actually be 1 block in front of the user), the end location being X blocks in front of and Y blocks above the user's position at that tick. `X = (6-B*0.5)`, and `Y = (1.4 * B)`, and yes these location calculations are local gravity aware. These lightning bolts have the colors orange and red (instead of primary and secondary colors)
 - All entities caught in the path of any of these lightning bolts will take damage and get marked
 - Each of these lightning bolts is a new one, and each one lasts for 20 ticks lifetime
 
