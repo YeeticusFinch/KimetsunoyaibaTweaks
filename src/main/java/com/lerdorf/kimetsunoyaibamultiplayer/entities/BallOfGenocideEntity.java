@@ -2,10 +2,15 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
+import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.MovementHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -31,9 +36,11 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -46,13 +53,19 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
     public static final double RADIUS = 3.675D;
     public static final double DIAMETER = RADIUS * 2.0D;
     public static final float DAMAGE = 6.0F;
+    public static final int DESPAWN_ANIMATION_TICKS = 10;
     private static final int ATTACHMENT_DAMAGE_INTERVAL = 10;
+    private static final double MAX_ROLL_SPEED = 0.85D;
+    private static final double ROLL_ACCELERATION = 0.12D;
+    private static final double ROLL_DECELERATION = 0.08D;
     private static final DustParticleOptions FORMATION_DARK_RED_DUST =
         new DustParticleOptions(new Vector3f(0.36F, 0.005F, 0.005F), 4.0F);
 
     private static final EntityDataAccessor<Optional<UUID>> DATA_OWNER =
         SynchedEntityData.defineId(BallOfGenocideEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Boolean> DATA_ACTIVE =
+        SynchedEntityData.defineId(BallOfGenocideEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_DESPAWNING =
         SynchedEntityData.defineId(BallOfGenocideEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> DATA_ROTATION_X =
         SynchedEntityData.defineId(BallOfGenocideEntity.class, EntityDataSerializers.FLOAT);
@@ -77,12 +90,15 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
     private final Quaternionf targetClientRotation = new Quaternionf();
     private final Map<UUID, Attachment> attachments = new HashMap<>();
     private final Map<UUID, Integer> attachmentDamageCooldowns = new HashMap<>();
+    private final Set<BlockPos> impactBlocks = new HashSet<>();
 
     private FleshVineEntity grappleVine;
     private Vec3 grappleAnchor;
     private double grappleLength;
     private Vec3 previousOwnerPosition;
+    private Vec3 rollingVelocity = Vec3.ZERO;
     private int lifetime = 220;
+    private int despawnTicks;
     private boolean clientRotationInitialized;
 
     public BallOfGenocideEntity(EntityType<? extends BallOfGenocideEntity> type, Level level) {
@@ -103,6 +119,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
 
     public void initialize(LivingEntity owner, int lifetime) {
         entityData.set(DATA_OWNER, Optional.of(owner.getUUID()));
+        entityData.set(DATA_DESPAWNING, false);
         setGravityUp(GravityDirectionHelper.localToWorld(owner,
             new Vec3(0.0D, 1.0D, 0.0D)).normalize());
         setPos(owner.getX(), owner.getY(), owner.getZ());
@@ -112,6 +129,9 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         yRotO = getYRot();
         xRotO = getXRot();
         setLifetime(Math.max(1, lifetime));
+        rollingVelocity = Vec3.ZERO;
+        despawnTicks = 0;
+        impactBlocks.clear();
         setOldPosAndRot();
         writeRotation();
     }
@@ -122,6 +142,21 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
 
     public boolean isActive() {
         return entityData.get(DATA_ACTIVE);
+    }
+
+    public boolean isDespawning() {
+        return entityData.get(DATA_DESPAWNING);
+    }
+
+    public void beginDespawn() {
+        if (isDespawning()) {
+            return;
+        }
+        entityData.set(DATA_DESPAWNING, true);
+        entityData.set(DATA_ACTIVE, false);
+        despawnTicks = 0;
+        rollingVelocity = Vec3.ZERO;
+        clearGrapple();
     }
 
     public void setLifetime(int lifetime) {
@@ -192,6 +227,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         super.defineSynchedData();
         entityData.define(DATA_OWNER, Optional.empty());
         entityData.define(DATA_ACTIVE, false);
+        entityData.define(DATA_DESPAWNING, false);
         entityData.define(DATA_ROTATION_X, 0.0F);
         entityData.define(DATA_ROTATION_Y, 0.0F);
         entityData.define(DATA_ROTATION_Z, 0.0F);
@@ -221,6 +257,9 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
     @Override
     public void registerControllers(ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "ball", 0, state -> {
+            if (isDespawning()) {
+                return state.setAndContinue(RawAnimation.begin().thenPlay("despawn"));
+            }
             if (tickCount < 20) {
                 return state.setAndContinue(RawAnimation.begin().thenPlay("spawn"));
             }
@@ -266,14 +305,28 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         baseTick();
         setNoGravity(true);
 
-        if (tickCount >= getLifetime()) {
-            discard();
-            return;
+        if (!isDespawning() && tickCount >= getLifetime()) {
+            beginDespawn();
         }
 
         LivingEntity owner = getOwner();
+        if (isDespawning()) {
+            if (owner != null && owner.isAlive() && owner.level() == level()) {
+                Vec3 despawnUp = GravityDirectionHelper.localToWorld(owner,
+                    new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+                setGravityUp(despawnUp);
+                Vec3 ownerPosition = owner.position();
+                setPos(ownerPosition.x, ownerPosition.y, ownerPosition.z);
+                updateBallBounds(despawnUp);
+            }
+            despawnTicks++;
+            if (despawnTicks >= DESPAWN_ANIMATION_TICKS) {
+                discard();
+            }
+            return;
+        }
         if (owner == null || !owner.isAlive() || owner.level() != level()) {
-            discard();
+            beginDespawn();
             return;
         }
         Vec3 up = GravityDirectionHelper.localToWorld(owner,
@@ -306,11 +359,15 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         }
 
         if (isActive()) {
-            Vec3 rollingMovement = movement.subtract(up.scale(movement.dot(up)));
-            roll(rollingMovement, up);
-            if (rollingMovement.lengthSqr() > 0.0025D) {
-                playRollingSounds((ServerLevel) level(), rollingMovement.length());
+            Vec3 desiredRollingVelocity = movement.subtract(up.scale(movement.dot(up)));
+            rollingVelocity = updateRollingVelocity(desiredRollingVelocity);
+            roll(rollingVelocity, up);
+            if (rollingVelocity.lengthSqr() > 0.0025D) {
+                playRollingSounds((ServerLevel) level(), rollingVelocity.length());
+                breakImpactBlocks((ServerLevel) level(), up);
             }
+        } else {
+            rollingVelocity = updateRollingVelocity(Vec3.ZERO);
         }
 
         updateGrapple(owner, up);
@@ -339,6 +396,70 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
             (float) axis.x, (float) axis.y, (float) axis.z, angle);
         rotation.premul(delta).normalize();
         writeRotation();
+    }
+
+    private Vec3 updateRollingVelocity(Vec3 desiredVelocity) {
+        double desiredSpeed = desiredVelocity.length();
+        if (desiredSpeed > MAX_ROLL_SPEED) {
+            desiredVelocity = desiredVelocity.scale(MAX_ROLL_SPEED / desiredSpeed);
+        }
+        Vec3 difference = desiredVelocity.subtract(rollingVelocity);
+        double distance = difference.length();
+        if (distance < 1.0E-8D) {
+            return desiredVelocity;
+        }
+        double adjustment = desiredVelocity.lengthSqr() > rollingVelocity.lengthSqr()
+            ? ROLL_ACCELERATION : ROLL_DECELERATION;
+        return distance <= adjustment
+            ? desiredVelocity
+            : rollingVelocity.add(difference.scale(adjustment / distance));
+    }
+
+    private void breakImpactBlocks(ServerLevel level, Vec3 up) {
+        if (!level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
+            return;
+        }
+        Vec3 direction = rollingVelocity.normalize();
+        Vec3 side = up.cross(direction);
+        if (side.lengthSqr() < 1.0E-8D) {
+            return;
+        }
+        side = side.normalize();
+        Vec3 base = position();
+        for (double forward = RADIUS - 0.5D; forward <= RADIUS + 1.25D; forward += 1.0D) {
+            for (double height = 2.1D; height <= RADIUS * 2.0D + 0.5D; height += 1.0D) {
+                for (double lateral = -RADIUS + 0.5D; lateral <= RADIUS - 0.5D; lateral += 1.0D) {
+                    Vec3 sample = base.add(direction.scale(forward))
+                        .add(up.scale(height)).add(side.scale(lateral));
+                    BlockPos blockPos = BlockPos.containing(sample);
+                    BlockState state = level.getBlockState(blockPos);
+                    if (state.isAir() || !state.isSolidRender(level, blockPos)
+                        || isIndestructible(state)) {
+                        continue;
+                    }
+                    if (impactBlocks.add(blockPos)) {
+                        Vec3 explosion = Vec3.atCenterOf(blockPos);
+                        level.explode(this, explosion.x, explosion.y, explosion.z,
+                            1.25F, Level.ExplosionInteraction.BLOCK);
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean isIndestructible(BlockState state) {
+        return state.is(Blocks.BEDROCK)
+            || state.is(Blocks.BARRIER)
+            || state.is(Blocks.OBSIDIAN)
+            || state.is(Blocks.CRYING_OBSIDIAN)
+            || state.is(Blocks.NETHERITE_BLOCK)
+            || state.is(Blocks.REINFORCED_DEEPSLATE)
+            || state.is(Blocks.END_PORTAL_FRAME)
+            || state.is(Blocks.END_PORTAL)
+            || state.is(Blocks.END_GATEWAY)
+            || state.is(Blocks.COMMAND_BLOCK)
+            || state.is(Blocks.CHAIN_COMMAND_BLOCK)
+            || state.is(Blocks.REPEATING_COMMAND_BLOCK);
     }
 
     private void captureTargets(ServerLevel level, LivingEntity owner, Vec3 up) {
@@ -510,9 +631,16 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
 
     @Override
     public void remove(RemovalReason reason) {
+        if (!level().isClientSide()) {
+            LivingEntity owner = getOwner();
+            if (owner != null) {
+                MovementHelper.resetStepHeight(owner);
+            }
+        }
         clearGrapple();
         attachments.clear();
         attachmentDamageCooldowns.clear();
+        impactBlocks.clear();
         super.remove(reason);
     }
 
@@ -573,6 +701,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         super.addAdditionalSaveData(tag);
         entityData.get(DATA_OWNER).ifPresent(owner -> tag.putUUID("Owner", owner));
         tag.putBoolean("Active", isActive());
+        tag.putBoolean("Despawning", isDespawning());
         tag.putInt("Lifetime", getLifetime());
         tag.putFloat("RotationX", rotation.x);
         tag.putFloat("RotationY", rotation.y);
@@ -591,6 +720,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
             entityData.set(DATA_OWNER, Optional.of(tag.getUUID("Owner")));
         }
         setActive(tag.getBoolean("Active"));
+        entityData.set(DATA_DESPAWNING, tag.getBoolean("Despawning"));
         setLifetime(tag.getInt("Lifetime"));
         rotation.set(tag.getFloat("RotationX"), tag.getFloat("RotationY"),
             tag.getFloat("RotationZ"), tag.getFloat("RotationW")).normalize();

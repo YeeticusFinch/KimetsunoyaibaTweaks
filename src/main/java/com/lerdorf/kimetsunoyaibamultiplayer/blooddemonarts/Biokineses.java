@@ -276,7 +276,8 @@ public final class Biokineses {
     private static final int ABHORRENT_MOUTH_COUNT = 8;
     private static final int GENOCIDE_CHARGE_END_TICK = 10;
     private static final int GENOCIDE_TENTACLE_RELEASE_TICK = 11;
-    private static final int GENOCIDE_END_TICK = 220;
+    // Titanic Globe remains active for twice the original rolling duration.
+    private static final int GENOCIDE_END_TICK = 440;
     private static final double GENOCIDE_CHARGE_RADIUS = 2.8D;
     private static final double GENOCIDE_CHARGE_VINE_DIAMETER = 0.42D;
     private static final double GENOCIDE_AURA_RADIUS = 4.5D;
@@ -1673,6 +1674,11 @@ public final class Biokineses {
                         setModelVariant(entity, 0);
                         cleanupForm(entity);
                         BiokinesesArmController.releaseAbilityClaim(entity);
+                        playBiokinesesAnimation(entity, "end_anim",
+                            FORCED_TRANSITION_RESET_TICKS);
+                        AbilityScheduler.scheduleOnce(entity,
+                            () -> stopBiokinesesAnimation(entity),
+                            FORCED_TRANSITION_RESET_TICKS);
                     }
                     tick++;
                 }
@@ -1790,15 +1796,20 @@ public final class Biokineses {
 
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
+                private boolean tentaclesRetracting;
 
                 @Override
                 public void run() {
                     if (!entity.isAlive()) {
-                        discardVines(vines, true);
+                        retractAbhorrentVines(vines, entity);
                         discardBloodTornados(tornados);
                         clearAura(serverLevel, entity, darkAuraId);
                         clearAura(serverLevel, entity, redAuraClockwiseId);
                         clearAura(serverLevel, entity, redAuraCounterClockwiseId);
+                        if (!tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                            tentaclesRetracting = true;
+                        }
                         BiokinesesArmController.releaseAbilityClaim(entity);
                         cleanupForm(entity);
                         return;
@@ -1843,14 +1854,18 @@ public final class Biokineses {
                         updateAbhorrentVines(entity, vines, tick, center, forward, up);
                     }
                     if (tick == ABHORRENT_CLEANUP_TICK) {
-                        discardVines(vines, true);
+                        retractAbhorrentVines(vines, entity);
                         discardBloodTornados(tornados);
                         clearAura(serverLevel, entity, darkAuraId);
                         clearAura(serverLevel, entity, redAuraClockwiseId);
                         clearAura(serverLevel, entity, redAuraCounterClockwiseId);
+                        if (!tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                            tentaclesRetracting = true;
+                        }
+                        BiokinesesArmController.releaseAbilityClaim(entity);
                         setModelVariant(entity, 0);
                         cleanupForm(entity);
-                        BiokinesesArmController.releaseAbilityClaim(entity);
                     }
                     tick++;
                 }
@@ -4261,6 +4276,7 @@ public final class Biokineses {
             return;
         }
 
+        MovementHelper.setStepHeight(entity, 2.0F);
         setModelVariant(entity, 1);
         playBiokinesesAnimation(entity, "summon", GENOCIDE_END_TICK);
         List<FleshVineEntity> chargeVines = new ArrayList<>();
@@ -4270,7 +4286,8 @@ public final class Biokineses {
         if (ball == null) {
             ball = ModEntities.BALL_OF_GENOCIDE.get().create(serverLevel);
             if (ball != null) {
-                ball.initialize(entity, GENOCIDE_END_TICK + 2);
+                ball.initialize(entity, GENOCIDE_END_TICK
+                    + BallOfGenocideEntity.DESPAWN_ANIMATION_TICKS + 2);
                 serverLevel.addFreshEntity(ball);
             }
         }
@@ -4289,9 +4306,10 @@ public final class Biokineses {
                 if (!entity.isAlive()) {
                     discardVines(chargeVines);
                     if (globe != null && globe.isAlive()) {
-                        globe.discard();
+                        globe.beginDespawn();
                     }
                     clearAura(serverLevel, entity, auraId);
+                    MovementHelper.resetStepHeight(entity);
                     cleanupForm(entity);
                     return;
                 }
@@ -4315,9 +4333,10 @@ public final class Biokineses {
                 if (tick >= GENOCIDE_END_TICK) {
                     discardVines(chargeVines);
                     if (globe != null && globe.isAlive()) {
-                        globe.discard();
+                        globe.beginDespawn();
                     }
                     clearAura(serverLevel, entity, auraId);
+                    MovementHelper.resetStepHeight(entity);
                     cleanupForm(entity);
                     return;
                 }
@@ -5098,11 +5117,12 @@ public final class Biokineses {
         stopBiokinesesAnimation(entity);
         if (entity.level() instanceof ServerLevel serverLevel
             && entity.getPersistentData().hasUUID(GENOCIDE_AURA_ID_TAG)) {
+            MovementHelper.resetStepHeight(entity);
             clearAura(serverLevel, entity, entity.getPersistentData().getUUID(GENOCIDE_AURA_ID_TAG));
             entity.getPersistentData().remove(GENOCIDE_AURA_ID_TAG);
             BallOfGenocideEntity ball = findGenocideBall(serverLevel, entity);
             if (ball != null) {
-                ball.discard();
+                ball.beginDespawn();
             }
         }
     }
