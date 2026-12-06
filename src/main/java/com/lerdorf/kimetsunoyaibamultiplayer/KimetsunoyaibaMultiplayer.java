@@ -7,6 +7,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.capability.BiokinesesArmData;
 import com.lerdorf.kimetsunoyaibamultiplayer.capability.IBiokinesesArmData;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.BreathingSwordSwingPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.PlayerTransformationSyncPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.DamageCalculator;
 // import com.lerdorf.kimetsunoyaibamultiplayer.commands.TestParticlesCommand; // REMOVED: Uses client-only SwordParticleHandler
 // import com.lerdorf.kimetsunoyaibamultiplayer.commands.DebugParticlesCommand; // REMOVED: Uses client-only SwordParticleHandler and BonePositionTracker
@@ -768,6 +769,16 @@ public class KimetsunoyaibaMultiplayer
                 ),
                 serverPlayer
             );
+
+            // Send the complete transformation state to a newly joined client.
+            for (net.minecraft.server.level.ServerPlayer knownPlayer
+                    : serverPlayer.server.getPlayerList().getPlayers()) {
+                ModNetworking.sendToPlayer(
+                    new PlayerTransformationSyncPacket(
+                        knownPlayer.getUUID(), getPlayerTransformation(knownPlayer)),
+                    serverPlayer
+                );
+            }
             Log.startupProbeOnce("KimetsunoyaibaMultiplayer.onPlayerLogin.afterVariationSync");
 
             if (Config.logDebug) {
@@ -781,6 +792,29 @@ public class KimetsunoyaibaMultiplayer
             }
             Log.startupProbeOnce("KimetsunoyaibaMultiplayer.onPlayerLogin.end");
         }
+    }
+
+    @SubscribeEvent
+    public void onPlayerStartTracking(PlayerEvent.StartTracking event) {
+        if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer tracker)
+            || !(event.getTarget() instanceof net.minecraft.server.level.ServerPlayer target)) {
+            return;
+        }
+
+        ResourceLocation transformation = getPlayerTransformation(target);
+        if (transformation != null) {
+            ModNetworking.sendToPlayer(
+                new PlayerTransformationSyncPacket(target.getUUID(), transformation),
+                tracker
+            );
+        }
+    }
+
+    private static ResourceLocation getPlayerTransformation(
+        net.minecraft.server.level.ServerPlayer player) {
+        String value = player.getPersistentData().getString(
+            com.lerdorf.kimetsunoyaibamultiplayer.commands.TransformCommand.TRANSFORMATION_TAG);
+        return value.isEmpty() ? null : ResourceLocation.tryParse(value);
     }
 
     /**
@@ -861,9 +895,10 @@ public class KimetsunoyaibaMultiplayer
         com.lerdorf.kimetsunoyaibamultiplayer.commands.LocalPosCommand.register(event.getDispatcher());
          com.lerdorf.kimetsunoyaibamultiplayer.commands.DemonRankCommand.register(event.getDispatcher());
          com.lerdorf.kimetsunoyaibamultiplayer.commands.SetDemonSlayerRankCommand.register(event.getDispatcher());
-         com.lerdorf.kimetsunoyaibamultiplayer.commands.SpiderPuppetCommand.register(event.getDispatcher());
-         com.lerdorf.kimetsunoyaibamultiplayer.commands.TestAuraCommand.register(event.getDispatcher());
-        if (com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity.isEnabled()) {
+          com.lerdorf.kimetsunoyaibamultiplayer.commands.SpiderPuppetCommand.register(event.getDispatcher());
+          com.lerdorf.kimetsunoyaibamultiplayer.commands.TestAuraCommand.register(event.getDispatcher());
+         com.lerdorf.kimetsunoyaibamultiplayer.commands.TransformCommand.register(event.getDispatcher());
+         if (com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity.isEnabled()) {
             com.lerdorf.kimetsunoyaibamultiplayer.commands.KNYGravityCommand.register(event.getDispatcher());
         }
         Log.startupProbe("KimetsunoyaibaMultiplayer.onRegisterCommands.end");

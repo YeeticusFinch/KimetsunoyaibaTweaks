@@ -58,6 +58,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
     private static final double MAX_ROLL_SPEED = 0.85D;
     private static final double ROLL_ACCELERATION = 0.12D;
     private static final double ROLL_DECELERATION = 0.08D;
+    private static final float IMPACT_EXPLOSION_POWER = 3.0F;
     private static final DustParticleOptions FORMATION_DARK_RED_DUST =
         new DustParticleOptions(new Vector3f(0.36F, 0.005F, 0.005F), 4.0F);
 
@@ -440,7 +441,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
                     if (impactBlocks.add(blockPos)) {
                         Vec3 explosion = Vec3.atCenterOf(blockPos);
                         level.explode(this, explosion.x, explosion.y, explosion.z,
-                            1.25F, Level.ExplosionInteraction.BLOCK);
+                            IMPACT_EXPLOSION_POWER, Level.ExplosionInteraction.BLOCK);
                     }
                 }
             }

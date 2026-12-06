@@ -328,7 +328,8 @@ tasks.withType(JavaCompile).configureEach {
         "-AdefaultObfuscationEnv=searge",
         "-AmappingTypes=tsrg",
         "-Xlint:-deprecation",
-        "-Xlint:-unchecked"
+        "-Xlint:-unchecked",
+        "-Xlint:-removal"
     ]
 }
 

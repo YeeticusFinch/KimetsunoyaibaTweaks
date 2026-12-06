@@ -263,6 +263,7 @@ public final class Biokineses {
     private static final int BLOOD_DANCE_DANCE_END_TICK = 76;
     private static final int BLOOD_DANCE_RETRACTION_END_TICK = 87;
     private static final int BLOOD_DANCE_CLEANUP_TICK = 88;
+    private static final int BLOOD_DANCE_END_ANIMATION_TICKS = 10;
     private static final float BLOOD_DANCE_DAMAGE = 14.0F;
     private static final double BLOOD_DANCE_FORMATION_RADIUS = 25.0D;
     private static final double BLOOD_DANCE_STAGE_RADIUS = 8.0D;
@@ -1574,6 +1575,7 @@ public final class Biokineses {
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
                 private final Map<Integer, Vec3> previousTips = new HashMap<>();
+                private final Vec3 movementLockOrigin = entity.position();
 
                 @Override
                 public void run() {
@@ -1588,6 +1590,9 @@ public final class Biokineses {
                         return;
                     }
 
+                    Vec3 movementUp = GravityDirectionHelper.localToWorld(entity,
+                        new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+                    lockFormMovementAllowGravity(entity, movementLockOrigin, movementUp);
                     updateBloodDanceAuras(serverLevel, entity, stageAuraId, innerStageAuraId, tick);
                     playBloodDanceAudio(serverLevel, entity, tick);
                     playBloodDanceAnimation(entity, tick);
@@ -1675,10 +1680,10 @@ public final class Biokineses {
                         cleanupForm(entity);
                         BiokinesesArmController.releaseAbilityClaim(entity);
                         playBiokinesesAnimation(entity, "end_anim",
-                            FORCED_TRANSITION_RESET_TICKS);
+                            BLOOD_DANCE_END_ANIMATION_TICKS);
                         AbilityScheduler.scheduleOnce(entity,
                             () -> stopBiokinesesAnimation(entity),
-                            FORCED_TRANSITION_RESET_TICKS);
+                            BLOOD_DANCE_END_ANIMATION_TICKS);
                     }
                     tick++;
                 }
@@ -1797,6 +1802,7 @@ public final class Biokineses {
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
                 private boolean tentaclesRetracting;
+                private boolean vinesRetracting;
 
                 @Override
                 public void run() {
@@ -1850,8 +1856,14 @@ public final class Biokineses {
                         }
                     } else if (tick > ABHORRENT_DANCE_END_TICK
                         && tick <= ABHORRENT_RETRACTION_END_TICK) {
-                        setAbhorrentArmTargets(entity, tick, 1.0D);
-                        updateAbhorrentVines(entity, vines, tick, center, forward, up);
+                        if (!tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                            tentaclesRetracting = true;
+                        }
+                        if (!vinesRetracting) {
+                            retractAbhorrentVines(vines, entity);
+                            vinesRetracting = true;
+                        }
                     }
                     if (tick == ABHORRENT_CLEANUP_TICK) {
                         retractAbhorrentVines(vines, entity);
@@ -4254,6 +4266,21 @@ public final class Biokineses {
                 } else {
                     vine.beginFade();
                 }
+            }
+        }
+        vines.clear();
+    }
+
+    private static void retractAbhorrentVines(List<FleshVineEntity> vines, LivingEntity owner) {
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+        Vec3 ownerCenter = shockwaveCenter(owner);
+        for (int index = 0; index < vines.size(); index++) {
+            FleshVineEntity vine = vines.get(index);
+            if (vine.isAlive()) {
+                vine.beginRetract(galaxyArmStart(owner, index, up, forward),
+                    ownerCenter, forward, up);
             }
         }
         vines.clear();

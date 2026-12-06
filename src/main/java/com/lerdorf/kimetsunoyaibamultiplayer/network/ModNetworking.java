@@ -43,6 +43,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.KyogaiGravityFieldP
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.TrainingGourdActionPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.UpdateStructureMarkerPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.DeleteStructureMarkerPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.PlayerTransformationSyncPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkDirection;
@@ -630,6 +631,13 @@ public class ModNetworking {
                 .decoder(DeleteStructureMarkerPacket::new)
                 .encoder(DeleteStructureMarkerPacket::toBytes)
                 .consumerMainThread(DeleteStructureMarkerPacket::handle)
+                .add();
+
+        int playerTransformationPacketId = id();
+        net.messageBuilder(PlayerTransformationSyncPacket.class, playerTransformationPacketId)
+                .decoder(PlayerTransformationSyncPacket::new)
+                .encoder(PlayerTransformationSyncPacket::toBytes)
+                .consumerMainThread(PlayerTransformationSyncPacket::handle)
                 .add();
     }
 
