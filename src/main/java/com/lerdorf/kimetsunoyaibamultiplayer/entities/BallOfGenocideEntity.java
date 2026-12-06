@@ -1,8 +1,11 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
+import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -44,6 +47,8 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
     public static final double DIAMETER = RADIUS * 2.0D;
     public static final float DAMAGE = 6.0F;
     private static final int ATTACHMENT_DAMAGE_INTERVAL = 10;
+    private static final DustParticleOptions FORMATION_DARK_RED_DUST =
+        new DustParticleOptions(new Vector3f(0.36F, 0.005F, 0.005F), 4.0F);
 
     private static final EntityDataAccessor<Optional<UUID>> DATA_OWNER =
         SynchedEntityData.defineId(BallOfGenocideEntity.class, EntityDataSerializers.OPTIONAL_UUID);
@@ -69,6 +74,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
     private final Quaternionf previousRotation = new Quaternionf();
     private final Quaternionf clientRotation = new Quaternionf();
     private final Quaternionf previousClientRotation = new Quaternionf();
+    private final Quaternionf targetClientRotation = new Quaternionf();
     private final Map<UUID, Attachment> attachments = new HashMap<>();
     private final Map<UUID, Integer> attachmentDamageCooldowns = new HashMap<>();
 
@@ -204,10 +210,10 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
             if (!clientRotationInitialized) {
                 previousClientRotation.set(synced);
                 clientRotation.set(synced);
+                targetClientRotation.set(synced);
                 clientRotationInitialized = true;
             } else {
-                previousClientRotation.set(clientRotation);
-                clientRotation.set(synced);
+                targetClientRotation.set(synced);
             }
         }
     }
@@ -237,6 +243,17 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
             // server are applied instead of leaving the rendered globe at
             // its spawn position.
             super.tick();
+            if (!clientRotationInitialized) {
+                Quaternionf synced = readRotation();
+                previousClientRotation.set(synced);
+                clientRotation.set(synced);
+                targetClientRotation.set(synced);
+                clientRotationInitialized = true;
+            }
+            if (clientRotationInitialized) {
+                previousClientRotation.set(clientRotation);
+                clientRotation.slerp(targetClientRotation, 0.5F).normalize();
+            }
             LivingEntity owner = getOwner();
             if (owner != null && owner.isAlive() && owner.level() == level()) {
                 Vec3 ownerPosition = owner.position();
@@ -259,10 +276,17 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
             discard();
             return;
         }
-
         Vec3 up = GravityDirectionHelper.localToWorld(owner,
             new Vec3(0.0D, 1.0D, 0.0D)).normalize();
         setGravityUp(up);
+        if (level() instanceof ServerLevel serverLevel) {
+            int age = tickCount - 1;
+            playFormationSounds(serverLevel, owner, age);
+            if (age == 10) {
+                spawnFormationBurst(serverLevel);
+            }
+        }
+
         Vec3 ownerPosition = owner.position();
         if (previousOwnerPosition == null) {
             previousOwnerPosition = ownerPosition;
@@ -282,7 +306,11 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         }
 
         if (isActive()) {
-            roll(movement.subtract(up.scale(movement.dot(up))), up);
+            Vec3 rollingMovement = movement.subtract(up.scale(movement.dot(up)));
+            roll(rollingMovement, up);
+            if (rollingMovement.lengthSqr() > 0.0025D) {
+                playRollingSounds((ServerLevel) level(), rollingMovement.length());
+            }
         }
 
         updateGrapple(owner, up);
@@ -299,7 +327,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         }
 
         Vec3 direction = horizontalMovement.scale(1.0D / distance);
-        Vec3 axis = direction.cross(up);
+        Vec3 axis = up.cross(direction);
         if (axis.lengthSqr() < 1.0E-8D) {
             return;
         }
@@ -359,7 +387,9 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
             if (cooldown > 0) {
                 attachmentDamageCooldowns.put(targetId, cooldown - 1);
             } else {
-                Damager.hurt(owner, target, DAMAGE, true);
+                if (Damager.hurt(owner, target, DAMAGE, true)) {
+                    playImpactSounds(level, target);
+                }
                 attachmentDamageCooldowns.put(targetId, ATTACHMENT_DAMAGE_INTERVAL);
             }
         }
@@ -367,6 +397,83 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
             attachments.remove(targetId);
             attachmentDamageCooldowns.remove(targetId);
         }
+    }
+
+    private void playFormationSounds(ServerLevel level, LivingEntity owner, int age) {
+        if (age > 10) {
+            return;
+        }
+        Vec3 origin = position().add(getGravityUp().scale(RADIUS));
+        if (age == 0) {
+            Biokineses.playBiokinesesSound(level, origin, "entity.warden.emerge",
+                1.0F, 1.2F);
+        }
+        if (age % 3 == 0) {
+            Biokineses.playBiokinesesSound(level, origin, "block.honey_block.slide",
+                1.0F, 0.55F);
+            Biokineses.playBiokinesesSound(level, origin, "block.sculk.spread",
+                1.0F, 0.8F);
+        }
+        if (age % 2 == 0) {
+            Biokineses.playBiokinesesSound(level, origin, "block.nether_wart_block.break",
+                1.0F, 0.65F);
+        }
+        if (age == 5) {
+            Biokineses.playBiokinesesSound(level, origin, "entity.evoker_fangs.attack",
+                1.0F, 0.65F);
+        } else if (age == 9) {
+            Biokineses.playBiokinesesSound(level, origin, "entity.ravager.roar",
+                1.0F, 0.55F);
+        } else if (age == 10) {
+            Biokineses.playBiokinesesSound(level, origin, "entity.wither.spawn",
+                1.0F, 0.6F);
+        }
+    }
+
+    private void spawnFormationBurst(ServerLevel level) {
+        Vec3 center = position().add(getGravityUp().scale(RADIUS));
+        for (int index = 0; index < 96; index++) {
+            Vec3 direction;
+            do {
+                direction = new Vec3(getRandom().nextDouble() * 2.0D - 1.0D,
+                    getRandom().nextDouble() * 2.0D - 1.0D,
+                    getRandom().nextDouble() * 2.0D - 1.0D);
+            } while (direction.lengthSqr() > 1.0D || direction.lengthSqr() < 1.0E-8D);
+            double distance = Math.cbrt(getRandom().nextDouble()) * RADIUS;
+            Vec3 point = center.add(direction.normalize().scale(distance));
+            level.sendParticles(FORMATION_DARK_RED_DUST, point.x, point.y, point.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+        for (int index = 0; index < 18; index++) {
+            Vec3 direction = new Vec3(getRandom().nextDouble() * 2.0D - 1.0D,
+                getRandom().nextDouble() * 2.0D - 1.0D,
+                getRandom().nextDouble() * 2.0D - 1.0D).normalize();
+            Vec3 point = center.add(direction.scale(
+                RADIUS * (0.65D + getRandom().nextDouble() * 0.35D)));
+            level.sendParticles(ParticleTypes.EXPLOSION, point.x, point.y, point.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+    }
+
+    private void playRollingSounds(ServerLevel level, double speed) {
+        Vec3 origin = position().add(getGravityUp().scale(RADIUS));
+        float intensity = (float) Math.max(0.0D, Math.min(1.0D, (speed - 0.05D) / 0.8D));
+        Biokineses.playBiokinesesSound(level, origin, "entity.ravager.step",
+            1.0F, 0.6F + intensity * 0.25F);
+        Biokineses.playBiokinesesSound(level, origin, "block.slime_block.step",
+            0.9F, 0.55F + intensity * 0.25F);
+        Biokineses.playBiokinesesSound(level, origin, "entity.warden.step",
+            0.85F, 0.65F);
+    }
+
+    private void playImpactSounds(ServerLevel level, LivingEntity target) {
+        Vec3 origin = target.getBoundingBox().getCenter();
+        Biokineses.playBiokinesesSound(level, origin, "entity.hoglin.attack",
+            1.0F, 0.85F);
+        Biokineses.playBiokinesesSound(level, origin, "entity.generic.eat",
+            1.0F, 0.6F + getRandom().nextFloat() * 0.25F);
+        Biokineses.playBiokinesesSound(level, origin, "entity.player.attack.crit",
+            1.0F, 0.9F);
     }
 
     private void updateGrapple(LivingEntity owner, Vec3 up) {

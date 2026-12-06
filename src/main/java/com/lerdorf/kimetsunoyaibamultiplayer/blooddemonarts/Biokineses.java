@@ -251,11 +251,23 @@ public final class Biokineses {
     private static final int WRATH_SHOCKWAVE_TICK = 56;
     private static final double WRATH_RADIUS = 25.0D;
     private static final float WRATH_DAMAGE = 16.0F;
+    private static final double WRATH_RED_AURA_RADIUS = 10.0D;
+    private static final double WRATH_DARK_AURA_RADIUS = 6.0D;
+    private static final String[] WRATH_REPEAT_ANIMATIONS = {
+        "sword_to_left",
+        "left_sword_to_left",
+        "sword_to_right",
+        "left_sword_to_right"
+    };
     private static final int BLOOD_DANCE_TARGET_TICK = 15;
     private static final int BLOOD_DANCE_DANCE_END_TICK = 76;
     private static final int BLOOD_DANCE_RETRACTION_END_TICK = 87;
     private static final int BLOOD_DANCE_CLEANUP_TICK = 88;
     private static final float BLOOD_DANCE_DAMAGE = 14.0F;
+    private static final double BLOOD_DANCE_FORMATION_RADIUS = 25.0D;
+    private static final double BLOOD_DANCE_STAGE_RADIUS = 8.0D;
+    private static final int BLOOD_DANCE_MAX_APPENDAGES =
+        IBiokinesesArmData.ARM_COUNT + 9;
     private static final int ABHORRENT_CHARGE_END_TICK = 15;
     private static final int ABHORRENT_DANCE_END_TICK = 85;
     private static final int ABHORRENT_RETRACTION_END_TICK = 96;
@@ -1533,10 +1545,12 @@ public final class Biokineses {
             List<Integer> whipTargetIndices = new ArrayList<>();
             List<Boolean> whipAttached = new ArrayList<>();
             boolean[] tentacleAttached = new boolean[IBiokinesesArmData.ARM_COUNT];
+            UUID stageAuraId = UUID.randomUUID();
+            UUID innerStageAuraId = UUID.randomUUID();
             setModelVariant(entity, 2);
             BiokinesesArmController.claimAllForAbility(entity);
             GuardStateHelper.setGuardState(entity, BLOOD_DANCE_DAMAGE, formId, true);
-            AnimationHelper.playAnimation(entity, "kneel", BLOOD_DANCE_CLEANUP_TICK);
+            playBiokinesesAnimation(entity, "kneel", BLOOD_DANCE_TARGET_TICK + 1);
 
             for (int index = IBiokinesesArmData.ARM_COUNT; index < targets.size(); index++) {
                 LivingEntity target = targets.get(index);
@@ -1558,17 +1572,24 @@ public final class Biokineses {
 
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
+                private final Map<Integer, Vec3> previousTips = new HashMap<>();
 
                 @Override
                 public void run() {
                     if (!entity.isAlive()) {
                         discardBoneWhips(whips, true);
+                        clearAura(serverLevel, entity, stageAuraId);
+                        clearAura(serverLevel, entity, innerStageAuraId);
                         BiokinesesArmController.retract(entity);
                         clearAbilityTargets(entity);
                         BiokinesesArmController.releaseAbilityClaim(entity);
                         cleanupForm(entity);
                         return;
                     }
+
+                    updateBloodDanceAuras(serverLevel, entity, stageAuraId, innerStageAuraId, tick);
+                    playBloodDanceAudio(serverLevel, entity, tick);
+                    playBloodDanceAnimation(entity, tick);
 
                     if (tick <= BLOOD_DANCE_TARGET_TICK) {
                         limitMovement(entity, 0.0D);
@@ -1599,38 +1620,43 @@ public final class Biokineses {
                         if (tick == BLOOD_DANCE_TARGET_TICK + 1) {
                             attachAbilityTargets(entity, targets);
                         }
-                        updateBloodDanceArms(entity, targets, tentacleAttached, tick);
+                        updateBloodDanceArms(entity, targets, tentacleAttached, tick,
+                            serverLevel, previousTips);
 
                         for (int index = 0; index < whipTargets.size(); index++) {
                             LivingEntity target = whipTargets.get(index);
-                            if (target == null || !target.isAlive()) {
+                            BoneWhipEntity whip = whips.get(index);
+                            if (!whip.isAlive()) {
                                 continue;
                             }
                             Vec3 start = shockwaveCenter(entity);
-                            Vec3 targetPoint = whipAttached.get(index)
+                            boolean attached = whipAttached.get(index)
+                                && target != null && target.isAlive();
+                            Vec3 targetPoint = attached
                                 ? bloodDanceTargetPoint(entity,
                                     index + IBiokinesesArmData.ARM_COUNT, tick)
-                                : bloodDanceFlailPoint(entity,
+                                : bloodDanceFormationPoint(entity,
                                     index + IBiokinesesArmData.ARM_COUNT, tick);
                             List<Vec3> path = buildWhipPath(start, targetPoint,
-                                randomUnitVector(entity.getRandom()).scale(4.0D),
+                                bloodDancePathBend(entity, index + IBiokinesesArmData.ARM_COUNT,
+                                    tick, targetPoint),
                                 0.65D, entity.getId() + index * 13 + tick);
-                            updateBoneWhip(whips.get(index), start, targetPoint,
+                            updateBoneWhip(whip, start, targetPoint,
                                 GravityDirectionHelper.localToWorld(entity,
                                     new Vec3(0.0D, 1.0D, 0.0D)), path);
-                            if (whipAttached.get(index)) {
+                            if (attached) {
                                 moveDanceTarget(target, targetPoint);
                                 spinDanceTarget(target, tick,
                                     index + IBiokinesesArmData.ARM_COUNT);
                             }
-                            Vec3 slash = path.get(path.size() - 1);
-                            serverLevel.sendParticles(ModParticles.BLACKRED_SLASH.get(),
-                                slash.x, slash.y, slash.z, 1,
-                                0.0D, 0.0D, 0.0D, 0.0D);
+                            spawnBloodDanceTipTrail(serverLevel, previousTips,
+                                index + IBiokinesesArmData.ARM_COUNT,
+                                path.get(path.size() - 1), tick);
                         }
 
                         if (tick % 10 == 0) {
                             damageBloodDanceTargets(serverLevel, entity, targets);
+                            spawnBloodDanceBeat(serverLevel, entity, targets, tick);
                         }
                     } else if (tick <= BLOOD_DANCE_RETRACTION_END_TICK
                         && tick == BLOOD_DANCE_DANCE_END_TICK + 1) {
@@ -1642,6 +1668,8 @@ public final class Biokineses {
                     if (tick == BLOOD_DANCE_CLEANUP_TICK) {
                         discardBoneWhips(whips, true);
                         clearAbilityTargets(entity);
+                        clearAura(serverLevel, entity, stageAuraId);
+                        clearAura(serverLevel, entity, innerStageAuraId);
                         setModelVariant(entity, 0);
                         cleanupForm(entity);
                         BiokinesesArmController.releaseAbilityClaim(entity);
@@ -1678,7 +1706,8 @@ public final class Biokineses {
     }
 
     private static void updateBloodDanceArms(LivingEntity owner, List<LivingEntity> targets,
-                                             boolean[] attached, int tick) {
+                                             boolean[] attached, int tick, ServerLevel level,
+                                             Map<Integer, Vec3> previousTips) {
         for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
             LivingEntity target = arm < targets.size() ? targets.get(arm) : null;
             Vec3 endpoint;
@@ -1687,9 +1716,10 @@ public final class Biokineses {
                 moveDanceTarget(target, endpoint);
                 spinDanceTarget(target, tick, arm);
             } else {
-                endpoint = bloodDanceFlailPoint(owner, arm, tick);
+                endpoint = bloodDanceFormationPoint(owner, arm, tick);
             }
             BiokinesesArmController.setAbilityTarget(owner, arm, endpoint);
+            spawnBloodDanceTipTrail(level, previousTips, arm, endpoint, tick);
         }
     }
 
@@ -1838,13 +1868,309 @@ public final class Biokineses {
     }
 
     private static Vec3 bloodDanceTargetPoint(LivingEntity owner, int index, int tick) {
+        return bloodDanceFormationPoint(owner, index, tick);
+    }
+
+    private static Vec3 bloodDanceFormationPoint(LivingEntity owner, int index, int tick) {
         Vec3 center = shockwaveCenter(owner);
         Vec3 up = GravityDirectionHelper.localToWorld(owner, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
         Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
-        double angle = tick * 0.34D + index * Math.PI * 0.41D;
-        double radius = 8.0D + (index % 8) * 1.65D;
+        Vec3 point;
+        if (tick < 28) {
+            point = bloodDanceOpeningPoint(center, forward, up, index, tick);
+        } else if (tick < 34) {
+            double progress = smoothStep((tick - 28) / 6.0D);
+            point = bloodDanceOpeningPoint(center, forward, up, index, tick).lerp(
+                bloodDanceSpiralPoint(center, forward, up, index, tick), progress);
+        } else if (tick < 42) {
+            point = bloodDanceSpiralPoint(center, forward, up, index, tick);
+        } else if (tick < 48) {
+            double progress = smoothStep((tick - 42) / 6.0D);
+            point = bloodDanceSpiralPoint(center, forward, up, index, tick).lerp(
+                bloodDanceFlowerPoint(center, forward, up, index, tick), progress);
+        } else if (tick < 57) {
+            point = bloodDanceFlowerPoint(center, forward, up, index, tick);
+        } else if (tick < 63) {
+            double progress = smoothStep((tick - 57) / 6.0D);
+            point = bloodDanceFlowerPoint(center, forward, up, index, tick).lerp(
+                bloodDanceCrescendoPoint(center, forward, up, index, tick), progress);
+        } else {
+            point = bloodDanceCrescendoPoint(center, forward, up, index, tick);
+        }
+        double driftPhase = owner.getId() * 0.17D + index * 1.41D;
+        point = point.add(horizontalDirection(forward, up,
+            tick * 0.09D + driftPhase).scale(Math.sin(tick * 0.11D + driftPhase) * 0.4D))
+            .add(up.scale(Math.cos(tick * 0.13D + driftPhase) * 0.3D));
+        if (tick >= 20 && tick <= 70 && tick % 10 == 0) {
+            point = center.lerp(point, 0.76D);
+        }
+        return clampBloodDancePoint(center, point, BLOOD_DANCE_FORMATION_RADIUS);
+    }
+
+    private static Vec3 bloodDanceOpeningPoint(Vec3 center, Vec3 forward, Vec3 up,
+                                               int index, int tick) {
+        double progress = Math.max(0.0D, Math.min(1.0D, (tick - 16) / 14.0D));
+        double direction = (index & 1) == 0 ? 1.0D : -1.0D;
+        double phase = index * Math.PI * 2.0D / BLOOD_DANCE_MAX_APPENDAGES;
+        double angle = phase + direction * progress * Math.PI * 1.7D
+            + Math.sin(progress * Math.PI + index) * 0.12D;
+        double radius = BLOOD_DANCE_STAGE_RADIUS
+            + 14.0D * Math.sin(progress * Math.PI);
         Vec3 radial = horizontalDirection(forward, up, angle);
-        return center.add(radial.scale(radius)).add(up.scale(Math.sin(angle * 1.7D) * 4.0D));
+        return center.add(radial.scale(radius)).add(up.scale(
+            Math.sin(angle * 2.0D + progress * Math.PI) * 1.8D
+                + ((index % 3) - 1) * 0.35D));
+    }
+
+    private static Vec3 bloodDanceSpiralPoint(Vec3 center, Vec3 forward, Vec3 up,
+                                              int index, int tick) {
+        double progress = Math.max(0.0D, Math.min(1.0D, (tick - 31) / 14.0D));
+        int order = index / 2;
+        double direction = (index & 1) == 0 ? 1.0D : -1.0D;
+        double angle = index * Math.PI * 2.0D / BLOOD_DANCE_MAX_APPENDAGES
+            + direction * (progress * Math.PI * 2.4D + order * 0.32D)
+            + Math.sin(progress * Math.PI * 2.0D + index) * 0.1D;
+        double radius = 9.0D + order * 1.35D + Math.sin(progress * Math.PI) * 2.0D;
+        Vec3 radial = horizontalDirection(forward, up, angle);
+        return center.add(radial.scale(radius)).add(up.scale(
+            Math.sin(progress * Math.PI * 2.0D + order * 0.7D) * 3.5D));
+    }
+
+    private static Vec3 bloodDanceFlowerPoint(Vec3 center, Vec3 forward, Vec3 up,
+                                              int index, int tick) {
+        double progress = Math.max(0.0D, Math.min(1.0D, (tick - 46) / 14.0D));
+        double bloom = Math.sin(progress * Math.PI);
+        int petal = index % 5;
+        int loop = index / 5;
+        double angle = petal * Math.PI * 2.0D / 5.0D
+            + loop * 0.18D + progress * 0.55D;
+        double radius = 5.0D + bloom * (10.0D + loop * 1.8D);
+        Vec3 radial = horizontalDirection(forward, up, angle);
+        Vec3 tangent = horizontalDirection(forward, up, angle + Math.PI * 0.5D);
+        return center.add(radial.scale(radius))
+            .add(tangent.scale(Math.sin(angle * 2.5D + progress * Math.PI) * 2.0D))
+            .add(up.scale(Math.sin(angle * 5.0D + progress * Math.PI) * 2.8D
+                + bloom * (loop - 1) * 0.8D));
+    }
+
+    private static Vec3 bloodDanceCrescendoPoint(Vec3 center, Vec3 forward, Vec3 up,
+                                                 int index, int tick) {
+        double rise = Math.max(0.0D, Math.min(1.0D, (tick - 61) / 11.0D));
+        double fling = Math.max(0.0D, Math.min(1.0D, (tick - 72) / 4.0D));
+        double radius = 15.0D - rise * 11.0D;
+        double height = 2.0D + rise * 10.0D;
+        if (fling > 0.0D) {
+            radius = 4.0D + fling * 20.0D;
+            height = 12.0D - fling * 7.0D;
+        }
+        double direction = (index & 1) == 0 ? 1.0D : -1.0D;
+        double angle = index * Math.PI * 2.0D / BLOOD_DANCE_MAX_APPENDAGES
+            + direction * (tick - 61) * 0.22D;
+        Vec3 radial = horizontalDirection(forward, up, angle);
+        return center.add(radial.scale(radius)).add(up.scale(height
+            + Math.sin(angle * 2.0D + tick * 0.18D) * 1.2D));
+    }
+
+    private static Vec3 bloodDancePathBend(LivingEntity owner, int index, int tick,
+                                            Vec3 endpoint) {
+        Vec3 center = shockwaveCenter(owner);
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+        double angle = tick * 0.16D + index * 0.73D;
+        Vec3 bend = horizontalDirection(forward, up, angle).scale(
+            2.0D + Math.sin(tick * 0.2D + index) * 0.7D);
+        return bend.add(up.scale(Math.sin(tick * 0.17D + index * 0.9D) * 2.0D))
+            .add(endpoint.subtract(center).normalize().scale(0.8D));
+    }
+
+    private static Vec3 clampBloodDancePoint(Vec3 center, Vec3 point, double radius) {
+        Vec3 offset = point.subtract(center);
+        if (offset.lengthSqr() > radius * radius) {
+            return center.add(offset.normalize().scale(radius));
+        }
+        return point;
+    }
+
+    private static double smoothStep(double progress) {
+        double clamped = Math.max(0.0D, Math.min(1.0D, progress));
+        return clamped * clamped * (3.0D - 2.0D * clamped);
+    }
+
+    private static void updateBloodDanceAuras(ServerLevel level, LivingEntity owner,
+                                              UUID stageAuraId, UUID innerStageAuraId,
+                                              int tick) {
+        updateAura(level, owner, stageAuraId, BiokinesesAuraTexture.RED_CIRCLES,
+            0.72F, 8.0D, 0.5D, -0.15D, tick * 0.035F, 0.035F,
+            tick == 0, BLOOD_DANCE_CLEANUP_TICK + 2);
+        updateAura(level, owner, innerStageAuraId, BiokinesesAuraTexture.RED_CIRCLES,
+            0.46F, 5.2D, 0.5D, -0.12D, -tick * 0.052F, -0.052F,
+            tick == 0, BLOOD_DANCE_CLEANUP_TICK + 2);
+
+        if (tick % 3 == 0) {
+            Vec3 center = shockwaveCenter(owner);
+            Vec3 up = GravityDirectionHelper.localToWorld(owner,
+                new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+            Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+            for (int index = 0; index < 3; index++) {
+                double angle = tick * 0.08D + index * Math.PI * 2.0D / 3.0D;
+                Vec3 point = center.add(horizontalDirection(forward, up, angle)
+                    .scale(7.3D + Math.sin(tick * 0.17D + index) * 0.4D))
+                    .add(up.scale(-0.05D));
+                level.sendParticles(ModParticles.BLOOD.get(), point.x, point.y, point.z,
+                    1, 0.0D, 0.015D, 0.0D, 0.01D);
+            }
+        }
+    }
+
+    private static void playBloodDanceAnimation(LivingEntity entity, int tick) {
+        if (tick == BLOOD_DANCE_TARGET_TICK) {
+            playBiokinesesAnimation(entity, "summon", 16);
+        } else if (tick == 30 || tick == 35 || tick == 40 || tick == 44) {
+            playBiokinesesAnimation(entity, "sword_rotate", tick == 44 ? 3 : 6);
+        } else if (tick == 46) {
+            playBiokinesesAnimation(entity, "summon", 15);
+        } else if (tick == 66) {
+            playBiokinesesAnimation(entity, "sword_to_upper", 11);
+        } else if (tick == 77) {
+            playBiokinesesAnimation(entity, "kneel", 12);
+        }
+    }
+
+    private static void playBloodDanceAudio(ServerLevel level, LivingEntity owner, int tick) {
+        Vec3 center = shockwaveCenter(owner);
+        if (tick <= BLOOD_DANCE_TARGET_TICK) {
+            if (tick % 3 == 0) {
+                float pitch = 0.65F + tick * 0.0067F;
+                playBloodDanceSound(level, owner, center, "block.amethyst_block.chime", 0.8F, pitch);
+            }
+            if (tick == 0) {
+                playBloodDanceSound(level, owner, center, "block.sculk_catalyst.bloom", 1.0F, 0.75F);
+            } else if (tick == 5) {
+                playBloodDanceSound(level, owner, center, "item.trident.riptide_1", 1.0F, 1.15F);
+            } else if (tick == 10) {
+                playBloodDanceSound(level, owner, center, "entity.evoker_fangs.attack", 1.0F, 1.25F);
+            }
+            return;
+        }
+
+        Vec3 soundPoint = bloodDanceAudioPoint(owner, tick);
+        if (tick <= 30) {
+            if (tick % 4 == 0) {
+                playBloodDanceSound(level, owner, soundPoint, "item.trident.riptide_2", 0.9F, 0.9F);
+                playBloodDanceSound(level, owner, center, "entity.player.attack.sweep", 0.8F, 1.35F);
+            }
+            if (tick % 10 == 0) {
+                playBloodDanceSound(level, owner, center, "block.amethyst_block.chime", 0.7F,
+                    0.8F + (tick - 20) * 0.01F);
+            }
+        } else if (tick <= 45) {
+            if (tick % 3 == 1) {
+                playBloodDanceSound(level, owner, soundPoint, "item.trident.riptide_3", 1.0F, 0.85F);
+            }
+            if (tick % 4 == 0) {
+                playBloodDanceSound(level, owner, soundPoint, "entity.ender_dragon.flap", 0.75F, 1.25F);
+            }
+            if (tick % 2 == 0) {
+                playBloodDanceSound(level, owner, center, "entity.player.attack.crit", 0.8F, 1.1F);
+            }
+        } else if (tick <= 60) {
+            float progress = (tick - 46) / 14.0F;
+            float pitch = 0.9F - progress * 0.2F;
+            if (tick % 3 == 1) {
+                playBloodDanceSound(level, owner, soundPoint, "entity.evoker_fangs.attack", 1.0F, pitch);
+            }
+            if (tick % 4 == 0) {
+                playBloodDanceSound(level, owner, center, "block.honey_block.slide", 0.85F,
+                    0.75F - progress * 0.12F);
+            }
+            if (tick % 5 == 0) {
+                playBloodDanceSound(level, owner, soundPoint, "entity.player.attack.sweep", 0.9F,
+                    1.5F - progress * 0.35F);
+            }
+        } else if (tick <= 76) {
+            if (tick % 3 == 1) {
+                playBloodDanceSound(level, owner, soundPoint, "item.trident.riptide_3", 1.0F, 0.7F);
+                playBloodDanceSound(level, owner, center, "entity.evoker_fangs.attack", 0.9F, 1.4F);
+            }
+            if (tick % 4 == 0) {
+                playBloodDanceSound(level, owner, soundPoint, "entity.ender_dragon.flap", 0.8F, 0.85F);
+            }
+            if (tick == 76) {
+                playBloodDanceSound(level, owner, center, "entity.warden.attack_impact", 1.2F, 0.75F);
+            }
+        } else if (tick <= BLOOD_DANCE_CLEANUP_TICK) {
+            if (tick % 3 == 1) {
+                playBloodDanceSound(level, owner, soundPoint, "block.honey_block.slide", 0.9F, 0.7F);
+            }
+            if (tick % 4 == 0) {
+                playBloodDanceSound(level, owner, center, "item.trident.riptide_1", 0.8F, 1.2F);
+            }
+            if (tick == 80) {
+                playBloodDanceSound(level, owner, center, "block.conduit.deactivate", 1.0F, 0.8F);
+            }
+            if (tick == BLOOD_DANCE_CLEANUP_TICK) {
+                playBloodDanceSound(level, owner, center, "block.amethyst_block.chime", 0.8F, 0.55F);
+            }
+        }
+    }
+
+    private static Vec3 bloodDanceAudioPoint(LivingEntity owner, int tick) {
+        Vec3 center = shockwaveCenter(owner);
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+        double side = (tick & 1) == 0 ? 1.0D : -1.0D;
+        return center.add(horizontalDirection(forward, up,
+            side * Math.PI * 0.5D).scale(4.0D + (tick % 5)))
+            .add(up.scale(1.5D));
+    }
+
+    private static void spawnBloodDanceTipTrail(ServerLevel level, Map<Integer, Vec3> previousTips,
+                                                int index, Vec3 tip, int tick) {
+        Vec3 previous = previousTips.put(index, tip);
+        if (previous == null || previous.distanceToSqr(tip) < 0.01D) {
+            return;
+        }
+        int count = tick % 2 == 0 ? 3 : 2;
+        for (int point = 1; point <= count; point++) {
+            Vec3 trailPoint = previous.lerp(tip, point / (double) (count + 1));
+            level.sendParticles(ModParticles.BLACKRED_SLASH.get(), trailPoint.x, trailPoint.y,
+                trailPoint.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+        level.sendParticles(ModParticles.BLACKRED_SLASH.get(), tip.x, tip.y, tip.z,
+            1, 0.0D, 0.0D, 0.0D, 0.0D);
+    }
+
+    private static void spawnBloodDanceBeat(ServerLevel level, LivingEntity owner,
+                                            List<LivingEntity> targets, int tick) {
+        Vec3 center = shockwaveCenter(owner);
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        for (int index = 0; index < targets.size(); index++) {
+            LivingEntity target = targets.get(index);
+            if (target == null || !target.isAlive()) {
+                continue;
+            }
+            Vec3 impact = target.getBoundingBox().getCenter();
+            level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y,
+                impact.z, 4, 0.22D, 0.22D, 0.22D, 0.03D);
+            Vec3 appendagePoint = bloodDanceFormationPoint(owner, index, tick);
+            for (int trail = 1; trail <= 3; trail++) {
+                Vec3 point = impact.lerp(appendagePoint, trail / 4.0D);
+                level.sendParticles(ModParticles.BLACKRED_SLASH.get(), point.x, point.y,
+                    point.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+            }
+        }
+        for (int index = 0; index < 8; index++) {
+            double angle = tick * 0.15D + index * Math.PI * 0.25D;
+            Vec3 point = center.add(horizontalDirection(
+                GravityDirectionHelper.getLookDirection(owner), up, angle).scale(3.0D))
+                .add(up.scale(1.0D + Math.sin(angle) * 0.8D));
+            level.sendParticles((index & 1) == 0
+                    ? ParticleTypes.CRIMSON_SPORE : ModParticles.BLOOD.get(),
+                point.x, point.y, point.z, 1, 0.0D, 0.03D, 0.0D, 0.01D);
+        }
     }
 
     private static void attachAbilityTargets(LivingEntity owner, List<LivingEntity> targets) {
@@ -1881,7 +2207,7 @@ public final class Biokineses {
     private static void damageBloodDanceTargets(ServerLevel level, LivingEntity owner,
                                                 List<LivingEntity> targets) {
         for (LivingEntity target : targets) {
-            if (target == null || !target.isAlive() || !target.getRandom().nextBoolean()) {
+            if (target == null || !target.isAlive()) {
                 continue;
             }
             if (Damager.hurt(owner, target, BLOOD_DANCE_DAMAGE, true)) {
@@ -1996,6 +2322,90 @@ public final class Biokineses {
             redRadius, 10.0D, 1.0D, -tick * spin, -spin, tick == 0, ABHORRENT_CLEANUP_TICK + 2);
     }
 
+    private static void updateWrathAuras(ServerLevel level, LivingEntity owner, UUID darkAuraId,
+                                         UUID redAuraId, int tick) {
+        updateAura(level, owner, darkAuraId, BiokinesesAuraTexture.DARK, 0.9F,
+            WRATH_DARK_AURA_RADIUS, 10.0D, 1.0D, tick * 0.02F, 0.02F,
+            tick == 0, WRATH_CLEANUP_TICK + 2);
+        updateAura(level, owner, redAuraId, BiokinesesAuraTexture.RED_CIRCLES, 0.82F,
+            WRATH_RED_AURA_RADIUS, 10.0D, 1.0D, tick * 0.04F, 0.04F,
+            tick == 0, WRATH_CLEANUP_TICK + 2);
+    }
+
+    private static void playWrathChargeSounds(ServerLevel level, LivingEntity owner, int tick) {
+        float heartbeatPitch = switch (tick) {
+            case 0 -> 0.6F;
+            case 4 -> 0.7F;
+            case 8 -> 0.8F;
+            case 11 -> 0.9F;
+            case 13 -> 0.95F;
+            case 15 -> 1.0F;
+            default -> -1.0F;
+        };
+        if (heartbeatPitch > 0.0F) {
+            playBiokinesesSound(level, owner.position(), "entity.warden.heartbeat",
+                1.0F, heartbeatPitch);
+        }
+        if (tick == 0) {
+            playBiokinesesSound(level, owner.position(), "block.sculk_catalyst.bloom",
+                1.0F, 0.7F);
+        } else if (tick == 6 || tick == 12) {
+            playBiokinesesSound(level, owner.position(), "block.sculk.spread",
+                1.0F, 0.7F + tick * 0.01F);
+        }
+        if (tick == WRATH_WHIP_START_TICK) {
+            playBiokinesesSound(level, owner.position(), "entity.warden.sonic_charge",
+                1.0F, 0.75F);
+            playBiokinesesSound(level, owner.position(), "entity.guardian.attack",
+                1.0F, 0.75F);
+            playBiokinesesSound(level, owner.position(), "item.trident.throw",
+                1.0F, 0.85F);
+        }
+    }
+
+    private static void playWrathMassacreSounds(ServerLevel level, LivingEntity owner, int tick) {
+        if (tick >= WRATH_WHIP_START_TICK && tick <= WRATH_WHIP_END_TICK) {
+            if (tick % 3 == 1) {
+                playBiokinesesSound(level, owner.position(), "entity.player.attack.sweep",
+                    1.0F, 0.9F + owner.getRandom().nextFloat() * 0.5F);
+            }
+            if (tick % 5 == 0) {
+                playBiokinesesSound(level, owner.position(), "entity.evoker_fangs.attack",
+                    1.0F, 0.9F + owner.getRandom().nextFloat() * 0.4F);
+            }
+            if (tick % 7 == 0) {
+                playBiokinesesSound(level, owner.position(), "item.trident.riptide_2",
+                    1.0F, 0.85F + owner.getRandom().nextFloat() * 0.35F);
+            }
+        }
+        if (tick == WRATH_SHOCKWAVE_TICK) {
+            playBiokinesesSound(level, owner.position(), "entity.warden.sonic_boom",
+                1.0F, 1.0F);
+            playBiokinesesSound(level, owner.position(), "entity.lightning_bolt.thunder",
+                1.0F, 1.0F);
+            playBiokinesesSound(level, owner.position(), "entity.warden.attack_impact",
+                1.0F, 0.75F);
+        }
+    }
+
+    private static void spawnWrathImpactSpiral(ServerLevel level, LivingEntity owner, int tick) {
+        Vec3 center = shockwaveCenter(owner);
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+        int particleCount = 12;
+        for (int index = 0; index < particleCount; index++) {
+            double progress = index / (double) particleCount;
+            double angle = tick * 0.35D + progress * Math.PI * 4.0D;
+            double radius = 0.8D + progress * 3.0D;
+            Vec3 point = center.add(horizontalDirection(forward, up, angle).scale(radius))
+                .add(up.scale((progress - 0.5D) * 4.0D
+                    + Math.sin(angle * 1.5D) * 0.45D));
+            level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), point.x, point.y, point.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+    }
+
     private static void updateAura(ServerLevel level, LivingEntity owner, UUID auraId,
                                    BiokinesesAuraTexture texture, float opacity, double radius,
                                    double maxDepth, double upOffset, float rotation,
@@ -2026,6 +2436,28 @@ public final class Biokineses {
         double radiusSquared = 30.0D * 30.0D;
         for (ServerPlayer player : level.players()) {
             if (player.position().distanceToSqr(origin) <= radiusSquared) {
+                player.connection.send(new ClientboundSoundPacket(holder, SoundSource.HOSTILE,
+                    origin.x, origin.y, origin.z, volume, pitch, level.random.nextLong()));
+            }
+        }
+    }
+
+    private static void playBloodDanceSound(ServerLevel level, LivingEntity owner, Vec3 origin,
+                                            String soundId, float volume, float pitch) {
+        SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(
+            ResourceLocation.fromNamespaceAndPath("minecraft", soundId));
+        if (sound == null) {
+            return;
+        }
+        var holder = ForgeRegistries.SOUND_EVENTS.getHolder(sound).orElse(null);
+        if (holder == null) {
+            return;
+        }
+        double rangeSquared = 25.0D * 25.0D;
+        UUID ownerId = owner.getUUID();
+        for (ServerPlayer player : level.players()) {
+            if (player.getUUID().equals(ownerId)
+                || player.position().distanceToSqr(owner.position()) <= rangeSquared) {
                 player.connection.send(new ClientboundSoundPacket(holder, SoundSource.HOSTILE,
                     origin.x, origin.y, origin.z, volume, pitch, level.random.nextLong()));
             }
@@ -2237,7 +2669,7 @@ public final class Biokineses {
                 private int tick;
                 private boolean tentaclesClaimed;
                 private boolean tentaclesRetracting;
-                private Vec3 movementLockOrigin;
+                private final Vec3 movementLockOrigin = entity.position();
                 private Vec3 crackedAuraOrigin;
                 private Direction crackedAuraGravity = Direction.DOWN;
 
@@ -2255,21 +2687,10 @@ public final class Biokineses {
                         BiokinesesArmController.releaseAbilityClaim(entity);
                         return;
                     }
-                    Vec3 center = shockwaveCenter(entity);
                     Vec3 up = GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
                     Vec3 forward = GravityDirectionHelper.getLookDirection(entity).normalize();
-                    if (tick >= MASSACRE_STOMP_TICK && tick < MASSACRE_CLEANUP_TICK) {
-                        if (movementLockOrigin == null) {
-                            movementLockOrigin = entity.position();
-                        }
-                        Vec3 displacement = entity.position().subtract(movementLockOrigin);
-                        double verticalDisplacement = displacement.dot(up);
-                        Vec3 lockedPosition = movementLockOrigin.add(up.scale(verticalDisplacement));
-                        entity.setPos(lockedPosition.x, lockedPosition.y, lockedPosition.z);
-                        Vec3 localVelocity = CombatGravityFrame.velocity(entity);
-                        MovementHelper.setVelocity(entity, new Vec3(0.0D, localVelocity.y, 0.0D));
-                        entity.setSprinting(false);
-                    }
+                    lockFormMovementAllowGravity(entity, movementLockOrigin, up);
+                    Vec3 center = shockwaveCenter(entity);
                     if (tick >= MASSACRE_AURA_START_TICK && tick < MASSACRE_CLEANUP_TICK
                         && crackedAuraOrigin != null) {
                         double growth = Math.min(1.0D,
@@ -2521,40 +2942,47 @@ public final class Biokineses {
             List<UUID> radialSparks = new ArrayList<>();
             Map<UUID, UUID> targetSparks = new HashMap<>();
             Set<UUID> shockedTargets = new HashSet<>();
+            UUID darkAuraId = UUID.randomUUID();
+            UUID redAuraId = UUID.randomUUID();
             setModelVariant(entity, 2);
             BiokinesesArmController.claimAllForAbility(entity);
             GuardStateHelper.setGuardState(entity, WRATH_DAMAGE, formId, true);
             AnimationHelper.playAnimation(entity, "summon", WRATH_CLEANUP_TICK);
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
+                private boolean tentaclesRetracting;
+                private final Vec3 movementLockOrigin = entity.position();
 
                 @Override
                 public void run() {
                     if (!entity.isAlive()) {
                         discardBoneWhips(whips, true);
                         clearShockwaveSparks(serverLevel, radialSparks, targetSparks, entity);
+                        clearAura(serverLevel, entity, darkAuraId);
+                        clearAura(serverLevel, entity, redAuraId);
                         entity.setNoGravity(false);
-                        BiokinesesArmController.releaseAbilityClaim(entity);
+                        if (!tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                        }
                         setModelVariant(entity, 0);
                         cleanupForm(entity);
                         return;
                     }
-                    Vec3 center = shockwaveCenter(entity);
                     Vec3 up = GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
                     Vec3 forward = GravityDirectionHelper.getLookDirection(entity).normalize();
+                    lockFormMovementAllowGravity(entity, movementLockOrigin, up);
+                    Vec3 center = shockwaveCenter(entity);
+                    updateWrathAuras(serverLevel, entity, darkAuraId, redAuraId, tick);
+                    playWrathChargeSounds(serverLevel, entity, tick);
+                    playWrathMassacreSounds(serverLevel, entity, tick);
 
                     if (tick <= WRATH_CHARGE_END_TICK) {
                         entity.setNoGravity(false);
-                        limitMovement(entity, 0.5D);
                         setWrathArmTargets(entity, tick, WRATH_RADIUS, true);
                         spawnChargeDust(serverLevel, entity, tick);
                     }
 
                     if (tick == WRATH_WHIP_START_TICK) {
-                        serverLevel.playSound(null, entity.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE,
-                            SoundSource.HOSTILE, 1.0F, 0.75F);
-                        serverLevel.playSound(null, entity.blockPosition(), SoundEvents.GUARDIAN_ATTACK,
-                            SoundSource.HOSTILE, 1.0F, 0.75F);
                         for (int index = 0; index < 4; index++) {
                             boolean left = index < 2;
                             Vec3 start = armAnchor(entity, left);
@@ -2571,9 +2999,14 @@ public final class Biokineses {
                     }
 
                     if (tick >= WRATH_WHIP_START_TICK && tick <= WRATH_WHIP_END_TICK) {
-                        entity.setNoGravity(true);
-                        limitMovement(entity, 0.25D);
+                        entity.setNoGravity(false);
                         setWrathArmTargets(entity, tick, WRATH_RADIUS, false);
+                        spawnWrathImpactSpiral(serverLevel, entity, tick);
+                        if ((tick - WRATH_WHIP_START_TICK) % 3 == 0) {
+                            String animation = WRATH_REPEAT_ANIMATIONS[
+                                entity.getRandom().nextInt(WRATH_REPEAT_ANIMATIONS.length)];
+                            playBiokinesesAnimation(entity, animation, 3, 3.0F);
+                        }
                         for (int index = 0; index < whips.size(); index++) {
                             Vec3 start = armAnchor(entity, index < 2);
                             Vec3 end = center.add(randomUnitVector(entity.getRandom()).scale(WRATH_RADIUS));
@@ -2606,10 +3039,6 @@ public final class Biokineses {
                         }
                     }
                     if (tick == WRATH_SHOCKWAVE_TICK) {
-                        serverLevel.playSound(null, entity.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM,
-                            SoundSource.HOSTILE, 1.0F, 1.0F);
-                        serverLevel.playSound(null, entity.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER,
-                            SoundSource.HOSTILE, 1.0F, 1.0F);
                         for (int index = 0; index < SHOCKWAVE_BLAST_SPARK_COUNT; index++) {
                             UUID sparkId = UUID.randomUUID();
                             radialSparks.add(sparkId);
@@ -2628,27 +3057,44 @@ public final class Biokineses {
                     }
                     if (tick >= WRATH_RETRACTION_START_TICK && tick <= WRATH_RETRACTION_END_TICK) {
                         entity.setNoGravity(false);
-                        limitMovement(entity, 0.1D);
                         double radius = WRATH_RADIUS
                             - (WRATH_RADIUS - 1.0D)
                                 * (tick - WRATH_RETRACTION_START_TICK)
                                 / (double) (WRATH_RETRACTION_END_TICK - WRATH_RETRACTION_START_TICK);
-                        setWrathArmTargets(entity, tick, radius, false);
+                        if (!tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                            tentaclesRetracting = true;
+                        }
                         for (int index = 0; index < whips.size(); index++) {
                             BoneWhipEntity whip = whips.get(index);
                             Vec3 start = armAnchor(entity, index < 2);
-                            Vec3 end = center.add(randomUnitVector(entity.getRandom()).scale(radius));
+                            Vec3 end = massacreWhipTarget(entity, center, forward, up, index, tick, radius);
+                            Vec3 tangent = horizontalDirection(forward, up,
+                                tick * 0.35D + index * Math.PI * 0.5D + Math.PI * 0.5D);
                             updateBoneWhip(whip, start, end, up,
-                                buildWhipPath(start, end,
-                                    randomUnitVector(entity.getRandom()).scale(2.0D), 0.4D,
+                                buildWhipPath(start, end, tangent.scale(2.0D), 0.4D,
                                     tick + index * 19));
                         }
                         spawnWrathDustSphere(serverLevel, center, radius, entity);
                     }
+                    if (tick == WRATH_CLEANUP_TICK - 1 && !whips.isEmpty()) {
+                        for (int index = 0; index < whips.size(); index++) {
+                            BoneWhipEntity whip = whips.get(index);
+                            if (whip.isAlive()) {
+                                whip.beginRetract(armAnchor(entity, index < 2), center, forward, up);
+                            }
+                        }
+                        whips.clear();
+                    }
                     if (tick == WRATH_CLEANUP_TICK) {
                         discardBoneWhips(whips, true);
                         clearShockwaveSparks(serverLevel, radialSparks, targetSparks, entity);
+                        clearAura(serverLevel, entity, darkAuraId);
+                        clearAura(serverLevel, entity, redAuraId);
                         entity.setNoGravity(false);
+                        if (!tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                        }
                         BiokinesesArmController.releaseAbilityClaim(entity);
                         setModelVariant(entity, 0);
                         cleanupForm(entity);
@@ -4350,6 +4796,17 @@ public final class Biokineses {
         entity.setSprinting(false);
     }
 
+    private static void lockFormMovementAllowGravity(LivingEntity entity, Vec3 origin, Vec3 up) {
+        Vec3 displacement = entity.position().subtract(origin);
+        double verticalDisplacement = displacement.dot(up);
+        Vec3 lockedPosition = origin.add(up.scale(verticalDisplacement));
+        entity.setPos(lockedPosition.x, lockedPosition.y, lockedPosition.z);
+
+        Vec3 localVelocity = CombatGravityFrame.velocity(entity);
+        MovementHelper.setVelocity(entity, new Vec3(0.0D, localVelocity.y, 0.0D));
+        entity.setSprinting(false);
+    }
+
     private static void spawnChargeDust(ServerLevel level, LivingEntity entity, int tick) {
         Vec3 forward = CombatGravityFrame.look(entity).normalize();
         Vec3 horizontalForward = new Vec3(forward.x, 0.0D, forward.z);
@@ -4581,10 +5038,15 @@ public final class Biokineses {
     }
 
     private static void playBiokinesesAnimation(LivingEntity entity, String animationName, int durationTicks) {
+        playBiokinesesAnimation(entity, animationName, durationTicks, 1.0F);
+    }
+
+    private static void playBiokinesesAnimation(LivingEntity entity, String animationName,
+                                                int durationTicks, float speed) {
 
         if (entity instanceof Player player) {
             // All player BDA action poses share this layer.
-            AnimationHelper.playAnimationOnLayer(player, animationName, durationTicks, 1.0F,
+            AnimationHelper.playAnimationOnLayer(player, animationName, durationTicks, speed,
                 ACTION_ANIMATION_LAYER);
         } else if (entity instanceof BreathingSlayerEntity slayer) {
             slayer.playGeckoAnimation(animationName, durationTicks);
@@ -4592,7 +5054,7 @@ public final class Biokineses {
             demon.playGeckoAnimation(animationName, durationTicks);
         } else {
             // Generic MobPlayerAnimator entities use their fixed entity action layer.
-            AnimationHelper.playAnimationOnLayer(entity, animationName, durationTicks, 1.0F, 1000);
+            AnimationHelper.playAnimationOnLayer(entity, animationName, durationTicks, speed, 1000);
         }
     }
 
