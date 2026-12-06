@@ -326,7 +326,9 @@ tasks.withType(JavaCompile).configureEach {
         "-AoutRefMapFile=${mixinRefmapFile.get().asFile.absolutePath}",
         "-AreobfTsrgFile=${mixinTsrgFile.get().asFile.absolutePath}",
         "-AdefaultObfuscationEnv=searge",
-        "-AmappingTypes=tsrg"
+        "-AmappingTypes=tsrg",
+        "-Xlint:-deprecation",
+        "-Xlint:-unchecked"
     ]
 }
 

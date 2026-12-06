@@ -304,6 +304,16 @@ public class ModEntities {
                 .fireImmune()
                 .build("blood_tornado"));
 
+    /** Large owner-following rolling globe used by Biokineses' Titanic Globe. */
+    public static final RegistryObject<EntityType<BallOfGenocideEntity>> BALL_OF_GENOCIDE =
+        ENTITY_TYPES.register("ball_of_genocide",
+            () -> EntityType.Builder.of(BallOfGenocideEntity::new, MobCategory.MISC)
+                .sized((float) BallOfGenocideEntity.DIAMETER, (float) BallOfGenocideEntity.DIAMETER)
+                .clientTrackingRange(128)
+                .updateInterval(1)
+                .fireImmune()
+                .build("ball_of_genocide"));
+
     /** Fast, glowing projectile used by Muzan's Blood Demon Arts. */
     public static final RegistryObject<EntityType<BloodLanceEntity>> BLOOD_LANCE =
         ENTITY_TYPES.register("blood_lance",
@@ -806,6 +816,7 @@ public class ModEntities {
             // Register attributes for Love Tornado (visual-only entity)
             event.put(LOVE_TORNADO.get(), LoveTornadoEntity.createAttributes().build());
             event.put(BLOOD_TORNADO.get(), BloodTornadoEntity.createAttributes().build());
+            event.put(BALL_OF_GENOCIDE.get(), BallOfGenocideEntity.createAttributes().build());
             event.put(THUNDER_DRAGON.get(), ThunderDragonEntity.createAttributes().build());
 
             // Register attributes for After Image (visual-only entity)

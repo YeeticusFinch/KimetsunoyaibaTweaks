@@ -3,9 +3,9 @@ package com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique;
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.BaseKnYForms;
 import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
+import com.lerdorf.kimetsunoyaibamultiplayer.client.particles.BonePositionTracker;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.AfterImageEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.CrowEnhancementHandler;
-import com.lerdorf.kimetsunoyaibamultiplayer.entities.ThunderDragonEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordZenitsu;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordZenitsuFullPotential;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking;
@@ -27,6 +27,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -67,6 +68,9 @@ public final class ThunderBreathingForms {
     private static final float THUNDER_SWARM_DAMAGE = 4.0F;
     private static final Vec3 HEAT_LIGHTNING_ORANGE = new Vec3(1.0D, 0.35D, 0.03D);
     private static final Vec3 HEAT_LIGHTNING_RED = new Vec3(0.95D, 0.03D, 0.01D);
+    private static final Vec3 HEAT_LIGHTNING_YELLOW = new Vec3(1.0D, 0.9D, 0.12D);
+    private static final Vec3 HEAT_LIGHTNING_LIGHT_BLUE = new Vec3(0.38D, 0.86D, 1.0D);
+    private static final Vec3 HEAT_LIGHTNING_WHITE = new Vec3(1.0D, 1.0D, 1.0D);
     private static final DustParticleOptions BLACK_DUST =
         new DustParticleOptions(new org.joml.Vector3f(0.0F, 0.0F, 0.0F), 4.0F);
     /** Extra random offset applied to flash particles so they don't all land dead-center. */
@@ -239,8 +243,26 @@ public final class ThunderBreathingForms {
             baseForm.name,
             "Charge red lightning, then dash with a paralyzing upward slash",
             5,
-            (entity, level, formId) -> executeFifthForm(entity, level, formId, lightningVariant)
+            (entity, level, formId) -> executeFifthForm(entity, level, formId, lightningVariant, false)
         );
+    }
+
+    /** Registers the former per-tick bolt presentation as an optional fifth-form variation. */
+    public static void registerHeatLightningSpritesVariation() {
+        BaseKnYForms.BaseForm baseForm = BaseKnYForms.forms.get(305);
+        String baseName = baseForm == null ? "Fifth Form: Heat Lightning" : baseForm.name;
+        BreathingFormVariation sprites = new BreathingFormVariation(
+            baseName + ", Sprites",
+            "Use the original orange and red lightning bolt visuals",
+            5,
+            (entity, level, formId) -> executeFifthForm(
+                entity, level, formId, lightningVariantForEntity(entity), true),
+            Set.of(
+                "nichirinsword_thunder", "nichirinsword_thunder_blue",
+                "nichirinsword_zenitsu", "nichirinsword_zenitsu_full_potential",
+                "nichirinsword_kaigaku", "nichirinsword_kaigaku_human",
+                "nichirinsword_hashira_thunder"));
+        VariationRegistry.register(305, sprites);
     }
 
     private static BreathingForm sixthForm(BaseKnYForms.BaseForm baseForm,
@@ -392,8 +414,8 @@ public final class ThunderBreathingForms {
         final Vec3 start = entity.position();
         final Vec3 targetPosition = raycastTarget(serverLevel, entity, SECOND_FORM_RANGE);
         final LivingEntity target = findTrajectoryTarget(serverLevel, entity, start, targetPosition, 10.0D);
-        final boolean originalNoGravity = entity.isNoGravity();
-        final float originalStepHeight = entity.getStepHeight();
+        final boolean originalNoGravity = false;
+        final float originalStepHeight = 0.6F;
         final int[] elapsed = {0};
 
         playThunderSound(serverLevel, entity, ModSounds.RICE_SPIRIT_DASH.get(), 30.0D);
@@ -495,12 +517,19 @@ public final class ThunderBreathingForms {
         }
 
         final boolean kaigaku = lightningVariant == LightningVariant.KAIGAKU;
-        final boolean originalNoGravity = entity.isNoGravity();
-        final float originalStepHeight = entity.getStepHeight();
+        final boolean originalNoGravity = false;
+        final float originalStepHeight = 0.6F;
         final int[] elapsed = {0};
         final LivingEntity[] target = {null};
         final List<AfterImageEntity> afterImages = new ArrayList<>();
         final List<UUID> circleSparks = new ArrayList<>();
+        final Map<UUID, Vec3> circleSparkArcs = new HashMap<>();
+        final List<UUID> dashSparks = new ArrayList<>();
+        final int[] userSlot = {-1};
+        final int[] imageSlots = {-1, -1, -1};
+        final double[] slotHeightOffsets = new double[4];
+        final Vec3 formStartPosition = entity.position();
+        final Vec3[] dashDestination = {null};
         final boolean[] cancelled = {false};
 
         GuardStateHelper.setGuardState(entity, THUNDER_SWARM_DAMAGE, formId);
@@ -529,64 +558,106 @@ public final class ThunderBreathingForms {
                         player.displayClientMessage(Component.literal(
                             "You must be looking at a target entity to use Thunder Swarm."), true);
                     }
-                    finishThirdForm(entity, originalNoGravity, originalStepHeight, afterImages, circleSparks,
+                    finishThirdForm(entity, originalNoGravity, 0.6F, afterImages, circleSparks,
+                        dashSparks,
                         serverLevel);
                     return;
                 }
+                dashDestination[0] = thunderSwarmBehind(target[0]);
+                for (int i = 0; i < 4; i++) {
+                    dashSparks.add(UUID.randomUUID());
+                }
+                updateThunderSwarmDashSparks(serverLevel, entity, dashSparks, formStartPosition,
+                    lightningVariant, true);
                 Vec3 midpoint = entity.position().lerp(target[0].position(), 0.5D);
                 playThunderSoundAt(serverLevel, midpoint, ModSounds.THUNDER_SWARM_DASH.get(), 20.0D);
                 return;
             }
 
             if (target[0] == null || !target[0].isAlive()) {
-                finishThirdForm(entity, originalNoGravity, originalStepHeight, afterImages, circleSparks,
+                finishThirdForm(entity, originalNoGravity, 0.6F, afterImages, circleSparks,
+                    dashSparks,
                     serverLevel);
                 cancelled[0] = true;
                 return;
             }
 
             Vec3 targetPosition = target[0].position();
-            Vec3 behind = thunderSwarmBehind(target[0]);
             if (tick >= 11 && tick <= 20) {
-                MovementHelper.setVelocity(entity,
-                    com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.local(behind)
-                        .subtract(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.position(entity))
-                        .scale(0.1D));
-                playEntityAnimationOnLayer(entity, "speed_attack_sword", 10, 1.0F, 4000);
+                // Track the target throughout the dash so the landing point stays 2 blocks behind it.
+                dashDestination[0] = thunderSwarmBehind(target[0]);
+                Vec3 destinationLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                    .local(dashDestination[0]);
+                Vec3 currentLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                    .position(entity);
+                Vec3 remaining = destinationLocal.subtract(currentLocal);
+                double distance = remaining.length();
+                double dashSpeed = Math.max(1.0D, distance / Math.max(1, 21 - tick));
+                if (distance <= dashSpeed || tick == 20) {
+                    MovementHelper.setVelocity(entity, Vec3.ZERO);
+                    entity.teleportTo(dashDestination[0].x, dashDestination[0].y, dashDestination[0].z);
+                } else {
+                    MovementHelper.setVelocity(entity, remaining.scale(dashSpeed / distance));
+                }
+                faceThunderSwarmTarget(entity, target[0]);
+                if (tick == 11) {
+                    playEntityAnimationOnLayer(entity, "speed_attack_sword", 10, 1.0F, 4000);
+                }
+                updateThunderSwarmDashSparks(serverLevel, entity, dashSparks, formStartPosition,
+                    lightningVariant, false);
                 if (tick == 20) {
                     MovementHelper.setVelocity(entity, Vec3.ZERO);
-                    entity.teleportTo(behind.x, behind.y, behind.z);
                 }
                 return;
             }
 
             if (tick == 21) {
                 MovementHelper.setVelocity(entity, Vec3.ZERO);
-                entity.teleportTo(behind.x, behind.y, behind.z);
-                spawnThunderSwarmAfterImages(serverLevel, entity, target[0], kaigaku, afterImages);
+                dashDestination[0] = thunderSwarmBehind(target[0]);
+                entity.teleportTo(dashDestination[0].x, dashDestination[0].y, dashDestination[0].z);
+                for (UUID sparkId : dashSparks) {
+                    syncLightningSpark(serverLevel, sparkId, false, false, formStartPosition,
+                        entity.position(), NORMAL_PRIMARY, 0.1F, 1, false, Vec3.ZERO);
+                }
+                spawnThunderSwarmAfterImages(serverLevel, entity, target[0], kaigaku, afterImages,
+                    userSlot, imageSlots, slotHeightOffsets);
                 playEntityAnimation(entity, "speed_attack_sword");
                 for (int i = 0; i < 4; i++) {
                     circleSparks.add(UUID.randomUUID());
                 }
-                updateThunderSwarmSparks(serverLevel, target[0], circleSparks, lightningVariant, true);
+                updateThunderSwarmSparks(serverLevel, target[0], circleSparks, circleSparkArcs,
+                    lightningVariant, tick, true);
                 playThunderSoundAt(serverLevel, targetPosition,
                     ModSounds.THUNDER_SWARM_AFTER_IMAGE_SWARM.get(), 20.0D);
             }
 
             if (tick >= 21 && tick <= 81) {
                 MovementHelper.setVelocity(entity, Vec3.ZERO);
-                MovementHelper.lookAt(entity, target[0].position().add(0.0D, target[0].getBbHeight() * 0.5D, 0.0D));
-                updateThunderSwarmAfterImages(afterImages, target[0], entity);
-                updateThunderSwarmSparks(serverLevel, target[0], circleSparks, lightningVariant, false);
+                updateThunderSwarmAfterImages(serverLevel, afterImages, target[0], entity,
+                    userSlot, imageSlots, slotHeightOffsets);
+                faceThunderSwarmTarget(entity, target[0]);
+                updateThunderSwarmSparks(serverLevel, target[0], circleSparks, circleSparkArcs,
+                    lightningVariant, tick, false);
                 spawnThunderSwarmParticles(serverLevel, target[0], tick);
 
                 if (tick > 21 && (tick - 21) % 8 == 0 && !afterImages.isEmpty()) {
                     AfterImageEntity selected = afterImages.get(kaigaku
                         ? serverLevel.random.nextInt(afterImages.size()) : 0);
-                    Vec3 userPosition = entity.position();
-                    Vec3 imagePosition = selected.position();
-                    entity.teleportTo(imagePosition.x, imagePosition.y, imagePosition.z);
-                    selected.teleportTo(userPosition.x, userPosition.y, userPosition.z);
+                    int imageIndex = afterImages.indexOf(selected);
+                    int previousUserSlot = userSlot[0];
+                    int nextUserSlot = imageSlots[imageIndex];
+                    if (previousUserSlot >= 0 && nextUserSlot >= 0) {
+                        userSlot[0] = nextUserSlot;
+                        imageSlots[imageIndex] = previousUserSlot;
+                        slotHeightOffsets[nextUserSlot] = serverLevel.random.nextDouble();
+                        slotHeightOffsets[previousUserSlot] = serverLevel.random.nextDouble();
+                        Vec3 userPosition = thunderSwarmSlotPosition(serverLevel, entity, target[0],
+                            userSlot[0], slotHeightOffsets[userSlot[0]]);
+                        entity.teleportTo(userPosition.x, userPosition.y, userPosition.z);
+                        faceThunderSwarmTarget(entity, target[0]);
+                        updateThunderSwarmAfterImages(serverLevel, afterImages, target[0], entity,
+                            userSlot, imageSlots, slotHeightOffsets);
+                    }
                 }
 
                 if ((tick - 21) % 3 == 0) {
@@ -616,8 +687,7 @@ public final class ThunderBreathingForms {
             }
 
             if (tick == 82) {
-                finishThirdForm(entity, originalNoGravity, originalStepHeight, afterImages, circleSparks,
-                    serverLevel);
+                finishThirdForm(entity, originalNoGravity, 0.6F, afterImages, circleSparks, dashSparks, serverLevel);
             }
         }, 1, 84);
     }
@@ -628,8 +698,8 @@ public final class ThunderBreathingForms {
             return;
         }
 
-        final boolean originalNoGravity = entity.isNoGravity();
-        final float originalStepHeight = entity.getStepHeight();
+        final boolean originalNoGravity = false;
+        final float originalStepHeight = 0.6F;
         final int[] elapsed = {0};
         final List<ThunderSparkState> sparks = new ArrayList<>();
         final Set<UUID> damaged = new HashSet<>();
@@ -685,6 +755,14 @@ public final class ThunderBreathingForms {
                 MovementHelper.setStepHeight(entity, 3.0F);
                 playThunderSound(serverLevel, entity, ModSounds.DISTANT_THUNDER_DASH.get(), 25.0D);
                 playEntityAnimationOnLayer(entity, "sword_rotate", 12, 1.0F, 4000);
+                BonePositionTracker.sendRawSlashToClients(serverLevel, Vec3.ZERO, "thunder",
+                    0.0F, false, 360.0F, (int) (360.0F / 1.4F),
+                    -90.0F, 0.0F, 0.0F, 1.6F, 1.4F, 0.0F,
+                    entity.getUUID(), "sword_rotate");
+                BonePositionTracker.sendRawSlashToClients(serverLevel, Vec3.ZERO, "thunder",
+                    0.0F, false, 360.0F, (int) (360.0F / 1.4F),
+                    -90.0F, 0.0F, 0.0F, 1.6F, 1.4F, 180.0F,
+                    entity.getUUID(), "sword_rotate");
             }
 
             if (tick >= 13 && tick < 23 && dashDirection[0] != null) {
@@ -722,19 +800,23 @@ public final class ThunderBreathingForms {
     }
 
     private static void executeFifthForm(LivingEntity entity, net.minecraft.world.level.Level level,
-                                         int formId, LightningVariant lightningVariant) {
+                                         int formId, LightningVariant lightningVariant,
+                                         boolean spritesVariation) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
 
+        final HeatLightningPalette palette = heatLightningPalette(entity, lightningVariant);
         final boolean fireTargets = lightningVariant == LightningVariant.KAIGAKU || Damager.isDemon(entity);
-        final boolean originalNoGravity = entity.isNoGravity();
-        final float originalStepHeight = entity.getStepHeight();
+        final boolean originalNoGravity = false;
+        final float originalStepHeight = 0.6F;
         final int[] elapsed = {0};
         final List<ThunderSparkState> chargeSparks = new ArrayList<>();
+        final List<ThunderSparkState> dashSparks = new ArrayList<>();
         final List<ThunderSparkState> targetSparks = new ArrayList<>();
         final Set<UUID> markedTargets = new HashSet<>();
         final Vec3[] dashDirection = {null};
+        final Vec3[] dashStartLocal = {null};
 
         playThunderSound(serverLevel, entity, ModSounds.HEAT_LIGHTNING_CHARGING.get(), 20.0D);
         GuardStateHelper.setGuardState(entity, THUNDER_FORM_DAMAGE, formId);
@@ -746,13 +828,15 @@ public final class ThunderBreathingForms {
             int tick = elapsed[0]++;
             if (tick < 15) {
                 freezeZenitsuEntity(entity);
-                updateHeatLightningChargeSparks(serverLevel, entity, chargeSparks, tick);
+                updateHeatLightningChargeSparks(serverLevel, entity, chargeSparks, tick, palette.primary());
                 return;
             }
 
             if (tick == 15) {
                 dashDirection[0] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
                     .look(entity).normalize();
+                dashStartLocal[0] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                    .position(entity);
                 MovementHelper.setStepHeight(entity, 3.0F);
                 playThunderSound(serverLevel, entity, ModSounds.HEAT_LIGHTNING_TAKEOFF.get(), 20.0D);
                 playEntityAnimation(entity, "speed_attack_sword");
@@ -775,8 +859,24 @@ public final class ThunderBreathingForms {
                     .add(new Vec3(0.0D, 1.4D * b, 0.0D));
                 Vec3 worldStart = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(localStart);
                 Vec3 worldEnd = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(localEnd);
-                syncLightningBoltRaw(serverLevel, UUID.randomUUID(), true, true,
-                    new Vec3[] {worldStart, worldEnd}, HEAT_LIGHTNING_ORANGE, HEAT_LIGHTNING_RED, false, 20);
+                if (spritesVariation) {
+                    syncLightningBoltRaw(serverLevel, UUID.randomUUID(), true, true,
+                        new Vec3[] {worldStart, worldEnd}, palette.primary(), palette.secondary(), false, 20);
+                } else {
+                    if (b == 0) {
+                        Vec3 sparkStart = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                            .world(dashStartLocal[0].subtract(localForward.scale(10.0D)));
+                        for (int i = 0; i < 5; i++) {
+                            dashSparks.add(newThunderSpark(
+                                (i & 1) == 0 ? palette.primary() : palette.secondary(),
+                                0.3F, 20, false));
+                        }
+                        updateHeatLightningDashSparks(serverLevel, entity, dashSparks, sparkStart, true);
+                    } else {
+                        updateHeatLightningDashSparks(serverLevel, entity, dashSparks,
+                            dashSparks.get(0).start, false);
+                    }
+                }
 
                 // Kaigaku's version also lays fire on the ground along the dash path.
                 if (lightningVariant == LightningVariant.KAIGAKU) {
@@ -800,6 +900,17 @@ public final class ThunderBreathingForms {
             if (tick == 21) {
                 playEntityAnimation(entity, "sword_to_upper");
                 playThunderSound(serverLevel, entity, ModSounds.HEAT_LIGHTNING_HEAT_SLASH.get(), 20.0D);
+                if (!spritesVariation) {
+                    Vec3 localPosition = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                        .position(entity);
+                    Vec3 boltStart = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
+                        localPosition.add(0.0D, -1.0D, 0.0D));
+                    Vec3 boltEnd = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
+                        localPosition.add(dashDirection[0].scale(3.0D)).add(0.0D, 20.0D, 0.0D));
+                    syncLightningBoltRaw(serverLevel, UUID.randomUUID(), true, true,
+                        new Vec3[] {boltStart, boltEnd}, palette.primary(), palette.secondary(),
+                        false, 20);
+                }
             }
 
             if (tick == 25) {
@@ -822,7 +933,7 @@ public final class ThunderBreathingForms {
                         target.setSecondsOnFire(5);
                         igniteNearbyBlocks(serverLevel, target);
                     }
-                    ThunderSparkState spark = newThunderSpark(HEAT_LIGHTNING_RED, 0.08F, 20, false);
+                    ThunderSparkState spark = newThunderSpark(palette.primary(), 0.08F, 20, false);
                     spark.targetId = targetId;
                     targetSparks.add(spark);
                     updateHeatLightningTargetSpark(serverLevel, target, spark, true);
@@ -834,6 +945,27 @@ public final class ThunderBreathingForms {
                     if (serverLevel.getEntity(spark.targetId) instanceof LivingEntity target && target.isAlive()) {
                         updateHeatLightningTargetSpark(serverLevel, target, spark, false);
                     }
+                }
+            }
+
+            if (tick == 50) {
+                for (UUID targetId : markedTargets) {
+                    if (!(serverLevel.getEntity(targetId) instanceof LivingEntity target) || !target.isAlive()) {
+                        continue;
+                    }
+                    Vec3 smokeCenter = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+                    serverLevel.sendParticles(ParticleTypes.SMOKE, smokeCenter.x, smokeCenter.y, smokeCenter.z,
+                        40, 0.45D, 0.6D, 0.45D, 0.28D);
+                    serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE,
+                        smokeCenter.x, smokeCenter.y, smokeCenter.z,
+                        20, 0.3D, 0.45D, 0.3D, 0.2D);
+                    serverLevel.sendParticles(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                        smokeCenter.x, smokeCenter.y, smokeCenter.z,
+                        8, 0.2D, 0.3D, 0.2D, 0.16D);
+                    GuardStateHelper.setAttackState(entity, THUNDER_FORM_DAMAGE);
+                    Damager.hurt(entity, target, THUNDER_FORM_DAMAGE * 0.5F);
+                    GuardStateHelper.clearAttackFlag(entity);
+                    playThunderSound(serverLevel, target, SoundEvents.FIRE_EXTINGUISH, 20.0D);
                 }
             }
 
@@ -851,6 +983,7 @@ public final class ThunderBreathingForms {
             stopEntityAnimation(entity, "iai1");
             stopEntityAnimation(entity, "speed_attack_sword");
             stopEntityAnimation(entity, "sword_to_upper");
+            clearThunderSparks(serverLevel, dashSparks);
         }, 35);
         AbilityScheduler.scheduleOnce(entity, () -> clearThunderSparks(serverLevel, targetSparks), 50);
     }
@@ -861,10 +994,11 @@ public final class ThunderBreathingForms {
             return;
         }
 
-        final boolean originalNoGravity = entity.isNoGravity();
-        final float originalStepHeight = entity.getStepHeight();
+        final boolean originalNoGravity = false;
+        final float originalStepHeight = 0.6F;
         final int[] elapsed = {0};
         final List<ThunderSparkState> sparks = new ArrayList<>();
+        final List<ThunderSparkState> dashSparks = new ArrayList<>();
         final Set<UUID> damagedTargets = new HashSet<>();
         final Vec3[] dashDirection = {null};
         final Vec3[] tubeOrigin = {null};
@@ -912,6 +1046,11 @@ public final class ThunderBreathingForms {
                 playThunderSound(serverLevel, entity, ModSounds.RUMBLE_AND_FLASH_STRONG_SLASH.get(), 25.0D);
                 playEntityAnimation(entity, "sword_rotate");
                 spawnZenitsuImpact(serverLevel, entity.position().add(0.0D, entity.getBbHeight() * 0.5D, 0.0D));
+                BonePositionTracker.sendRawHorizontalSlashToClients(
+                    serverLevel, Vec3.ZERO, "thunder", 0.0F, false,
+                    180.0F, 250, 0.0F, 0.0F, 0.0F,
+                    1.0F, 2.0F, 0.0F, entity.getUUID(), "sword_to_right");
+                spawnRumbleDashSparks(serverLevel, entity, dashDirection[0], lightningVariant, dashSparks);
                 for (ThunderSparkState spark : sparks) {
                     spark.width = spark.baseWidth * 1.6F;
                 }
@@ -921,16 +1060,22 @@ public final class ThunderBreathingForms {
                 MovementHelper.setVelocity(entity, Vec3.ZERO);
                 spawnRumbleSmokeRings(serverLevel, entity, dashDirection[0]);
                 updateRumbleSparks(serverLevel, entity, sparks, tubeOrigin[0], dashDirection[0], tick);
+                if (tick <= 35) {
+                    spawnRumbleShockwaveCone(serverLevel, entity, dashDirection[0], tick);
+                }
             }
 
             if (tick == 40) {
                 playThunderSound(serverLevel, entity, ModSounds.RUMBLE_AND_FLASH_LEFTOVER_LIGHTNING.get(), 20.0D);
                 for (ThunderSparkState spark : sparks) {
                     spark.width *= 0.5F;
+                    spark.lifetime = 10 + serverLevel.random.nextInt(11);
+                    spark.flickering = true;
+                    spark.residualExpireTick = tick + spark.lifetime;
                 }
             }
 
-            if (tick >= 40 && tick < 70) {
+            if (tick >= 40 && tick < 60) {
                 MovementHelper.setVelocity(entity, Vec3.ZERO);
                 updateRumbleSparks(serverLevel, entity, sparks, tubeOrigin[0], dashDirection[0], tick);
             }
@@ -938,6 +1083,7 @@ public final class ThunderBreathingForms {
 
         AbilityScheduler.scheduleOnce(entity, () -> {
             clearThunderSparks(serverLevel, sparks);
+            clearThunderSparks(serverLevel, dashSparks);
             MovementHelper.setVelocity(entity, Vec3.ZERO);
             entity.setNoGravity(originalNoGravity);
             MovementHelper.setStepHeight(entity, originalStepHeight);
@@ -970,7 +1116,6 @@ public final class ThunderBreathingForms {
         final Vec3 startPosition = entity.position();
         final Vec3[] launchDirection = {null};
         final SeventhFormTarget[] target = {null};
-        final ThunderDragonEntity[] dragon = {null};
 
         if (gravityEnabled && forcedGravity != null) {
             com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity.setBaseGravityDirection(entity, forcedGravity);
@@ -1063,11 +1208,6 @@ public final class ThunderBreathingForms {
                     MovementHelper.setVelocity(entity, Vec3.ZERO);
                 }
 
-                if (dragon[0] != null && dragon[0].isAlive()) {
-                    dragon[0].teleportTo(entity.getX(), entity.getY(), entity.getZ());
-                    dragon[0].setYRot(entity.getYRot());
-                    dragon[0].setXRot(entity.getXRot());
-                }
                 if (tick >= 74) {
                     spawnZenitsuImpact(serverLevel, entity.position());
                 }
@@ -1078,11 +1218,7 @@ public final class ThunderBreathingForms {
                     lightningVariant == LightningVariant.NORMAL, 80);
 
                 if (tick == 74) {
-                    ThunderDragonEntity createdDragon = ThunderDragonEntity.create(
-                        serverLevel, entity, entity.position(), 80);
-                    if (serverLevel.addFreshEntity(createdDragon)) {
-                        dragon[0] = createdDragon;
-                    }
+                    // Thunder Dragon spawning is disabled until the entity is implemented safely.
                 }
                 return;
             }
@@ -1103,9 +1239,6 @@ public final class ThunderBreathingForms {
                     }
                 }
                 GuardStateHelper.clearAttackFlag(entity);
-                if (dragon[0] != null && dragon[0].isAlive()) {
-                    dragon[0].teleportTo(targetPosition.x, targetPosition.y, targetPosition.z);
-                }
                 return;
             }
 
@@ -1114,10 +1247,6 @@ public final class ThunderBreathingForms {
                     MovementHelper.setVelocity(entity,
                         com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.local(launchDirection[0])
                             .scale(1.8D));
-                }
-                if (dragon[0] != null && dragon[0].isAlive()) {
-                    Vec3 dragonPosition = dragon[0].position().add(launchDirection[0].scale(0.8D));
-                    dragon[0].teleportTo(dragonPosition.x, dragonPosition.y, dragonPosition.z);
                 }
                 spawnSeventhFlames(serverLevel, entity);
                 return;
@@ -1142,17 +1271,9 @@ public final class ThunderBreathingForms {
                 spawnSeventhSmoke(serverLevel, entity);
             }
 
-            if (tick == 120 && dragon[0] != null && dragon[0].isAlive()) {
-                spawnSeventhSmokeBurst(serverLevel, dragon[0].position());
-                dragon[0].discard();
-            }
         }, 1, 151);
 
         AbilityScheduler.scheduleOnce(entity, () -> {
-            if (dragon[0] != null && dragon[0].isAlive()) {
-                spawnSeventhSmokeBurst(serverLevel, dragon[0].position());
-                dragon[0].discard();
-            }
             clearThunderSparks(serverLevel, chargeSparks);
             clearThunderSparks(serverLevel, travelingSparks);
             clearThunderSparks(serverLevel, launchSparks);
@@ -1978,90 +2099,151 @@ public final class ThunderBreathingForms {
     }
 
     private static Vec3 thunderSwarmBehind(LivingEntity target) {
-        Vec3 forward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
-            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(target)).normalize();
-        return target.position().subtract(forward.scale(2.0D));
-    }
-
-    /** Unit vector pointing from the user toward the target; used to place after images on the opposite side. */
-    private static Vec3 thunderSwarmAwayFromUser(LivingEntity target, LivingEntity user, Vec3 fallback) {
-        Vec3 away = target.position().subtract(user.position());
-        if (away.lengthSqr() < 1.0E-6D) {
-            return fallback.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : fallback.normalize();
-        }
-        return away.normalize();
+        return target.position().subtract(thunderSwarmForward(target).scale(2.0D));
     }
 
     private static Vec3 thunderSwarmForward(LivingEntity target) {
         Vec3 forward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
             com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(target)).normalize();
-        return forward.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : forward;
+        forward = new Vec3(forward.x, 0.0D, forward.z);
+        return forward.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : forward.normalize();
     }
 
     private static void spawnThunderSwarmAfterImages(ServerLevel level, LivingEntity user,
                                                      LivingEntity target, boolean kaigaku,
-                                                     List<AfterImageEntity> afterImages) {
-        Vec3 forward = thunderSwarmForward(target);
-        Vec3 side = new Vec3(-forward.z, 0.0D, forward.x).normalize();
-        List<Vec3> positions = new ArrayList<>();
-        // The primary after image sits 2 blocks away from the target on the opposite
-        // side of the target from where the user is (not on the user's own dash spot).
-        positions.add(target.position().add(thunderSwarmAwayFromUser(target, user, forward).scale(2.0D)));
-        if (kaigaku) {
-            positions.add(target.position().add(side.scale(2.0D)));
-            positions.add(target.position().subtract(side.scale(2.0D)));
+                                                     List<AfterImageEntity> afterImages, int[] userSlot,
+                                                     int[] imageSlots, double[] heightOffsets) {
+        int slotCount = kaigaku ? 4 : 2;
+        for (int slot = 0; slot < slotCount; slot++) {
+            heightOffsets[slot] = level.random.nextDouble();
+        }
+        double closestDistance = Double.MAX_VALUE;
+        for (int slot = 0; slot < slotCount; slot++) {
+            Vec3 position = thunderSwarmSlotPosition(level, user, target, slot, heightOffsets[slot]);
+            double distance = user.position().distanceToSqr(position);
+            if (distance < closestDistance) {
+                closestDistance = distance;
+                userSlot[0] = slot;
+            }
         }
 
-        for (Vec3 worldPosition : positions) {
+        int imageIndex = 0;
+        for (int slot = 0; slot < slotCount; slot++) {
+            if (slot == userSlot[0]) {
+                continue;
+            }
+            Vec3 worldPosition = thunderSwarmSlotPosition(level, user, target, slot, heightOffsets[slot]);
+            imageSlots[imageIndex] = slot;
+            float facingYaw = thunderSwarmYaw(worldPosition, target.position());
             AfterImageEntity afterImage = new AfterImageEntity(level, user, 90,
                 com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.local(worldPosition),
-                target.getYRot());
+                facingYaw);
             afterImage.setOwnerUUID(user.getUUID());
             afterImage.startVisibleFor(65);
             level.addFreshEntity(afterImage);
             afterImages.add(afterImage);
+            imageIndex++;
         }
     }
 
-    private static void updateThunderSwarmAfterImages(List<AfterImageEntity> afterImages, LivingEntity target,
-                                                     LivingEntity user) {
-        if (afterImages.isEmpty()) {
-            return;
-        }
+    private static Vec3 thunderSwarmSlotPosition(ServerLevel level, LivingEntity user,
+                                                  LivingEntity target, int slot, double heightOffset) {
         Vec3 forward = thunderSwarmForward(target);
-        Vec3 side = new Vec3(-forward.z, 0.0D, forward.x).normalize();
-        List<Vec3> positions = new ArrayList<>();
-        // Keep the primary after image 2 blocks from the target on the opposite side from the user.
-        positions.add(target.position().add(thunderSwarmAwayFromUser(target, user, forward).scale(2.0D)));
-        if (afterImages.size() > 1) {
-            positions.add(target.position().add(side.scale(2.0D)));
-            positions.add(target.position().subtract(side.scale(2.0D)));
+        Vec3 side = new Vec3(-forward.z, 0.0D, forward.x);
+        Vec3 horizontalOffset = switch (slot) {
+            case 0 -> forward.scale(2.0D);   // In front of the target.
+            case 1 -> forward.scale(-2.0D);  // Behind the target.
+            case 2 -> side.scale(2.0D);      // Target's left.
+            default -> side.scale(-2.0D);    // Target's right.
+        };
+        Vec3 candidate = target.position().add(horizontalOffset).add(0.0D, heightOffset, 0.0D);
+        Vec3 originalPosition = user.position();
+        for (int step = 0; step <= 32; step++) {
+            Vec3 safeCandidate = candidate.add(0.0D, step * 0.25D, 0.0D);
+            if (level.noCollision(user, user.getBoundingBox().move(safeCandidate.subtract(originalPosition)))) {
+                return safeCandidate;
+            }
+        }
+        return candidate.add(0.0D, 8.25D, 0.0D);
+    }
+
+    private static void updateThunderSwarmAfterImages(ServerLevel level, List<AfterImageEntity> afterImages,
+                                                       LivingEntity target, LivingEntity user,
+                                                       int[] userSlot, int[] imageSlots,
+                                                       double[] heightOffsets) {
+        if (userSlot[0] >= 0) {
+            Vec3 userPosition = thunderSwarmSlotPosition(level, user, target,
+                userSlot[0], heightOffsets[userSlot[0]]);
+            user.teleportTo(userPosition.x, userPosition.y, userPosition.z);
         }
         for (int i = 0; i < afterImages.size(); i++) {
             AfterImageEntity afterImage = afterImages.get(i);
-            if (afterImage.isAlive()) {
-                Vec3 position = positions.get(i % positions.size());
+            int slot = imageSlots[i];
+            if (afterImage.isAlive() && slot >= 0) {
+                Vec3 position = thunderSwarmSlotPosition(level, user, target, slot, heightOffsets[slot]);
                 afterImage.teleportTo(position.x, position.y, position.z);
-                afterImage.setFacingYaw(target.getYRot());
+                afterImage.setFacingYaw(thunderSwarmYaw(position, target.position()));
             }
         }
     }
 
+    private static void faceThunderSwarmTarget(LivingEntity user, LivingEntity target) {
+        Vec3 userLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(user);
+        Vec3 targetLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .position(target).add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+        Vec3 difference = targetLocal.subtract(userLocal);
+        float yaw = (float) Math.toDegrees(Math.atan2(-difference.x, difference.z));
+        double horizontalDistance = Math.sqrt(difference.x * difference.x + difference.z * difference.z);
+        float pitch = (float) Mth.clamp(Math.toDegrees(-Math.atan2(difference.y, horizontalDistance)),
+            -45.0D, 45.0D);
+        MovementHelper.setRotation(user, yaw, pitch);
+    }
+
+    private static float thunderSwarmYaw(Vec3 from, Vec3 target) {
+        Vec3 direction = target.subtract(from);
+        return (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
+    }
+
     private static void updateThunderSwarmSparks(ServerLevel level, LivingEntity target,
-                                                 List<UUID> sparkIds, LightningVariant variant,
-                                                 boolean spawn) {
+                                                 List<UUID> sparkIds, Map<UUID, Vec3> arcs,
+                                                 LightningVariant variant, int tick, boolean spawn) {
         if (sparkIds.isEmpty()) {
             return;
         }
         Vec3 center = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
         Vec3 outerColor = lightningPrimary(variant);
         for (int i = 0; i < sparkIds.size(); i++) {
-            double startAngle = (level.getGameTime() * 0.12D) + (i * Math.PI * 0.5D);
+            UUID sparkId = sparkIds.get(i);
+            // The complete four-spark ring makes one full rotation every 10 ticks.
+            double startAngle = level.getGameTime() * (Math.PI * 2.0D / 10.0D)
+                + (i * Math.PI * 0.5D);
             Vec3 start = center.add(Math.cos(startAngle) * 2.0D, 0.0D, Math.sin(startAngle) * 2.0D);
             Vec3 end = center.add(Math.cos(startAngle + Math.PI * 0.5D) * 2.0D,
                 0.0D, Math.sin(startAngle + Math.PI * 0.5D) * 2.0D);
-            syncLightningSpark(level, sparkIds.get(i), true, spawn, start, end,
-                i % 2 == 0 ? outerColor : lightningSecondary(variant), 0.07F, 60, false, Vec3.ZERO);
+            if (spawn || tick % 2 == 0 || !arcs.containsKey(sparkId)) {
+                arcs.put(sparkId, randomVector(level, 1.0D));
+            }
+            syncLightningSpark(level, sparkId, true, spawn, start, end,
+                i % 2 == 0 ? outerColor : lightningSecondary(variant), 0.07F, 60, false,
+                arcs.get(sparkId));
+        }
+    }
+
+    /** Keep four trailing sparks anchored to the form's start point during the opening dash. */
+    private static void updateThunderSwarmDashSparks(ServerLevel level, LivingEntity user,
+                                                     List<UUID> sparkIds, Vec3 formStart,
+                                                     LightningVariant variant, boolean spawn) {
+        Vec3 centerLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .position(user).lerp(
+                com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(user), 0.5D);
+        Vec3 center = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(centerLocal);
+        Vec3 primary = lightningPrimary(variant);
+        Vec3 secondary = lightningSecondary(variant);
+        for (int i = 0; i < sparkIds.size(); i++) {
+            Vec3 end = center.add(randomVector(level, 1.0D));
+            Vec3 arc = randomVector(level, 0.5D);
+            syncLightningSpark(level, sparkIds.get(i), true, spawn, formStart, end,
+                i < 2 ? primary : secondary, 0.1F, 12, false, arc);
         }
     }
 
@@ -2088,7 +2270,7 @@ public final class ThunderBreathingForms {
 
     private static void finishThirdForm(LivingEntity entity, boolean originalNoGravity, float originalStepHeight,
                                         List<AfterImageEntity> afterImages, List<UUID> circleSparks,
-                                        ServerLevel level) {
+                                        List<UUID> dashSparks, ServerLevel level) {
         for (AfterImageEntity afterImage : afterImages) {
             if (afterImage != null && afterImage.isAlive()) {
                 afterImage.discard();
@@ -2097,6 +2279,10 @@ public final class ThunderBreathingForms {
         for (UUID sparkId : circleSparks) {
             syncLightningSpark(level, sparkId, false, false, Vec3.ZERO, Vec3.ZERO,
                 NORMAL_PRIMARY, 0.07F, 1, false, Vec3.ZERO);
+        }
+        for (UUID sparkId : dashSparks) {
+            syncLightningSpark(level, sparkId, false, false, Vec3.ZERO, Vec3.ZERO,
+                NORMAL_PRIMARY, 0.1F, 1, false, Vec3.ZERO);
         }
         MovementHelper.setVelocity(entity, Vec3.ZERO);
         entity.setNoGravity(originalNoGravity);
@@ -2185,7 +2371,7 @@ public final class ThunderBreathingForms {
                                                              List<ThunderSparkState> sparks, int tick) {
         int clampedTick = Math.max(0, Math.min(tick, 10));
         // As the sparks launch forward, drift further apart, grow in size and grow in width.
-        double growth = 1.0D + clampedTick * 0.12D;
+        double growth = 1.0D + clampedTick * 0.3D;
         for (ThunderSparkState spark : sparks) {
             Vec3 baseStart = spark.initialStart != null ? spark.initialStart : spark.start;
             Vec3 baseEnd = spark.initialEnd != null ? spark.initialEnd : spark.end;
@@ -2206,8 +2392,8 @@ public final class ThunderBreathingForms {
             }
             Vec3 flashPosition = spark.start.lerp(spark.end, level.random.nextDouble())
                 .add(randomVector(level, FLASH_PARTICLE_OFFSET));
-            level.sendParticles(ParticleTypes.FLASH, flashPosition.x, flashPosition.y, flashPosition.z,
-                1, 0.0D, 0.0D, 0.0D, 0.0D);
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, flashPosition.x, flashPosition.y, flashPosition.z,
+                6, 0.35D, 0.35D, 0.35D, 0.04D);
             for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
                 new AABB(spark.start, spark.end).inflate(1.5D),
                 candidate -> candidate != owner && candidate.isAlive()
@@ -2220,19 +2406,20 @@ public final class ThunderBreathingForms {
                     Vec3 targetFlash = new Vec3(target.getX(),
                         target.getY() + target.getBbHeight() * 0.5D, target.getZ())
                         .add(randomVector(level, FLASH_PARTICLE_OFFSET));
-                    level.sendParticles(ParticleTypes.FLASH, targetFlash.x,
-                        targetFlash.y, targetFlash.z, 1,
-                        0.0D, 0.0D, 0.0D, 0.0D);
+                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, targetFlash.x,
+                        targetFlash.y, targetFlash.z, 6,
+                        0.35D, 0.35D, 0.35D, 0.04D);
                 }
             }
         }
     }
 
     private static void updateHeatLightningChargeSparks(ServerLevel level, LivingEntity entity,
-                                                        List<ThunderSparkState> sparks, int tick) {
+                                                        List<ThunderSparkState> sparks, int tick,
+                                                        Vec3 color) {
         ThunderFrame frame = thunderFrame(entity);
         while (sparks.size() < 4) {
-            sparks.add(newThunderSpark(HEAT_LIGHTNING_RED, 0.09F, 8, false));
+            sparks.add(newThunderSpark(color, 0.09F, 8, false));
         }
         if (tick % 3 == 0) {
             Vec3 start = framePoint(frame, 0.0D, 0.0D, 0.0D);
@@ -2262,6 +2449,46 @@ public final class ThunderBreathingForms {
         spark.end = head.add(randomVector(level, 0.2D));
         spark.arc = randomVector(level, 0.6D);
         syncSpark(level, spark, spawn);
+    }
+
+    private static void updateHeatLightningDashSparks(ServerLevel level, LivingEntity user,
+                                                      List<ThunderSparkState> sparks, Vec3 start,
+                                                      boolean spawn) {
+        Vec3 centerLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .position(user).lerp(
+                com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(user), 0.5D);
+        Vec3 center = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(centerLocal);
+        for (ThunderSparkState spark : sparks) {
+            spark.start = start;
+            spark.end = center.add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                .world(randomVector(level, 1.0D)));
+            spark.arc = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                .world(randomVector(level, 0.5D));
+            syncSpark(level, spark, spawn);
+        }
+    }
+
+    private static LightningVariant lightningVariantForEntity(LivingEntity entity) {
+        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(entity.getMainHandItem().getItem());
+        if (itemId == null) {
+            return LightningVariant.NORMAL;
+        }
+        return switch (itemId.getPath()) {
+            case "nichirinsword_kaigaku" -> LightningVariant.KAIGAKU;
+            case "nichirinsword_thunder_blue", "nichirinsword_kaigaku_human" -> LightningVariant.BLUE;
+            default -> LightningVariant.NORMAL;
+        };
+    }
+
+    private static HeatLightningPalette heatLightningPalette(LivingEntity entity, LightningVariant variant) {
+        if (Damager.isDemon(entity)) {
+            return variant == LightningVariant.KAIGAKU
+                ? new HeatLightningPalette(Vec3.ZERO, HEAT_LIGHTNING_RED)
+                : new HeatLightningPalette(HEAT_LIGHTNING_RED, HEAT_LIGHTNING_ORANGE);
+        }
+        return variant == LightningVariant.NORMAL
+            ? new HeatLightningPalette(HEAT_LIGHTNING_YELLOW, HEAT_LIGHTNING_ORANGE)
+            : new HeatLightningPalette(HEAT_LIGHTNING_LIGHT_BLUE, HEAT_LIGHTNING_WHITE);
     }
 
     /** Place fire on the ground at a world position if the spot is clear. */
@@ -2365,26 +2592,81 @@ public final class ThunderBreathingForms {
                                            List<ThunderSparkState> sparks, Vec3 origin,
                                            Vec3 localDirection, int tick) {
         Vec3 direction = frameVector(localDirection).normalize();
-        // At the end of the dash, extend the lightning sparks forward an extra 10 blocks in front of the user.
-        Vec3 forwardShift = tick >= 30 ? direction.scale(10.0D) : Vec3.ZERO;
         for (ThunderSparkState spark : sparks) {
-            if (tick < 40) {
-                spark.start = randomTubePoint(level, origin, direction, 15.0D, 2.5D).add(forwardShift);
-                if (tick < 30) {
-                    spark.end = randomTubePoint(level, origin, direction, 15.0D, 2.5D).add(forwardShift);
-                    spark.arc = randomVector(level, 1.0D);
-                } else {
-                    Vec3 userPoint = entity.position().add(direction.scale(level.random.nextDouble() * 5.0D))
-                        .add(randomVector(level, 5.0D));
-                    spark.end = userPoint.add(forwardShift);
-                    spark.arc = randomVector(level, 2.0D);
-                }
-            } else {
-                spark.start = randomTubePoint(level, origin, direction, 15.0D, 2.5D).add(forwardShift);
-                spark.end = randomTubePoint(level, origin, direction, 15.0D, 2.5D).add(forwardShift);
-                spark.arc = randomVector(level, 1.0D);
+            if (tick >= 40 && spark.residualExpireTick >= 0 && tick >= spark.residualExpireTick) {
+                Vec3 endpoint = spark.end == null ? Vec3.ZERO : spark.end;
+                syncLightningSpark(level, spark.id, false, false, endpoint, endpoint,
+                    spark.color, Math.max(0.01F, spark.width), 1, true, Vec3.ZERO);
+                continue;
             }
-            syncSpark(level, spark, false);
+            // Tunnel lightning stays inside the smoke tube throughout the form.
+            spark.start = randomTubePoint(level, origin, direction, 15.0D, 2.5D);
+            spark.end = randomTubePoint(level, origin, direction, 15.0D, 2.5D);
+            spark.arc = randomVector(level, 1.0D);
+            if (tick >= 40) {
+                spark.width = Math.max(spark.baseWidth * 0.05F, spark.width * 0.88F);
+            }
+            syncSpark(level, spark, tick == 40);
+        }
+    }
+
+    private static void spawnRumbleDashSparks(ServerLevel level, LivingEntity user, Vec3 localDirection,
+                                              LightningVariant variant, List<ThunderSparkState> sparks) {
+        Vec3 centerLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .position(user).lerp(
+                com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(user), 0.5D);
+        Vec3 center = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(centerLocal);
+        Vec3 forward = localDirection.normalize();
+        for (int i = 0; i < 10; i++) {
+            ThunderSparkState spark = newThunderSpark(
+                (i & 1) == 0 ? lightningPrimary(variant) : lightningSecondary(variant),
+                0.1F, 40, false);
+            Vec3 startLocal = centerLocal.add(randomVector(level, 0.5D));
+            Vec3 endLocal = centerLocal.add(forward.scale(5.0D))
+                .add(randomRumbleDashOffset(level, forward));
+            spark.start = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(startLocal);
+            spark.end = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(endLocal);
+            spark.arc = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                .world(randomVector(level, 0.5D));
+            sparks.add(spark);
+            syncSpark(level, spark, true);
+        }
+    }
+
+    /** Random offset up to 5 blocks, biased away from the dash axis into its perpendicular plane. */
+    private static Vec3 randomRumbleDashOffset(ServerLevel level, Vec3 localDirection) {
+        Vec3 random = randomVector(level, 5.0D);
+        Vec3 direction = localDirection.normalize();
+        Vec3 parallel = direction.scale(random.dot(direction));
+        Vec3 perpendicular = random.subtract(parallel);
+        return perpendicular.add(parallel.scale(0.25D));
+    }
+
+    private static void spawnRumbleShockwaveCone(ServerLevel level, LivingEntity entity,
+                                                 Vec3 localDirection, int tick) {
+        double progress = Mth.clamp((tick - 30) / 5.0D, 0.0D, 1.0D);
+        Vec3 axis = frameVector(localDirection).normalize();
+        Vec3 reference = Math.abs(axis.y) < 0.9D
+            ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
+        Vec3 side = axis.cross(reference).normalize();
+        Vec3 up = axis.cross(side).normalize();
+        Vec3 centerLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .position(entity).lerp(
+                com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity), 0.5D);
+        Vec3 center = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(centerLocal);
+        double forwardDistance = progress * 10.0D;
+        double radius = 0.3D + progress * 2.2D;
+        for (int i = 0; i < 24; i++) {
+            double angle = Math.PI * 2.0D * i / 24.0D;
+            Vec3 point = center.add(axis.scale(forwardDistance))
+                .add(side.scale(Math.cos(angle) * radius))
+                .add(up.scale(Math.sin(angle) * radius));
+            level.sendParticles(ParticleTypes.CLOUD, point.x, point.y, point.z,
+                1, 0.02D, 0.02D, 0.02D, 0.08D);
+            if ((i & 1) == 0) {
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK, point.x, point.y, point.z,
+                    1, 0.02D, 0.02D, 0.02D, 0.04D);
+            }
         }
     }
 
@@ -2743,8 +3025,9 @@ public final class ThunderBreathingForms {
     private static final class ThunderSparkState {
         private final UUID id;
         private final Vec3 color;
-        private final int lifetime;
-        private final boolean flickering;
+        private int lifetime;
+        private boolean flickering;
+        private int residualExpireTick = -1;
         private float width;
         private float baseWidth;
         private Vec3 start;
@@ -2767,6 +3050,9 @@ public final class ThunderBreathingForms {
     }
 
     private record ThunderFrame(Vec3 center, Vec3 forward, Vec3 right, Vec3 up) {
+    }
+
+    private record HeatLightningPalette(Vec3 primary, Vec3 secondary) {
     }
 
     private enum LightningVariant {

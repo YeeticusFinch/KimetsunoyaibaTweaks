@@ -1,6 +1,7 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
+import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
 import net.minecraft.nbt.CompoundTag;
@@ -10,8 +11,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -225,11 +224,19 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         ServerLevel serverLevel = (ServerLevel) level();
         spawnImpact(serverLevel, position());
         if (age % 2 == 0) {
+            LivingEntity owner = getOwner();
+            Vec3 soundOrigin = owner == null ? position() : owner.position();
+            if (getRandom().nextBoolean()) {
+                Biokineses.playBiokinesesSound(serverLevel, soundOrigin,
+                    "entity.shulker_bullet.hit", 1.0F,
+                    0.6F + getRandom().nextFloat() * 0.2F);
+            } else {
+                // Minecraft's vanilla dirt-breaking sound is registered as grass.break.
+                Biokineses.playBiokinesesSound(serverLevel, soundOrigin,
+                    "block.grass.break", 1.0F,
+                    0.8F + getRandom().nextFloat() * 0.1F);
+            }
             damageNearby(serverLevel);
-        }
-        if (age % 8 == 0) {
-            serverLevel.playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE,
-                SoundSource.HOSTILE, 1.0F, 0.75F);
         }
 
     }

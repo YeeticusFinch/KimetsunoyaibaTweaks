@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "kimetsunoyaibamultiplayer:armor/arachnid_legs"
+    "layer0": "kimetsunoyaibamultiplayer:item/arachnid_legs_item"
   }
 }

@@ -16,6 +16,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.compat.MinecraftComesAliveCompat;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BloodTornadoEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BloodTornadoSpawner;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BloodLanceEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.BallOfGenocideEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BoneWhipEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BreathingSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.AbstractDemonEntity;
@@ -40,10 +41,12 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
@@ -99,6 +102,7 @@ public final class Biokineses {
     public static final int FORM_DEMON_KINGS_WRATH = 3912;
     public static final int FORM_DEMON_KINGS_BLOOD_DANCE = 3913;
     public static final int FORM_ABHORRENT_GALAXY = 3914;
+    public static final int FORM_TITANIC_GLOBE = 3915;
 
     private static final int CHARGE_TICKS = 18;
     private static final int ARM_TOGGLE_COOLDOWN_TICKS = 20;
@@ -172,12 +176,12 @@ public final class Biokineses {
     private static final int FISSURE_EXTENSION_END_TICK = 10;
     private static final int FISSURE_SUCTION_END_TICK = 40;
     private static final int FISSURE_STRIKE_TICK = 41;
-    private static final int FISSURE_SURGE_END_TICK = 51;
-    private static final int FISSURE_RETRACTION_END_TICK = 62;
-    // The documented cleanup ends the animation/vine at 50 while tentacle retraction continues.
-    private static final int FISSURE_CLEANUP_TICK = 50;
-    private static final int FISSURE_SEQUENCE_END_TICK = 63;
+    private static final int FISSURE_SURGE_END_TICK = 61;
+    private static final int FISSURE_RETRACTION_END_TICK = 72;
+    private static final int FISSURE_CLEANUP_TICK = 72;
+    private static final int FISSURE_SEQUENCE_END_TICK = 73;
     private static final int FISSURE_MOUTH_COUNT = 20;
+    private static final int FISSURE_SURGE_MOUTH_SOUND_INTERVAL = 4;
     private static final int FISSURE_INHALE_PARTICLE_LIFETIME = 10;
     private static final int FISSURE_INHALE_RANDOM_DELAY = 5;
     private static final int FISSURE_SPARK_COUNT = 10;
@@ -212,15 +216,32 @@ public final class Biokineses {
     private static final double BLADES_MAX_HORIZONTAL_SPEED = 0.08D;
     private static final int BLADES_ROTATION_RELEASE_TICK = 15;
     private static final float BLADES_DAMAGE = 10.0F;
-    private static final int MASSACRE_CLEANUP_TICK = 70;
-    private static final int MASSACRE_RETRACTION_TICK = 54;
+    private static final int MASSACRE_CLEANUP_TICK = 88;
+    private static final int MASSACRE_RETRACTION_TICK = 72;
+    private static final int MASSACRE_STOMP_TICK = 41;
+    private static final int MASSACRE_AURA_START_TICK = MASSACRE_STOMP_TICK + 5;
+    private static final int MASSACRE_AURA_GROW_TICKS = 10;
+    private static final int MASSACRE_AURA_FADE_TICKS = 10;
     private static final float MASSACRE_DAMAGE = 12.0F;
     private static final double MASSACRE_AURA_RADIUS = 25.0D;
-    private static final float MASSACRE_AURA_OPACITY = 0.72F;
+    private static final double MASSACRE_CRACKED_AURA_RADIUS = 30.0D;
+    private static final float MASSACRE_AURA_OPACITY = 1.0F;
     private static final double MASSACRE_AURA_MAX_DEPTH = 10.0D;
     private static final double MASSACRE_AURA_UP_OFFSET = 2.0D;
     private static final double MASSACRE_TENTACLE_DELAY = 0.6D;
     private static final double MASSACRE_TENTACLE_SPEED = 0.31D;
+    private static final double MASSACRE_WHIP_SPEED_MULTIPLIER = 2.0D;
+    private static final double MASSACRE_BONE_WHIP_DIAMETER =
+        BoneWhipEntity.DEFAULT_DIAMETER * 0.7D;
+    private static final String[] MASSACRE_REPEAT_ANIMATIONS = {
+        "heel_drop",
+        "sword_to_upper",
+        "sword_to_left",
+        "sword_to_right",
+        "summon",
+        "left_sword_to_left",
+        "left_sword_to_right"
+    };
     private static final int WRATH_CLEANUP_TICK = 83;
     private static final int WRATH_CHARGE_END_TICK = 15;
     private static final int WRATH_WHIP_START_TICK = 16;
@@ -241,6 +262,14 @@ public final class Biokineses {
     private static final int ABHORRENT_CLEANUP_TICK = 97;
     private static final float ABHORRENT_DAMAGE = 12.0F;
     private static final int ABHORRENT_MOUTH_COUNT = 8;
+    private static final int GENOCIDE_CHARGE_END_TICK = 10;
+    private static final int GENOCIDE_TENTACLE_RELEASE_TICK = 11;
+    private static final int GENOCIDE_END_TICK = 220;
+    private static final double GENOCIDE_CHARGE_RADIUS = 2.8D;
+    private static final double GENOCIDE_CHARGE_VINE_DIAMETER = 0.42D;
+    private static final double GENOCIDE_AURA_RADIUS = 4.5D;
+    private static final String GENOCIDE_LAST_TETHER_TICK_TAG = "BiokinesesGenocideLastTetherTick";
+    private static final String GENOCIDE_AURA_ID_TAG = "BiokinesesGenocideAuraId";
     public static final String MODEL_VARIANT_TAG = "BiokinesesModelVariant";
     private static final Vec3 WHITE = new Vec3(1.0D, 1.0D, 1.0D);
     private static final ResourceLocation KNY_LIGHTNING_PARTICLE =
@@ -264,6 +293,10 @@ public final class Biokineses {
         new DustParticleOptions(new Vector3f(0.72F, 0.02F, 0.02F), 0.1F);
     private static final DustParticleOptions CHARGE_BLACK_DUST =
         new DustParticleOptions(new Vector3f(0.01F, 0.005F, 0.005F), 0.1F);
+    private static final DustParticleOptions GENOCIDE_RED_DUST =
+        new DustParticleOptions(new Vector3f(0.36F, 0.005F, 0.005F), 4.0F);
+    private static final DustParticleOptions GENOCIDE_BLACK_DUST =
+        new DustParticleOptions(new Vector3f(0.005F, 0.002F, 0.002F), 4.0F);
 
     private Biokineses() {
     }
@@ -360,6 +393,13 @@ public final class Biokineses {
                     "Spiral flesh vines and tentacles around the user while lances and blood tornadoes tear through the disk.",
                     14,
                     Biokineses::executeAbhorrentGalaxy
+                ),
+                new BloodDemonArtForm(
+                    FORM_TITANIC_GLOBE,
+                    "Titanic Globe, Ball of Genocide",
+                    "Become a rolling globe of flesh that crushes, grabs, and chews everything in its path.",
+                    14,
+                    Biokineses::executeTitanicGlobe
                 )
              ),
             0x8B1018
@@ -375,14 +415,21 @@ public final class Biokineses {
     }
 
     private static BoneWhipEntity createBoneWhip(ServerLevel level, LivingEntity owner,
+                                                   Vec3 start, Vec3 end, List<Vec3> path,
+                                                   int lifetime) {
+        return createBoneWhip(level, owner, start, end, path, lifetime,
+            BoneWhipEntity.DEFAULT_DIAMETER);
+    }
+
+    private static BoneWhipEntity createBoneWhip(ServerLevel level, LivingEntity owner,
                                                   Vec3 start, Vec3 end, List<Vec3> path,
-                                                  int lifetime) {
+                                                  int lifetime, double diameter) {
         BoneWhipEntity whip = ModEntities.BONE_WHIP.get().create(level);
         if (whip == null) {
             return null;
         }
         whip.initializeCharge(start, end, owner, owner.getRandom().nextInt(),
-            BoneWhipEntity.DEFAULT_DIAMETER, lifetime);
+            diameter, lifetime);
         whip.updateChargePath(start, end, path);
         level.addFreshEntity(whip);
         return whip;
@@ -900,6 +947,42 @@ public final class Biokineses {
                     Vec3 currentUp = GravityDirectionHelper.localToWorld(entity,
                         new Vec3(0.0D, 1.0D, 0.0D)).normalize();
                     Vec3 currentForward = GravityDirectionHelper.getLookDirection(entity).normalize();
+                    if (tick <= BLADES_WHIP_END_TICK) {
+                        playBladesWhipSound(serverLevel, entity, entity.position(), currentForward,
+                            "block.nether_wart_block.break", 1.0F,
+                            0.6F + tick * 0.05F);
+                    }
+                    if (tick == 0) {
+                        playBladesWhipSound(serverLevel, entity, entity.position(), currentForward,
+                            "block.honey_block.slide", 1.0F, 0.6F);
+                    } else if (tick == 1) {
+                        playBladesWhipSound(serverLevel, entity, entity.position(), currentForward,
+                            "block.honey_block.slide", 1.0F, 0.7F);
+                    }
+                    if (tick == 6) {
+                        playBladesWhipSound(serverLevel, entity, entity.position(), currentForward,
+                            "entity.evoker_fangs.attack", 1.0F, 0.6F);
+                    } else if (tick == 7) {
+                        playBladesWhipSound(serverLevel, entity, entity.position(), currentForward,
+                            "entity.evoker_fangs.attack", 1.0F, 0.7F);
+                    }
+                    Vec3 armSwingOrigin = currentCenter.add(currentForward.scale(15.0D));
+                    if (tick == BLADES_WHIP_END_TICK) {
+                        playBladesWhipSound(serverLevel, entity, armSwingOrigin, currentForward,
+                            "entity.player.attack.sweep", 1.0F, 0.65F);
+                    } else if (tick == BLADES_WHIP_END_TICK + 1) {
+                        playBladesWhipSound(serverLevel, entity, armSwingOrigin, currentForward,
+                            "entity.player.attack.sweep", 1.0F, 0.75F);
+                    } else if (tick == BLADES_WHIP_END_TICK + 2) {
+                        playBladesWhipSound(serverLevel, entity, armSwingOrigin, currentForward,
+                            "entity.player.attack.crit", 1.0F, 0.7F);
+                    } else if (tick == BLADES_WHIP_END_TICK + 3) {
+                        playBladesWhipSound(serverLevel, entity, armSwingOrigin, currentForward,
+                            "entity.player.attack.crit", 1.0F, 0.8F);
+                    } else if (tick == BLADES_WHIP_END_TICK + 6) {
+                        playBladesWhipSound(serverLevel, entity, armSwingOrigin, currentForward,
+                            "item.trident.riptide_3", 1.0F, 0.9F);
+                    }
                     if (tick < BLADES_CLEANUP_TICK) {
                         for (int index = 0; index < whips.size(); index++) {
                             boolean left = index == 0;
@@ -933,6 +1016,10 @@ public final class Biokineses {
                         }
                     }
                     if (tick == BLADES_ROTATION_RELEASE_TICK) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.ender_dragon.shoot", 1.0F, 0.85F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.generic.explode", 1.0F, 1.35F);
                         spawnBloodLanceFan(serverLevel, entity, currentCenter, currentForward, currentUp,
                             10, 0.5D, Math.toRadians(2.0D), BLADES_DAMAGE);
                         for (int index = -2; index <= 3; index++) {
@@ -981,6 +1068,7 @@ public final class Biokineses {
                 private boolean tentaclesRetracting;
                 private boolean cleanedUp;
                 private final int[] inhaleCooldowns = new int[FISSURE_MOUTH_COUNT];
+                private int nextSniffTick = 10;
 
                 @Override
                 public void run() {
@@ -999,6 +1087,9 @@ public final class Biokineses {
                     Vec3 up = GravityDirectionHelper.localToWorld(entity,
                         new Vec3(0.0D, 1.0D, 0.0D)).normalize();
                     List<Vec3> path = buildFissurePath(start, targetLocation, forward, up, tick);
+                    if (tick >= 1 && tick <= FISSURE_EXTENSION_END_TICK) {
+                        playFissureExtensionSounds(serverLevel, entity, path, tick);
+                    }
                     if (!vines.isEmpty() && vines.get(0).isAlive() && tick <= FISSURE_RETRACTION_END_TICK) {
                         vines.get(0).updateTransition(start, path.get(path.size() - 1), path);
                     }
@@ -1008,6 +1099,16 @@ public final class Biokineses {
                         if (tick >= FISSURE_EXTENSION_END_TICK) {
                             List<Vec3> mouths = fissureMouthPoints(path);
                             spawnFissureInhaleParticles(serverLevel, mouths, inhaleCooldowns, entity.getRandom());
+                            if (tick >= nextSniffTick) {
+                                playFissureMouthSniffSounds(serverLevel, mouths);
+                                nextSniffTick = tick + 8 + entity.getRandom().nextInt(5);
+                            }
+                            if (tick >= 10 && (tick - 10) % 10 == 0) {
+                                playFissureMouthAmbientSounds(serverLevel, mouths);
+                            }
+                            if (tick >= 10 && (tick - 10) % 9 == 0) {
+                                playFissureMouthGuardianSounds(serverLevel, mouths);
+                            }
                             pullFissureTargets(serverLevel, entity, mouths);
                             if (tick % 10 == 0) {
                                 pullFissureBlocks(serverLevel, entity, mouths);
@@ -1023,8 +1124,13 @@ public final class Biokineses {
                         tentaclesClaimed = true;
                     }
 
+                    if (tick == FISSURE_STRIKE_TICK + 2) {
+                        playFissureLightningMouthSounds(serverLevel, fissureMouthPoints(path));
+                    }
+
                     if (!cleanedUp && tick >= FISSURE_STRIKE_TICK && tick <= FISSURE_SURGE_END_TICK) {
                         limitMovement(entity, 0.1D);
+                        playFissureSurgeSounds(serverLevel, entity, path, tick);
                         updateFissureTentacles(serverLevel, entity, targetLocation, forward, up, tick);
                     } else if (!cleanedUp && tick >= FISSURE_STRIKE_TICK + 1
                         && tick <= FISSURE_RETRACTION_END_TICK) {
@@ -1032,6 +1138,9 @@ public final class Biokineses {
                         if (!tentaclesRetracting) {
                             BiokinesesArmController.retract(entity);
                             tentaclesRetracting = true;
+                        }
+                        if (tick == FISSURE_SURGE_END_TICK + 1) {
+                            playFissureRetractionSounds(serverLevel, entity, fissureMouthPoints(path));
                         }
                     }
 
@@ -1100,6 +1209,110 @@ public final class Biokineses {
         return mouths;
     }
 
+    private static void playFissureExtensionSounds(ServerLevel level, LivingEntity owner,
+                                                   List<Vec3> path, int tick) {
+        Vec3 tip = path.get(path.size() - 1);
+        if (tick == 1) {
+            playFissureTipAndFrontSound(level, owner, tip,
+                "block.honey_block.slide", 1.0F, 0.5F);
+            playFissureTipAndFrontSound(level, owner, tip,
+                "entity.warden.emerge", 1.0F, 1.35F);
+        }
+        if (tick >= 2 && tick % 2 == 0) {
+            float pitch = 0.55F + (tick - 2) * 0.3F / 8.0F;
+            playFissureTipAndFrontSound(level, owner, tip,
+                "block.nether_wart_block.break", 1.0F, pitch);
+        }
+        if (tick >= 3 && tick % 3 == 0) {
+            playFissureTipAndFrontSound(level, owner, tip,
+                "block.sculk.spread", 1.0F,
+                0.6F + level.random.nextFloat() * 0.2F);
+        }
+        if (tick == 8) {
+            playFissureTipAndFrontSound(level, owner, tip,
+                "item.trident.riptide_1", 1.0F, 0.65F);
+        }
+    }
+
+    private static void playFissureTipAndFrontSound(ServerLevel level, LivingEntity owner,
+                                                    Vec3 tip, String soundId, float volume,
+                                                    float pitch) {
+        playBiokinesesSound(level, tip, soundId, volume, pitch);
+        if (tip.distanceToSqr(owner.position()) >= 225.0D) {
+            Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+            playBiokinesesSound(level, owner.position().add(forward.scale(10.0D)),
+                soundId, volume, pitch);
+        }
+    }
+
+    private static void playFissureMouthSniffSounds(ServerLevel level, List<Vec3> mouths) {
+        for (int index = 0; index < mouths.size(); index += 2) {
+            playBiokinesesSound(level, mouths.get(index), "entity.warden.sniff", 1.0F,
+                0.65F + level.random.nextFloat() * 0.3F);
+        }
+    }
+
+    private static void playFissureMouthAmbientSounds(ServerLevel level, List<Vec3> mouths) {
+        for (int index = 0; index < mouths.size(); index += 2) {
+            playBiokinesesSound(level, mouths.get(index), "block.conduit.ambient",
+                1.0F, 0.65F);
+        }
+    }
+
+    private static void playFissureMouthGuardianSounds(ServerLevel level, List<Vec3> mouths) {
+        for (int index = 0; index < mouths.size(); index += 2) {
+            playBiokinesesSound(level, mouths.get(index), "entity.guardian.ambient",
+                0.8F, 0.75F);
+        }
+    }
+
+    private static void playFissureLightningMouthSounds(ServerLevel level, List<Vec3> mouths) {
+        for (int index = 0; index < mouths.size(); index += 2) {
+            playBiokinesesSound(level, mouths.get(index),
+                "entity.lightning_bolt.impact", 1.0F, 1.25F);
+        }
+    }
+
+    private static void playFissureSurgeSounds(ServerLevel level, LivingEntity owner,
+                                               List<Vec3> path, int tick) {
+        if (tick >= FISSURE_STRIKE_TICK + 1 && tick <= FISSURE_STRIKE_TICK + 3) {
+            int distance = (tick - FISSURE_STRIKE_TICK) * 5;
+            Vec3 forward = GravityDirectionHelper.getLookDirection(owner).normalize();
+            playBiokinesesSound(level, owner.position().add(forward.scale(distance)),
+                "item.trident.riptide_3", 1.0F,
+                0.85F + level.random.nextFloat() * 0.4F);
+        }
+        if (tick >= FISSURE_STRIKE_TICK + 6
+            && (tick - (FISSURE_STRIKE_TICK + 6)) % 2 == 0) {
+            playBiokinesesSound(level, owner.position(), "entity.player.attack.sweep",
+                1.0F, 1.0F + level.random.nextFloat() * 0.5F);
+        }
+        if (tick >= FISSURE_STRIKE_TICK + 7
+            && (tick - (FISSURE_STRIKE_TICK + 7)) % FISSURE_SURGE_MOUTH_SOUND_INTERVAL == 0) {
+            List<Vec3> mouths = fissureMouthPoints(path);
+            Set<Integer> selected = new HashSet<>();
+            int mouthCount = mouths.size() / 2;
+            while (selected.size() < Math.min(2, mouthCount)) {
+                selected.add(level.random.nextInt(mouthCount) * 2);
+            }
+            for (int index : selected) {
+                playBiokinesesSound(level, mouths.get(index),
+                    "entity.evoker_fangs.attack", 1.0F,
+                    1.0F + level.random.nextFloat() * 0.4F);
+            }
+        }
+    }
+
+    private static void playFissureRetractionSounds(ServerLevel level, LivingEntity owner,
+                                                    List<Vec3> mouths) {
+        for (int index = 0; index < mouths.size(); index += 2) {
+            playBiokinesesSound(level, mouths.get(index),
+                "block.honey_block.slide", 1.0F, 0.7F);
+        }
+        playBiokinesesSound(level, owner.position(),
+            "block.conduit.deactivate", 1.0F, 0.85F);
+    }
+
     private static void spawnFissureInhaleParticles(ServerLevel level, List<Vec3> mouths,
                                                     int[] cooldowns, RandomSource random) {
         for (int index = 0; index < mouths.size() && index < cooldowns.length; index++) {
@@ -1160,6 +1373,10 @@ public final class Biokineses {
             if (pull.lengthSqr() > 1.0E-8D) {
                 fallingBlock.setDeltaMovement(pull.normalize().scale(0.35D));
             }
+            playBiokinesesSound(level, Vec3.atCenterOf(pos),
+                owner.getRandom().nextBoolean()
+                    ? "block.grass.break" : "block.gravel.break",
+                1.0F, 1.0F);
         }
     }
 
@@ -1190,10 +1407,12 @@ public final class Biokineses {
             Vec3 end = start.add(randomUnitVector(owner.getRandom()).scale(5.0D));
             sendFissureSpark(level, sparkId, start, end, true, 10);
         }
-        level.playSound(null, owner.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM,
-            SoundSource.HOSTILE, 1.0F, 1.0F);
-        level.playSound(null, owner.blockPosition(), SoundEvents.LIGHTNING_BOLT_THUNDER,
-            SoundSource.HOSTILE, 1.0F, 1.0F);
+        playBiokinesesSound(level, owner.position(),
+            "entity.warden.sonic_boom", 1.0F, 1.0F);
+        playBiokinesesSound(level, owner.position(),
+            "entity.lightning_bolt.thunder", 1.0F, 1.0F);
+        playBiokinesesSound(level, owner.position(),
+            "entity.warden.attack_impact", 1.0F, 0.75F);
     }
 
     private static void paralyzeFissureTargets(ServerLevel level, LivingEntity owner, List<Vec3> path) {
@@ -1423,9 +1642,9 @@ public final class Biokineses {
                     if (tick == BLOOD_DANCE_CLEANUP_TICK) {
                         discardBoneWhips(whips, true);
                         clearAbilityTargets(entity);
-                        BiokinesesArmController.releaseAbilityClaim(entity);
                         setModelVariant(entity, 0);
                         cleanupForm(entity);
+                        BiokinesesArmController.releaseAbilityClaim(entity);
                     }
                     tick++;
                 }
@@ -1599,9 +1818,9 @@ public final class Biokineses {
                         clearAura(serverLevel, entity, darkAuraId);
                         clearAura(serverLevel, entity, redAuraClockwiseId);
                         clearAura(serverLevel, entity, redAuraCounterClockwiseId);
-                        BiokinesesArmController.releaseAbilityClaim(entity);
                         setModelVariant(entity, 0);
                         cleanupForm(entity);
+                        BiokinesesArmController.releaseAbilityClaim(entity);
                     }
                     tick++;
                 }
@@ -1788,6 +2007,58 @@ public final class Biokineses {
             rotation, rotationSpeed, lifetime), level, origin.x, origin.y, origin.z, 128.0D);
     }
 
+    /**
+     * Sends a sound directly to every player within the Massacre audio radius.
+     * Using packets instead of ServerLevel.playSound keeps the audible range
+     * at exactly 30 blocks without changing the requested volume.
+     */
+    public static void playBiokinesesSound(ServerLevel level, Vec3 origin, String soundId,
+                                           float volume, float pitch) {
+        SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(
+            ResourceLocation.fromNamespaceAndPath("minecraft", soundId));
+        if (sound == null) {
+            return;
+        }
+        var holder = ForgeRegistries.SOUND_EVENTS.getHolder(sound).orElse(null);
+        if (holder == null) {
+            return;
+        }
+        double radiusSquared = 30.0D * 30.0D;
+        for (ServerPlayer player : level.players()) {
+            if (player.position().distanceToSqr(origin) <= radiusSquared) {
+                player.connection.send(new ClientboundSoundPacket(holder, SoundSource.HOSTILE,
+                    origin.x, origin.y, origin.z, volume, pitch, level.random.nextLong()));
+            }
+        }
+    }
+
+    private static void playBladesWhipSound(ServerLevel level, LivingEntity owner, Vec3 origin,
+                                            Vec3 forward, String soundId, float volume,
+                                            float pitch) {
+        playBiokinesesSound(level, origin, soundId, volume, pitch);
+        playBiokinesesSound(level, owner.position().add(forward.scale(5.0D)),
+            soundId, volume, pitch);
+    }
+
+    static void scheduleBackTentacleEmergenceSounds(ServerLevel level, LivingEntity owner) {
+        playBiokinesesSound(level, owner.position(), "block.sculk.spread",
+            1.0F, 0.7F);
+        AbilityScheduler.scheduleOnce(owner, () -> playBiokinesesSound(level, owner.position(),
+            "entity.warden.emerge", 1.0F, 1.15F), 2);
+        AbilityScheduler.scheduleOnce(owner, () -> playBiokinesesSound(level, owner.position(),
+            "block.sculk_shrieker.shriek", 1.0F, 0.55F), 5);
+    }
+
+    private static void updateStaticAura(ServerLevel level, UUID auraId,
+                                         BiokinesesAuraTexture texture, Vec3 origin,
+                                         Direction gravity, float opacity, double radius,
+                                         double maxDepth, double upOffset, float rotation,
+                                         float rotationSpeed, boolean resetLifetime, int lifetime) {
+        ModNetworking.sendToNearby(new BiokinesesAuraSyncPacket(auraId, true, resetLifetime, texture,
+            origin, -1, gravity, opacity, (float) radius, maxDepth, upOffset,
+            rotation, rotationSpeed, lifetime), level, origin.x, origin.y, origin.z, 128.0D);
+    }
+
     private static void clearAura(ServerLevel level, LivingEntity owner, UUID auraId) {
         Vec3 origin = owner.position();
         ModNetworking.sendToNearby(new BiokinesesAuraSyncPacket(auraId, false, false,
@@ -1957,11 +2228,18 @@ public final class Biokineses {
             List<BoneWhipEntity> whips = new ArrayList<>();
             Map<UUID, FleshVineEntity> tethers = new HashMap<>();
             UUID crackedAuraId = UUID.randomUUID();
+            playBiokinesesSound(serverLevel, entity.position(), "entity.ravager.roar",
+                1.0F, 0.55F);
             setModelVariant(entity, 2);
             GuardStateHelper.setGuardState(entity, MASSACRE_DAMAGE, formId, true);
             AnimationHelper.playAnimation(entity, "summon", MASSACRE_CLEANUP_TICK);
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
+                private boolean tentaclesClaimed;
+                private boolean tentaclesRetracting;
+                private Vec3 movementLockOrigin;
+                private Vec3 crackedAuraOrigin;
+                private Direction crackedAuraGravity = Direction.DOWN;
 
                 @Override
                 public void run() {
@@ -1969,21 +2247,47 @@ public final class Biokineses {
                         discardBoneWhips(whips, true);
                         discardTethers(tethers, true);
                         clearAura(serverLevel, entity, crackedAuraId);
-                        BiokinesesArmController.releaseAbilityClaim(entity);
+                        if (tentaclesClaimed && !tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                        }
                         setModelVariant(entity, 0);
                         cleanupForm(entity);
+                        BiokinesesArmController.releaseAbilityClaim(entity);
                         return;
                     }
                     Vec3 center = shockwaveCenter(entity);
                     Vec3 up = GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
                     Vec3 forward = GravityDirectionHelper.getLookDirection(entity).normalize();
-                    if (tick < MASSACRE_CLEANUP_TICK) {
-                        updateAura(serverLevel, entity, crackedAuraId, BiokinesesAuraTexture.CRACKED,
-                            MASSACRE_AURA_OPACITY, MASSACRE_AURA_RADIUS, MASSACRE_AURA_MAX_DEPTH,
-                            MASSACRE_AURA_UP_OFFSET, tick * 0.02F, 0.02F,
-                            tick == 0, MASSACRE_CLEANUP_TICK + 2);
+                    if (tick >= MASSACRE_STOMP_TICK && tick < MASSACRE_CLEANUP_TICK) {
+                        if (movementLockOrigin == null) {
+                            movementLockOrigin = entity.position();
+                        }
+                        Vec3 displacement = entity.position().subtract(movementLockOrigin);
+                        double verticalDisplacement = displacement.dot(up);
+                        Vec3 lockedPosition = movementLockOrigin.add(up.scale(verticalDisplacement));
+                        entity.setPos(lockedPosition.x, lockedPosition.y, lockedPosition.z);
+                        Vec3 localVelocity = CombatGravityFrame.velocity(entity);
+                        MovementHelper.setVelocity(entity, new Vec3(0.0D, localVelocity.y, 0.0D));
+                        entity.setSprinting(false);
+                    }
+                    if (tick >= MASSACRE_AURA_START_TICK && tick < MASSACRE_CLEANUP_TICK
+                        && crackedAuraOrigin != null) {
+                        double growth = Math.min(1.0D,
+                            (tick - MASSACRE_AURA_START_TICK + 1.0D)
+                                / (double) MASSACRE_AURA_GROW_TICKS);
+                        float opacity = tick >= MASSACRE_CLEANUP_TICK - MASSACRE_AURA_FADE_TICKS
+                            ? Math.max(0.0F, (MASSACRE_CLEANUP_TICK - tick - 1)
+                                / (float) MASSACRE_AURA_FADE_TICKS)
+                            : MASSACRE_AURA_OPACITY;
+                        updateStaticAura(serverLevel, crackedAuraId, BiokinesesAuraTexture.CRACKED,
+                            crackedAuraOrigin, crackedAuraGravity, opacity,
+                            MASSACRE_CRACKED_AURA_RADIUS * growth, MASSACRE_AURA_MAX_DEPTH,
+                            MASSACRE_AURA_UP_OFFSET, 0.0F, 0.0F,
+                            tick == MASSACRE_AURA_START_TICK, MASSACRE_CLEANUP_TICK + 2);
                     }
                     if (tick == 11) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "block.honey_block.slide", 1.0F, 0.65F);
                         spawnMassacreFlash(serverLevel, entity, center);
                         Vec3 start = armAnchor(entity, true);
                         Vec3 end = center.add(horizontalDirection(forward, up, -Math.PI * 0.5D).scale(0.75D));
@@ -1991,7 +2295,7 @@ public final class Biokineses {
                             -Math.PI * 0.5D, 0.75D, entity.getId());
                         path.set(path.size() - 1, end);
                         BoneWhipEntity whip = createBoneWhip(serverLevel, entity, start, end,
-                            path, MASSACRE_CLEANUP_TICK);
+                            path, MASSACRE_CLEANUP_TICK, MASSACRE_BONE_WHIP_DIAMETER);
                         if (whip != null) {
                             whips.add(whip);
                             spawnMassacreWhipParticles(serverLevel, path);
@@ -1999,7 +2303,18 @@ public final class Biokineses {
                         AnimationHelper.playAnimation(entity, "left_sword_to_left", 12);
                         spawnBloodLanceRing(serverLevel, entity, center, forward, up, 12, 2.0D,
                             false, false, 0.0D, MASSACRE_DAMAGE);
-                    } else if (tick == 17) {
+                    } else if (tick == 13) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.player.attack.sweep", 1.0F, 0.75F);
+                    } else if (tick == 18) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "item.trident.riptide_1", 1.0F, 1.3F);
+                    } else if (tick == 23) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.evoker_fangs.attack", 1.0F, 0.9F);
+                    } else if (tick == 26) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "block.nether_wart_block.break", 1.0F, 0.5F);
                         spawnMassacreFlash(serverLevel, entity, center);
                         Vec3 start = armAnchor(entity, false);
                         Vec3 end = center.add(horizontalDirection(forward, up, Math.PI * 0.25D).scale(1.0D));
@@ -2007,7 +2322,7 @@ public final class Biokineses {
                             Math.PI * 0.25D, 1.0D, entity.getId() + 1);
                         path.set(path.size() - 1, end);
                         BoneWhipEntity whip = createBoneWhip(serverLevel, entity, start, end,
-                            path, MASSACRE_CLEANUP_TICK);
+                            path, MASSACRE_CLEANUP_TICK, MASSACRE_BONE_WHIP_DIAMETER);
                         if (whip != null) {
                             whips.add(whip);
                             spawnMassacreWhipParticles(serverLevel, path);
@@ -2015,27 +2330,90 @@ public final class Biokineses {
                         AnimationHelper.playAnimation(entity, "sword_overhead", 12);
                         spawnBloodLanceRing(serverLevel, entity, center, forward, up, 12, 8.0D,
                             true, true, 6.0D, MASSACRE_DAMAGE);
-                    } else if (tick == 23) {
+                    } else if (tick == MASSACRE_STOMP_TICK) {
                         spawnMassacreFlash(serverLevel, entity, center);
-                        serverLevel.playSound(null, center.x, center.y, center.z,
-                            SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 1.0F, 0.75F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.lightning_bolt.thunder", 1.0F, 0.75F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.warden.attack_impact", 1.0F, 0.65F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.generic.explode", 0.85F, 0.6F);
+                        crackedAuraOrigin = CombatGravityFrame.world(CombatGravityFrame.position(entity));
+                        crackedAuraGravity = KNYGravity.getGravityDirection(entity);
                         BiokinesesArmController.claimAllForAbility(entity);
-                        setMassacreArmTargets(entity, tick);
+                        tentaclesClaimed = true;
                         AnimationHelper.playAnimation(entity, "heel_drop", 30);
                         spawnBloodLanceRing(serverLevel, entity, center, forward, up, 12, 18.0D,
                             true, true, 18.0D, MASSACRE_DAMAGE);
+                        spawnBloodLanceRing(serverLevel, entity, center, forward, up, 12, 2.0D,
+                            false, false, 0.0D, MASSACRE_DAMAGE);
+                    } else if (tick == 56) {
+                        spawnBloodLanceRing(serverLevel, entity, center, forward, up, 12, 2.0D,
+                            false, false, 0.0D, MASSACRE_DAMAGE);
                     }
 
-                    if (tick >= 23 && tick <= 53) {
+                    if (tick >= 28 && tick <= 34 && (tick - 26) % 2 == 0) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "block.nether_wart_block.break", 1.0F,
+                            0.5F + ((tick - 26) / 2) * 0.1F);
+                    }
+                    if (tick == 30) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.player.attack.sweep", 1.0F, 0.6F);
+                    } else if (tick == 34) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "item.trident.riptide_2", 1.0F, 0.85F);
+                    } else if (tick == 37) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.ender_dragon.flap", 1.0F, 1.4F);
+                    }
+
+                    if (tick >= 46 && tick <= 56 && (tick - 46) % 2 == 0) {
+                        int debrisIndex = (tick - 46) / 2;
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            debrisIndex % 2 == 0
+                                ? "block.basalt.break" : "block.pointed_dripstone.break",
+                            1.0F, 0.65F + entity.getRandom().nextFloat() * 0.2F);
+                    }
+
+                    if (tick == MASSACRE_AURA_START_TICK) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "block.sculk_shrieker.shriek", 1.0F, 0.55F);
+                    }
+
+                    if (tick > MASSACRE_STOMP_TICK && tick <= 71 && tick % 4 == 1) {
+                        switch (entity.getRandom().nextInt(3)) {
+                            case 0 -> playBiokinesesSound(serverLevel, entity.position(),
+                                "item.trident.riptide_1", 1.0F,
+                                0.85F + entity.getRandom().nextFloat() * 0.45F);
+                            case 1 -> playBiokinesesSound(serverLevel, entity.position(),
+                                "entity.player.attack.sweep", 1.0F,
+                                0.8F + entity.getRandom().nextFloat() * 0.6F);
+                            default -> playBiokinesesSound(serverLevel, entity.position(),
+                                "entity.ender_dragon.flap", 1.0F,
+                                1.2F + entity.getRandom().nextFloat() * 0.4F);
+                        }
+                    }
+
+                    if (tick > MASSACRE_STOMP_TICK && tick <= 71
+                        && (tick - MASSACRE_STOMP_TICK) % 10 == 0) {
+                        String animation = MASSACRE_REPEAT_ANIMATIONS[
+                            entity.getRandom().nextInt(MASSACRE_REPEAT_ANIMATIONS.length)];
+                        playBiokinesesAnimation(entity, animation, 10);
+                    }
+
+                    if (tick >= 41 && tick <= 71) {
                         setMassacreArmTargets(entity, tick);
                     }
 
-                    if (tick >= 11 && tick < 23 && !whips.isEmpty()) {
+                    if (tick >= 11 && tick < MASSACRE_STOMP_TICK && !whips.isEmpty()) {
                         Vec3 leftStart = armAnchor(entity, true);
-                        double progress = (tick - 11) / 12.0D;
+                        double elapsed = (tick - 11) * MASSACRE_WHIP_SPEED_MULTIPLIER;
+                        double progress = elapsed / 15.0D;
                         double launchProgress = Math.pow(Math.max(0.0D, Math.min(1.0D, progress)), 0.35D);
                         double radius = 0.75D + launchProgress * 4.25D;
-                        double angle = -Math.PI * 0.5D + launchProgress * Math.PI * 3.5D;
+                        double angle = -Math.PI * 0.5D
+                            + elapsed * Math.PI * 3.5D / 15.0D;
                         Vec3 leftEnd = center.add(horizontalDirection(forward, up, angle).scale(radius));
                         List<Vec3> leftPath = buildMassacreHorizontalSpiral(leftStart, center, forward, up,
                             angle, radius, entity.getId() + tick);
@@ -2043,22 +2421,24 @@ public final class Biokineses {
                         updateBoneWhip(whips.get(0), leftStart, leftEnd, up, leftPath);
                         spawnMassacreWhipParticles(serverLevel, leftPath);
                     }
-                    if (tick >= 17 && tick < 23 && whips.size() > 1) {
+                    if (tick >= 26 && tick < MASSACRE_STOMP_TICK && whips.size() > 1) {
                         Vec3 rightStart = armAnchor(entity, false);
-                        double progress = (tick - 17) / 6.0D;
+                        double elapsed = (tick - 26) * MASSACRE_WHIP_SPEED_MULTIPLIER;
+                        double progress = elapsed / 15.0D;
                         double launchProgress = Math.pow(Math.max(0.0D, Math.min(1.0D, progress)), 0.32D);
                         double radius = 1.0D + launchProgress * 9.0D;
-                        double angle = Math.PI * 0.25D + launchProgress * Math.PI * 4.5D;
+                        double spin = elapsed * Math.PI * 4.5D / 15.0D;
+                        double angle = Math.PI * 0.25D + spin;
                         Vec3 rightEnd = center.add(horizontalDirection(forward, up, angle)
-                            .scale(radius * Math.cos(launchProgress * Math.PI * 4.5D)))
-                            .add(up.scale(radius * Math.sin(launchProgress * Math.PI * 4.5D)));
+                            .scale(radius * Math.cos(spin)))
+                            .add(up.scale(radius * Math.sin(spin)));
                         List<Vec3> rightPath = buildMassacreVerticalSpiral(rightStart, center, forward, up,
                             angle, radius, entity.getId() + tick + 7);
                         rightPath.set(rightPath.size() - 1, rightEnd);
                         updateBoneWhip(whips.get(1), rightStart, rightEnd, up, rightPath);
                         spawnMassacreWhipParticles(serverLevel, rightPath);
                     }
-                    if (tick >= 23 && tick <= 53 && whips.size() == 2) {
+                    if (tick >= 41 && tick <= 71 && whips.size() == 2) {
                         Vec3 leftEnd = massacreBoneWhipTarget(entity, center, forward, up, 0, tick,
                             MASSACRE_AURA_RADIUS);
                         List<Vec3> leftPath = buildMassacreBoneWhipPath(entity, center, forward, up,
@@ -2080,9 +2460,9 @@ public final class Biokineses {
                     }
                     if (tick >= MASSACRE_RETRACTION_TICK && tick < MASSACRE_CLEANUP_TICK
                         && whips.size() == 2) {
-                        double progress = (tick - MASSACRE_RETRACTION_TICK) / 15.0D;
+                        double progress = Math.min(1.0D,
+                            (tick - MASSACRE_RETRACTION_TICK) / 15.0D);
                         double radius = 25.0D - progress * 24.0D;
-                        setMassacreArmTargets(entity, tick, radius);
                         Vec3 leftStart = armAnchor(entity, true);
                         Vec3 leftEnd = massacreBoneWhipTarget(entity, center, forward, up, 0, tick, radius);
                         List<Vec3> leftPath = buildMassacreBoneWhipPath(entity, center, forward, up,
@@ -2103,9 +2483,14 @@ public final class Biokineses {
                         }
                         whips.clear();
                     }
-                    if (tick >= 23 && tick <= 53) {
+                    if (tick >= 41 && tick <= 71) {
                         applyMassacreDamage(serverLevel, entity, center, 25.0D, MASSACRE_DAMAGE);
                         updateMassacreTethers(serverLevel, entity, tethers);
+                    }
+                    if (tick == MASSACRE_RETRACTION_TICK
+                        && tentaclesClaimed && !tentaclesRetracting) {
+                        BiokinesesArmController.retract(entity);
+                        tentaclesRetracting = true;
                     }
                     if (tick == MASSACRE_RETRACTION_TICK) {
                         AnimationHelper.playAnimation(entity, "kimetsunoyaiba:cancel", 1);
@@ -2114,6 +2499,9 @@ public final class Biokineses {
                         discardBoneWhips(whips, true);
                         discardTethers(tethers, true);
                         clearAura(serverLevel, entity, crackedAuraId);
+                        if (tentaclesClaimed && !tentaclesRetracting) {
+                            BiokinesesArmController.retract(entity);
+                        }
                         BiokinesesArmController.releaseAbilityClaim(entity);
                         setModelVariant(entity, 0);
                         cleanupForm(entity);
@@ -2356,6 +2744,7 @@ public final class Biokineses {
                 private int tick;
                 private boolean slamming;
                 private boolean impacted;
+                private int impactTick = -1;
 
                 @Override
                 public void run() {
@@ -2365,6 +2754,7 @@ public final class Biokineses {
                         return;
                     }
 
+                    playUltimateAuthorityChargeSounds(serverLevel, entity, tick);
                     if (tick <= ULTIMATE_CHARGE_END_TICK) {
                         limitMovement(entity, 0.25D);
                         if (tick <= 5) {
@@ -2385,10 +2775,23 @@ public final class Biokineses {
                     } else if (tick == ULTIMATE_SLAM_TICK) {
                         slamming = true;
                         AnimationHelper.playAnimation(entity, "heel_drop", ULTIMATE_CANCEL_TICK - tick);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "item.trident.throw", 1.0F, 0.8F);
                         MovementHelper.setVelocity(entity,
                             GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, -1.1D, 0.0D)));
                     } else if (slamming && !impacted && findGroundHit(serverLevel, entity) != null) {
                         impacted = true;
+                        impactTick = tick;
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.generic.explode", 1.0F, 0.8F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.warden.attack_impact", 1.0F, 0.7F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.lightning_bolt.thunder", 1.0F, 0.75F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "block.nether_wart_block.break", 1.0F, 0.65F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "block.weeping_vines.break", 1.0F, 0.9F);
                         discardVines(chargeVines);
                         spawnSurgeVines(serverLevel, entity, findGroundHit(serverLevel, entity));
                         MovementHelper.setVelocity(entity, Vec3.ZERO);
@@ -2397,6 +2800,16 @@ public final class Biokineses {
                         cleanupForm(entity);
                     } else if (impacted && tick >= ULTIMATE_SEQUENCE_END_TICK) {
                         cleanupForm(entity);
+                    }
+                    if (impactTick >= 0) {
+                        int surgeElapsed = tick - impactTick;
+                        if (surgeElapsed == 2) {
+                            playBiokinesesSound(serverLevel, entity.position(),
+                                "block.sculk_catalyst.bloom", 1.0F, 1.2F);
+                        } else if (surgeElapsed == 4) {
+                            playBiokinesesSound(serverLevel, entity.position(),
+                                "entity.evoker_fangs.attack", 1.0F, 1.4F);
+                        }
                     }
 
                     if (tick == ULTIMATE_CHARGE_VINE_END_TICK + 1 && !impacted) {
@@ -2436,6 +2849,17 @@ public final class Biokineses {
                         return;
                     }
 
+                    playBlackBloodBrambleChargeSounds(serverLevel, entity, tick);
+                    if (tick >= DESCENDENCE_IMPACT_TICK && tick <= DESCENDENCE_CLEANUP_TICK) {
+                        int brambleElapsed = tick - DESCENDENCE_IMPACT_TICK;
+                        Vec3 brambleSoundOrigin = entity.position().add(
+                            GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 5.0D, 0.0D)));
+                        playBlackBloodBrambleLaunchSoundsAtOrigin(serverLevel, brambleSoundOrigin,
+                            brambleElapsed);
+                        playBlackBloodBrambleSwingSoundsAtOrigin(serverLevel, brambleSoundOrigin,
+                            brambleElapsed);
+                    }
+
                     if (tick <= DESCENDENCE_CHARGE_END_TICK) {
                         limitMovement(entity, 0.25D);
                         if (tick <= 10) {
@@ -2452,6 +2876,8 @@ public final class Biokineses {
                         AnimationHelper.playAnimation(entity, "right_arm_chargeup", DESCENDENCE_CHARGE_END_TICK);
                     } else if (tick == DESCENDENCE_CHARGE_END_TICK) {
                         targetPosition = findDescendenceTarget(serverLevel, entity);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "item.trident.throw", 1.0F, 1.0F);
                         AnimationHelper.playAnimation(entity, "heel_drop",
                             DESCENDENCE_CLEANUP_TICK - DESCENDENCE_CHARGE_END_TICK);
                     } else if (tick > DESCENDENCE_CHARGE_END_TICK && tick <= DESCENDENCE_IMPACT_TICK) {
@@ -2461,6 +2887,10 @@ public final class Biokineses {
                         entity.teleportTo(position.x, position.y, position.z);
                         MovementHelper.setVelocity(entity, Vec3.ZERO);
                         if (tick == DESCENDENCE_IMPACT_TICK) {
+                            playBiokinesesSound(serverLevel, entity.position(),
+                                "entity.generic.explode", 1.0F, 0.8F);
+                            playBiokinesesSound(serverLevel, entity.position(),
+                                "entity.lightning_bolt.thunder", 1.0F, 0.75F);
                             applyDescendenceImpact(serverLevel, entity, targetPosition);
                             spawnDescendenceBrambles(serverLevel, entity, targetPosition, brambles);
                         }
@@ -2570,6 +3000,7 @@ public final class Biokineses {
             }
             if (Damager.hurt(attacker, target, DESCENDENCE_BRAMBLE_DAMAGE, true)) {
                 Vec3 impact = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+                playBlackBloodBrambleDamageSound(level, impact);
                 CombatGravityFrame.sendWorldParticles(level, ModParticles.BLACKRED_SLASH.get(),
                     impact.x, impact.y, impact.z, 2, 0.15D, 0.15D, 0.15D, 0.02D);
             }
@@ -2664,6 +3095,30 @@ public final class Biokineses {
                         return;
                     }
 
+                    if (tick == 0) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.elder_guardian.curse", 1.0F, 0.6F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "item.trident.throw", 1.0F, 0.75F);
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.warden.sonic_boom", 1.0F, 0.65F);
+                    } else if (tick <= 40) {
+                        if (tick % 5 == 0) {
+                            playBiokinesesSound(serverLevel, entity.position(),
+                                "entity.warden.heartbeat", 0.4F,
+                                0.7F + tick * 0.005F);
+                        }
+                        if (tick % 4 == 0) {
+                            playBiokinesesSound(serverLevel, entity.position(),
+                                "block.sculk_sensor.clicking", 0.7F,
+                                0.65F + tick * 0.003F);
+                        }
+                        if (tick % 6 == 0) {
+                            playBiokinesesSound(serverLevel, entity.position(),
+                                "block.honey_block.slide", 0.8F, 0.75F);
+                        }
+                    }
+
                     if (tick <= 40) {
                         limitMovement(entity, 0.5D);
                         Vec3 start = forcedTransitionArmPosition(entity);
@@ -2685,6 +3140,13 @@ public final class Biokineses {
                             if (hit != null) {
                                 latchedTarget = hit;
                                 latchTick = tick;
+                                Vec3 latchPoint = hit.position().add(0.0D, hit.getBbHeight() * 0.5D, 0.0D);
+                                playBiokinesesSound(serverLevel, latchPoint,
+                                    "entity.evoker_fangs.attack", 1.0F, 1.2F);
+                                playBiokinesesSound(serverLevel, latchPoint,
+                                    "block.chain.place", 1.0F, 0.8F);
+                                playBiokinesesSound(serverLevel, latchPoint,
+                                    "entity.warden.attack_impact", 1.0F, 0.7F);
                             }
                         } else {
                              Vec3 attachedPoint = latchedTarget.position()
@@ -2743,6 +3205,20 @@ public final class Biokineses {
                         clearShockwaveSparks(serverLevel, radialSparks, targetSparks, entity);
                         cleanupForm(entity);
                         return;
+                    }
+
+                    float heartbeatPitch = switch (tick) {
+                        case 0 -> 0.6F;
+                        case 4 -> 0.7F;
+                        case 7 -> 0.8F;
+                        case 9 -> 0.85F;
+                        case 11 -> 0.9F;
+                        case 12 -> 0.95F;
+                        default -> -1.0F;
+                    };
+                    if (heartbeatPitch > 0.0F) {
+                        playBiokinesesSound(serverLevel, entity.position(),
+                            "entity.warden.heartbeat", 1.0F, heartbeatPitch);
                     }
 
                     Vec3 center = shockwaveCenter(entity);
@@ -3131,10 +3607,31 @@ public final class Biokineses {
 
         if (target.getHealth() <= FORCED_TRANSITION_DAMAGE
             && target.getRandom().nextBoolean() && tryInstantDemonize(target)) {
+            if (owner.level() instanceof ServerLevel level) {
+                playForcedTransitionTransformationSounds(level, target);
+            }
             return true;
         }
-        Damager.hurt(owner, target, FORCED_TRANSITION_DAMAGE, true);
+        if (Damager.hurt(owner, target, FORCED_TRANSITION_DAMAGE, true)
+            && owner.level() instanceof ServerLevel level) {
+            Vec3 impact = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+            playBiokinesesSound(level, impact, "entity.evoker_fangs.attack", 1.0F,
+                1.3F + level.random.nextFloat() * 0.3F);
+        }
         return !target.isAlive();
+    }
+
+    private static void playForcedTransitionTransformationSounds(ServerLevel level,
+                                                                  LivingEntity target) {
+        Vec3 origin = target.position();
+        playBiokinesesSound(level, origin, "entity.warden.emerge", 1.0F, 0.55F);
+        playBiokinesesSound(level, origin, "entity.wither.spawn", 1.0F, 0.7F);
+        playBiokinesesSound(level, origin, "entity.ender_dragon.growl", 1.0F, 0.6F);
+        playBiokinesesSound(level, origin, "block.sculk_catalyst.bloom", 1.0F, 1.2F);
+        if (target instanceof ServerPlayer) {
+            playBiokinesesSound(level, origin, "entity.generic.drink", 1.0F, 0.8F);
+            playBiokinesesSound(level, origin, "entity.player.burp", 1.0F, 0.9F);
+        }
     }
 
     private static void applyForcedTransitionDebuffs(LivingEntity target) {
@@ -3313,6 +3810,310 @@ public final class Biokineses {
             ? new Vec3(0.0D, 0.0D, 1.0D) : perpendicular.normalize();
     }
 
+    private static void executeTitanicGlobe(LivingEntity entity, Level level, int formId) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+
+        setModelVariant(entity, 1);
+        playBiokinesesAnimation(entity, "summon", GENOCIDE_END_TICK);
+        List<FleshVineEntity> chargeVines = new ArrayList<>();
+        spawnGenocideChargeVines(serverLevel, entity, chargeVines, 0);
+
+        BallOfGenocideEntity ball = findGenocideBall(serverLevel, entity);
+        if (ball == null) {
+            ball = ModEntities.BALL_OF_GENOCIDE.get().create(serverLevel);
+            if (ball != null) {
+                ball.initialize(entity, GENOCIDE_END_TICK + 2);
+                serverLevel.addFreshEntity(ball);
+            }
+        }
+        BallOfGenocideEntity globe = ball;
+        UUID auraId = UUID.randomUUID();
+        entity.getPersistentData().putUUID(GENOCIDE_AURA_ID_TAG, auraId);
+        updateAura(serverLevel, entity, auraId, BiokinesesAuraTexture.DARK, 0.9F,
+            GENOCIDE_AURA_RADIUS, 10.0D, 1.0D, 0.0F, 0.0F, true,
+            GENOCIDE_END_TICK + 2);
+
+        AbilityScheduler.scheduleRepeating(entity, new Runnable() {
+            private int tick;
+
+            @Override
+            public void run() {
+                if (!entity.isAlive()) {
+                    discardVines(chargeVines);
+                    if (globe != null && globe.isAlive()) {
+                        globe.discard();
+                    }
+                    clearAura(serverLevel, entity, auraId);
+                    cleanupForm(entity);
+                    return;
+                }
+
+                if (tick <= GENOCIDE_CHARGE_END_TICK) {
+                    MovementHelper.setVelocity(entity, Vec3.ZERO);
+                    entity.setSprinting(false);
+                    updateGenocideChargeVines(entity, chargeVines, tick);
+                    spawnGenocideChargeDust(serverLevel, entity);
+                } else if (tick == GENOCIDE_TENTACLE_RELEASE_TICK) {
+                    discardVines(chargeVines);
+                    if (globe != null && globe.isAlive()) {
+                        globe.setActive(true);
+                    }
+                } else if (tick % 10 == 0) {
+                    updateAura(serverLevel, entity, auraId, BiokinesesAuraTexture.DARK, 0.9F,
+                        GENOCIDE_AURA_RADIUS, 10.0D, 1.0D, 0.0F, 0.0F, false,
+                        GENOCIDE_END_TICK + 2);
+                }
+
+                if (tick >= GENOCIDE_END_TICK) {
+                    discardVines(chargeVines);
+                    if (globe != null && globe.isAlive()) {
+                        globe.discard();
+                    }
+                    clearAura(serverLevel, entity, auraId);
+                    cleanupForm(entity);
+                    return;
+                }
+                tick++;
+            }
+        }, 1, GENOCIDE_END_TICK + 1);
+    }
+
+    private static BallOfGenocideEntity findGenocideBall(ServerLevel level, LivingEntity owner) {
+        return level.getEntitiesOfClass(BallOfGenocideEntity.class,
+            owner.getBoundingBox().inflate(128.0D),
+            ball -> ball.isAlive() && owner.getUUID().equals(
+                ball.getOwner() == null ? null : ball.getOwner().getUUID()))
+            .stream().findFirst().orElse(null);
+    }
+
+    private static void spawnGenocideChargeVines(ServerLevel level, LivingEntity owner,
+                                                  List<FleshVineEntity> vines, int tick) {
+        for (int index = 0; index < 4; index++) {
+            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+            if (vine == null) {
+                continue;
+            }
+            Vec3 center = owner.position();
+            Vec3 up = GravityDirectionHelper.localToWorld(owner,
+                new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+            vine.initializeCharge(center, center.add(up), owner, owner.getRandom().nextInt(),
+                GENOCIDE_CHARGE_VINE_DIAMETER, GENOCIDE_CHARGE_END_TICK + 3);
+            vine.setUp(up);
+            level.addFreshEntity(vine);
+            vines.add(vine);
+        }
+        updateGenocideChargeVines(owner, vines, tick);
+    }
+
+    private static void updateGenocideChargeVines(LivingEntity owner, List<FleshVineEntity> vines,
+                                                   int tick) {
+        Vec3 center = owner.position();
+        Vec3 up = GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 forward = GravityDirectionHelper.getLookDirection(owner);
+        forward = forward.subtract(up.scale(forward.dot(up)));
+        if (forward.lengthSqr() < 1.0E-8D) {
+            forward = randomPerpendicular(up, owner);
+        } else {
+            forward = forward.normalize();
+        }
+        Vec3 side = up.cross(forward).normalize();
+        Vec3 otherSide = forward.cross(up).normalize();
+
+        for (int index = 0; index < vines.size(); index++) {
+            FleshVineEntity vine = vines.get(index);
+            if (!vine.isAlive()) {
+                continue;
+            }
+            double angle = tick * 0.92D + index * Math.PI * 0.5D;
+            Vec3 offset = side.scale(Math.cos(angle) * GENOCIDE_CHARGE_RADIUS)
+                .add(otherSide.scale(Math.sin(angle) * GENOCIDE_CHARGE_RADIUS))
+                .add(up.scale(Math.sin(tick * 0.7D + index) * 1.5D));
+            Vec3 end = center.add(offset);
+            Vec3 arc = up.scale(Math.cos(angle * 1.7D) * 1.8D)
+                .add(side.scale(Math.sin(angle * 1.3D) * 1.2D));
+            vine.setUp(up);
+            vine.updateChargePath(center, end, buildWhipPath(center, end, arc, 0.35D,
+                vine.getSeed()));
+        }
+    }
+
+    private static void spawnGenocideChargeDust(ServerLevel level, LivingEntity owner) {
+        Vec3 center = owner.position();
+        for (int index = 0; index < 4; index++) {
+            Vec3 offset = randomUnitVector().scale(owner.getRandom().nextDouble() * 3.0D);
+            Vec3 point = center.add(offset);
+            level.sendParticles(index % 2 == 0 ? GENOCIDE_RED_DUST : GENOCIDE_BLACK_DUST,
+                point.x, point.y, point.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+        }
+    }
+
+    private static void playBlackBloodBrambleChargeSounds(ServerLevel level, LivingEntity owner, int tick) {
+        float sensorPitch = switch (tick) {
+            case 0 -> 0.6F;
+            case 4 -> 0.65F;
+            case 8 -> 0.7F;
+            case 11 -> 0.75F;
+            case 13 -> 0.8F;
+            case 15 -> 0.85F;
+            case 17 -> 0.9F;
+            default -> -1.0F;
+        };
+        if (sensorPitch > 0.0F) {
+            playBiokinesesSound(level, owner.position(),
+                "block.sculk_sensor.clicking", 1.0F, sensorPitch);
+        }
+        if (tick == 0) {
+            playBiokinesesSound(level, owner.position(),
+                "block.sculk_catalyst.bloom", 1.0F, 0.7F);
+        } else if (tick == 12) {
+            playBiokinesesSound(level, owner.position(),
+                "block.sculk.spread", 1.0F, 0.8F);
+        }
+    }
+
+    private static void playBlackBloodBrambleLaunchSounds(ServerLevel level, LivingEntity owner,
+                                                           int elapsed) {
+        if (elapsed == 0) {
+            playBlackBloodBrambleSoundAtOwnerAndFront(level, owner,
+                "block.nether_wart_block.break", 1.0F, 0.65F);
+            playBlackBloodBrambleSoundAtOwnerAndFront(level, owner,
+                "block.weeping_vines.break", 1.0F, 0.9F);
+        } else if (elapsed == 2) {
+            playBlackBloodBrambleSoundAtOwnerAndFront(level, owner,
+                "block.sculk_catalyst.bloom", 1.0F, 1.2F);
+        } else if (elapsed == 4) {
+            playBlackBloodBrambleSoundAtOwnerAndFront(level, owner,
+                "entity.evoker_fangs.attack", 1.0F, 1.4F);
+        } else if (elapsed == 5) {
+            playBlackBloodBrambleSoundAtOwnerAndFront(level, owner,
+                "entity.player.attack.sweep", 1.0F, 1.7F);
+            playBlackBloodBrambleSoundAtOwnerAndFront(level, owner,
+                "entity.ender_dragon.shoot", 1.0F, 1.3F);
+        }
+    }
+
+    private static void playBlackBloodBrambleLaunchSoundsAtOrigin(ServerLevel level,
+                                                                   Vec3 origin, int elapsed) {
+        if (elapsed == 0) {
+            playBiokinesesSound(level, origin,
+                "block.nether_wart_block.break", 1.0F, 0.65F);
+            playBiokinesesSound(level, origin,
+                "block.weeping_vines.break", 1.0F, 0.9F);
+        } else if (elapsed == 2) {
+            playBiokinesesSound(level, origin,
+                "block.sculk_catalyst.bloom", 1.0F, 1.2F);
+        } else if (elapsed == 4) {
+            playBiokinesesSound(level, origin,
+                "entity.evoker_fangs.attack", 1.0F, 1.4F);
+        } else if (elapsed == 5) {
+            playBiokinesesSound(level, origin,
+                "entity.player.attack.sweep", 1.0F, 1.7F);
+            playBiokinesesSound(level, origin,
+                "entity.ender_dragon.shoot", 1.0F, 1.3F);
+        }
+    }
+
+    private static void playBlackBloodBrambleSwingSounds(ServerLevel level, LivingEntity owner,
+                                                          Vec3 origin,
+                                                          int elapsed) {
+        if (elapsed % 3 == 0) {
+            float pitch = 1.5F + level.random.nextFloat() * 0.4F;
+            playBlackBloodBrambleSoundAtOriginAndFront(level, owner, origin,
+                "entity.player.attack.sweep", 1.0F, pitch);
+        }
+        if (elapsed % 4 == 0) {
+            float pitch = 1.3F + level.random.nextFloat() * 0.4F;
+            playBlackBloodBrambleSoundAtOriginAndFront(level, owner, origin,
+                "entity.player.attack.crit", 1.0F, pitch);
+        }
+        if (elapsed % 2 == 0) {
+            String soundId =
+                (elapsed / 2) % 2 == 0
+                    ? "block.bamboo.break" : "block.hanging_roots.break";
+            float pitch = 1.2F + level.random.nextFloat() * 0.4F;
+            playBlackBloodBrambleSoundAtOriginAndFront(level, owner, origin,
+                soundId, 1.0F, pitch);
+        }
+    }
+
+    private static void playBlackBloodBrambleSwingSoundsAtOrigin(ServerLevel level,
+                                                                  Vec3 origin, int elapsed) {
+        if (elapsed % 3 == 0) {
+            playBiokinesesSound(level, origin, "entity.player.attack.sweep", 1.0F,
+                1.5F + level.random.nextFloat() * 0.4F);
+        }
+        if (elapsed % 4 == 0) {
+            playBiokinesesSound(level, origin, "entity.player.attack.crit", 1.0F,
+                1.3F + level.random.nextFloat() * 0.4F);
+        }
+        if (elapsed % 2 == 0) {
+            playBiokinesesSound(level, origin,
+                (elapsed / 2) % 2 == 0
+                    ? "block.bamboo.break" : "block.hanging_roots.break",
+                1.0F, 1.2F + level.random.nextFloat() * 0.4F);
+        }
+    }
+
+    private static void playBlackBloodBrambleSoundAtOwnerAndFront(ServerLevel level,
+                                                                   LivingEntity owner,
+                                                                   String soundId,
+                                                                   float volume, float pitch) {
+        playBiokinesesSound(level, owner.position(), soundId, volume, pitch);
+        playBiokinesesSound(level, blackBloodBrambleFrontSoundOrigin(owner),
+            soundId, volume, pitch);
+    }
+
+    private static void playBlackBloodBrambleSoundAtOriginAndFront(ServerLevel level,
+                                                                    LivingEntity owner,
+                                                                    Vec3 origin,
+                                                                    String soundId,
+                                                                    float volume, float pitch) {
+        playBiokinesesSound(level, origin, soundId, volume, pitch);
+        playBiokinesesSound(level, blackBloodBrambleFrontSoundOrigin(owner),
+            soundId, volume, pitch);
+    }
+
+    private static Vec3 blackBloodBrambleFrontSoundOrigin(LivingEntity owner) {
+        return CombatGravityFrame.world(CombatGravityFrame.eye(owner).add(
+            CombatGravityFrame.look(owner).normalize().scale(10.0D)));
+    }
+
+    private static void playBlackBloodBrambleDamageSound(ServerLevel level, Vec3 origin) {
+        playBiokinesesSound(level, origin, "entity.evoker_fangs.attack", 1.0F,
+            1.5F + level.random.nextFloat() * 0.3F);
+    }
+
+    private static void playUltimateAuthorityChargeSounds(ServerLevel level, LivingEntity owner,
+                                                           int tick) {
+        float sensorPitch = switch (tick) {
+            case 0 -> 0.6F;
+            case 4 -> 0.65F;
+            case 8 -> 0.7F;
+            case 11 -> 0.75F;
+            case 13 -> 0.8F;
+            case 15 -> 0.85F;
+            default -> -1.0F;
+        };
+        if (sensorPitch > 0.0F) {
+            playBiokinesesSound(level, owner.position(),
+                "block.sculk_sensor.clicking", 1.0F, sensorPitch);
+        }
+        if (tick == 0) {
+            playBiokinesesSound(level, owner.position(),
+                "block.sculk_catalyst.bloom", 1.0F, 0.7F);
+        } else if (tick == 12) {
+            playBiokinesesSound(level, owner.position(),
+                "block.sculk.spread", 1.0F, 0.8F);
+        }
+        if (tick <= ULTIMATE_CHARGE_END_TICK && tick % 5 == 0) {
+            playBiokinesesSound(level, owner.position(),
+                "entity.warden.heartbeat", 0.4F, 0.65F + tick * 0.01F);
+        }
+    }
+
     private static void executeBlackBloodBrambles(LivingEntity entity, Level level, int formId) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
@@ -3336,10 +4137,18 @@ public final class Biokineses {
                     return;
                 }
 
+                playBlackBloodBrambleChargeSounds(serverLevel, entity, tick);
+
                 if (tick < CHARGE_TICKS) {
                     limitChargeMovement(entity);
                     spawnChargeDust(serverLevel, entity, tick);
                 } else if (tick <= BRAMBLE_END_TICK) {
+                    int launchElapsed = tick - CHARGE_TICKS;
+                    playBlackBloodBrambleLaunchSounds(serverLevel, entity, launchElapsed);
+                    Vec3 swingOrigin = CombatGravityFrame.world(
+                        CombatGravityFrame.eye(entity).add(
+                            CombatGravityFrame.look(entity).normalize().scale(15.0D)));
+                    playBlackBloodBrambleSwingSounds(serverLevel, entity, swingOrigin, launchElapsed);
                     double range = Math.min(BRAMBLE_MAX_RANGE,
                         (tick - CHARGE_TICKS + 1) * BRAMBLE_RANGE_STEP);
                     if (tick == CHARGE_TICKS) {
@@ -3365,6 +4174,24 @@ public final class Biokineses {
     public static boolean isBiokinesesItem(ItemStack stack) {
         return !stack.isEmpty() && stack.getItem() instanceof com.lerdorf.kimetsunoyaibamultiplayer.items.BloodDemonArtItem item
             && ART_ID.equals(item.getArtId());
+    }
+
+    private static boolean handleGenocideRightClick(Player player) {
+        if (!(player.level() instanceof ServerLevel serverLevel)
+            || !isBiokinesesItem(player.getMainHandItem())) {
+            return false;
+        }
+        long gameTime = serverLevel.getGameTime();
+        if (player.getPersistentData().getLong(GENOCIDE_LAST_TETHER_TICK_TAG) == gameTime) {
+            return true;
+        }
+        BallOfGenocideEntity ball = findGenocideBall(serverLevel, player);
+        if (ball == null || !ball.isActive()) {
+            return false;
+        }
+        player.getPersistentData().putLong(GENOCIDE_LAST_TETHER_TICK_TAG, gameTime);
+        ball.launchTentacle(player);
+        return true;
     }
 
     private static void handleLeftClick(LivingEntity attacker, Entity clickedEntity) {
@@ -3622,6 +4449,7 @@ public final class Biokineses {
             double allowedRadius = radius * (projection / range) + target.getBbWidth() * 0.5D;
             if (lateralDistance <= allowedRadius && Damager.hurt(attacker, target, BRAMBLE_DAMAGE, true)) {
                 Vec3 impact = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+                playBlackBloodBrambleDamageSound(level, impact);
                 CombatGravityFrame.sendWorldParticles(level, ModParticles.BLACKRED_IMPACT.get(),
                     impact.x, impact.y, impact.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
             }
@@ -3694,8 +4522,21 @@ public final class Biokineses {
         @SubscribeEvent
         public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
             if (!event.getEntity().level().isClientSide()
+                && handleGenocideRightClick(event.getEntity())) {
+                event.setCanceled(true);
+                return;
+            }
+            if (!event.getEntity().level().isClientSide()
                 && KnYEffects.hasSuffocation(event.getEntity())
                 && SwordRegistry.getSword(event.getItemStack().getItem()) != null) {
+                event.setCanceled(true);
+            }
+        }
+
+        @SubscribeEvent
+        public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+            if (!event.getEntity().level().isClientSide()
+                && handleGenocideRightClick(event.getEntity())) {
                 event.setCanceled(true);
             }
         }
@@ -3717,7 +4558,8 @@ public final class Biokineses {
         public static void onLivingDeath(LivingDeathEvent event) {
             LivingEntity entity = event.getEntity();
             if (entity.level().isClientSide()
-                || !GuardStateHelper.isCustomBreathingActive(entity)) {
+                || (!GuardStateHelper.isCustomBreathingActive(entity)
+                    && !entity.getPersistentData().hasUUID(GENOCIDE_AURA_ID_TAG))) {
                 return;
             }
 
@@ -3762,6 +4604,7 @@ public final class Biokineses {
      */
     private static void stopBiokinesesAnimation(LivingEntity entity) {
         AnimationHelper.stopAnimation(entity, "right_arm_forward");
+        AnimationHelper.stopAnimation(entity, "end_anim");
         AnimationHelper.stopAnimation(entity, "speed_attack_sword");
         if (entity instanceof BreathingSlayerEntity slayer) {
             slayer.playGeckoAnimation("idle", 0);
@@ -3771,10 +4614,8 @@ public final class Biokineses {
     }
 
     /**
-     * Replace Forced Transition's full-body pose with a very short, accelerated
-     * sword attack before removing the action layer. This forces PlayerAnimator
-     * to evaluate a new pose before the layer is removed, which avoids leaving
-     * right_arm_forward's torso rotation latched on some clients.
+     * Play Forced Transition's neutral end pose on the same action layer as
+     * right_arm_forward, then clear the action animation after the reset clip.
      */
     private static void cleanupForcedTransition(LivingEntity entity) {
         setModelVariant(entity, 0);
@@ -3782,17 +4623,10 @@ public final class Biokineses {
         GuardStateHelper.clearAttackFlag(entity);
         stopBiokinesesAnimation(entity);
 
-        if (entity instanceof BreathingSlayerEntity slayer) {
-            slayer.playGeckoAnimation("idle", 0);
-        } else if (entity instanceof AbstractDemonEntity demon) {
-            demon.playGeckoAnimation("idle", 0);
-        } else {
-            AnimationHelper.playAnimationOnLayer(entity, "speed_attack_sword",
-                FORCED_TRANSITION_RESET_TICKS, 4.0F, ACTION_ANIMATION_LAYER);
-            AbilityScheduler.scheduleOnce(entity,
-                () -> AnimationHelper.stopAnimation(entity, "speed_attack_sword"),
-                FORCED_TRANSITION_RESET_TICKS);
-        }
+        playBiokinesesAnimation(entity, "end_anim", FORCED_TRANSITION_RESET_TICKS);
+        AbilityScheduler.scheduleOnce(entity,
+            () -> stopBiokinesesAnimation(entity),
+            FORCED_TRANSITION_RESET_TICKS);
     }
 
     private static void cleanupForm(LivingEntity entity) {
@@ -3800,6 +4634,15 @@ public final class Biokineses {
         GuardStateHelper.clearGuardState(entity);
         GuardStateHelper.clearAttackFlag(entity);
         stopBiokinesesAnimation(entity);
+        if (entity.level() instanceof ServerLevel serverLevel
+            && entity.getPersistentData().hasUUID(GENOCIDE_AURA_ID_TAG)) {
+            clearAura(serverLevel, entity, entity.getPersistentData().getUUID(GENOCIDE_AURA_ID_TAG));
+            entity.getPersistentData().remove(GENOCIDE_AURA_ID_TAG);
+            BallOfGenocideEntity ball = findGenocideBall(serverLevel, entity);
+            if (ball != null) {
+                ball.discard();
+            }
+        }
     }
 
     private static final class Bramble {

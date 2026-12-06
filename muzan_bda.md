@@ -359,7 +359,7 @@ Tick 50 (cleanup):
 
 ## Blood King’s Massacre
 
-_Flesh Arms_
+_Bone whips, tentacles_
 
 Unleash multiple bone whips in a 50 x 50 area ripping apart and tearing apart opponents, dragging the disemboweled corpses back to be consumed by their body for high regeneration, can only be Blocked or negated by hashira or high tier Demon slayers, leaves lasting high-level poison on the survivors, slowly poison their bodies as the fight drags on
 

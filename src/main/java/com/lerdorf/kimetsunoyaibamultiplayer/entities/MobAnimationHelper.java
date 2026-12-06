@@ -6,10 +6,14 @@ import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
 import dev.kosmx.playerAnim.api.layered.ModifierLayer;
 import dev.kosmx.playerAnim.core.data.KeyframeAnimation;
+import dev.kosmx.playerAnim.core.util.Pair;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
+
+import java.lang.reflect.Field;
+import java.util.List;
 
 /**
  * Helper class for playing PlayerAnimator animations on mobs
@@ -81,7 +85,7 @@ public class MobAnimationHelper {
 
             if (animationStackObj instanceof dev.kosmx.playerAnim.api.layered.AnimationStack animationStack) {
                 // Remove any existing animation on our mob layer (1000)
-                animationStack.removeLayer(1000);
+                removeAllLayersAtPriority(animationStack, 1000);
 
                 // Create and add new animation
                 KeyframeAnimationPlayer animPlayer = new KeyframeAnimationPlayer(animation);
@@ -140,10 +144,28 @@ public class MobAnimationHelper {
             }
 
             if (animationStackObj instanceof dev.kosmx.playerAnim.api.layered.AnimationStack animationStack) {
-                animationStack.removeLayer(1000);
+                removeAllLayersAtPriority(animationStack, 1000);
             }
         } catch (Exception e) {
             System.err.println("[MobAnimationHelper] Failed to stop animation on mob: " + e.getMessage());
+        }
+    }
+
+    private static void removeAllLayersAtPriority(
+        dev.kosmx.playerAnim.api.layered.AnimationStack animationStack, int priority) {
+        try {
+            animationStack.removeLayer(priority);
+        } catch (Exception ignored) {
+        }
+        try {
+            Field layersField = dev.kosmx.playerAnim.api.layered.AnimationStack.class
+                .getDeclaredField("layers");
+            layersField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<Pair<Integer, IAnimation>> layers =
+                (List<Pair<Integer, IAnimation>>) layersField.get(animationStack);
+            layers.removeIf(layer -> layer.getLeft() == priority);
+        } catch (Exception ignored) {
         }
     }
 

@@ -52,8 +52,9 @@
     "DustParticleMixin",
     "EntityRenderDispatcherAccessor",
      "FearGameRendererMixin",
-     "StartupAnimationLoadingOverlayMixin",
-     "McaZombieVillagerRendererMixin"
+      "StartupAnimationLoadingOverlayMixin",
+      "McaZombieVillagerRendererMixin",
+      "BallOfGenocideCameraMixin"
   ],
   "injectors": {
     "defaultRequire": 1

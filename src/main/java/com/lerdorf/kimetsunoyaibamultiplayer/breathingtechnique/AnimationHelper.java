@@ -259,6 +259,7 @@ public class AnimationHelper {
             || animationName.equals("headless")
             || animationName.equals("backflip")
             || animationName.equals("tilted_spin")
+            || animationName.equals("end_anim")
             || animationName.equals("kanroji_sword_overhead")) {
             return ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", animationName);
         }

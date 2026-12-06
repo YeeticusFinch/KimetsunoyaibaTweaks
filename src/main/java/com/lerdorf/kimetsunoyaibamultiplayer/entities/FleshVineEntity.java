@@ -1,6 +1,7 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
+import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.EnhancedLoveForms;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
@@ -14,8 +15,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -299,6 +298,7 @@ public class FleshVineEntity extends Entity {
         }
         setPos(next.x, next.y, next.z);
         setOldPosAndRot();
+        playSurgeMovementSounds(serverLevel, next);
 
         boolean hitTarget = false;
         if (tickCount % 2 == 0) {
@@ -320,6 +320,9 @@ public class FleshVineEntity extends Entity {
             if (Damager.hurt(owner, target, SURGE_DAMAGE, true)) {
                 damaged = true;
                 Vec3 impact = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+                Biokineses.playBiokinesesSound(level, impact,
+                    "entity.evoker_fangs.attack", 1.0F,
+                    1.3F + level.random.nextFloat() * 0.3F);
                 level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y, impact.z,
                     1, 0.0D, 0.0D, 0.0D, 0.0D);
             }
@@ -356,8 +359,28 @@ public class FleshVineEntity extends Entity {
             lastImpactBlock = block;
             level.sendParticles(ParticleTypes.EXPLOSION, next.x, next.y, next.z,
                 1, 0.0D, 0.0D, 0.0D, 0.0D);
-            level.playSound(null, next.x, next.y, next.z, SoundEvents.GENERIC_EXPLODE,
-                SoundSource.HOSTILE, 1.0F, 0.75F);
+            Biokineses.playBiokinesesSound(level, next,
+                "entity.generic.explode", 1.0F,
+                0.8F + level.random.nextFloat() * 0.2F);
+        }
+    }
+
+    private void playSurgeMovementSounds(ServerLevel level, Vec3 endpoint) {
+        if (tickCount % 3 == 0) {
+            Biokineses.playBiokinesesSound(level, endpoint,
+                "entity.player.attack.sweep", 1.0F,
+                1.5F + level.random.nextFloat() * 0.4F);
+        }
+        if (tickCount % 4 == 0) {
+            Biokineses.playBiokinesesSound(level, endpoint,
+                "entity.player.attack.crit", 1.0F,
+                1.3F + level.random.nextFloat() * 0.4F);
+        }
+        if (tickCount % 2 == 0) {
+            Biokineses.playBiokinesesSound(level, endpoint,
+                (tickCount / 2) % 2 == 0
+                    ? "block.bamboo.break" : "block.hanging_roots.break",
+                1.0F, 1.2F + level.random.nextFloat() * 0.4F);
         }
     }
 

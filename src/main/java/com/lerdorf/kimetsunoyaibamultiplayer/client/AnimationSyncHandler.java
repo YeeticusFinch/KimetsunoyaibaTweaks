@@ -9,8 +9,7 @@ import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
 import dev.kosmx.playerAnim.api.layered.ModifierLayer;
 import dev.kosmx.playerAnim.core.data.KeyframeAnimation;
-import java.util.HashMap;
-import java.util.UUID;
+import dev.kosmx.playerAnim.core.util.Pair;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationRegistry;
 import net.minecraft.client.Minecraft;
@@ -20,7 +19,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
+import java.lang.reflect.Field;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -192,12 +193,12 @@ public class AnimationSyncHandler {
             if (animationStack != null) {
                 // Do not rely solely on syncedAnimations: local playback and packet
                 // delivery can race, leaving the action layer untracked.
-                animationStack.removeLayer(requestedLayer);
+                removeAllLayersAtPriority(animationStack, requestedLayer);
 
                 // Also remove a stale tracked layer if an older animation was recorded
                 // under a different priority (for example, a legacy fallback layer).
                 if (activeAnim != null && activeAnim.layerPriority != requestedLayer) {
-                    animationStack.removeLayer(activeAnim.layerPriority);
+                    removeAllLayersAtPriority(animationStack, activeAnim.layerPriority);
                 }
 
                 if (Config.logDebug) {
@@ -206,6 +207,29 @@ public class AnimationSyncHandler {
             }
         } catch (Exception e) {
             Log.error("Failed to stop animation for player {}", player.getName().getString(), e);
+        }
+    }
+
+    /**
+     * Removes a layer by API priority and purges duplicate entries left by
+     * interrupted local playback. PlayerAnimator normally keeps one entry per
+     * priority, but a cancellation thread can race layer replacement.
+     */
+    private static void removeAllLayersAtPriority(AnimationStack animationStack, int priority) {
+        try {
+            animationStack.removeLayer(priority);
+        } catch (Exception ignored) {
+            // Reflection below may still be able to purge a stale entry.
+        }
+        try {
+            Field layersField = AnimationStack.class.getDeclaredField("layers");
+            layersField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<Pair<Integer, IAnimation>> layers =
+                (List<Pair<Integer, IAnimation>>) layersField.get(animationStack);
+            layers.removeIf(layer -> layer.getLeft() == priority);
+        } catch (Exception ignored) {
+            // The public removal above is sufficient for normal stacks.
         }
     }
 
@@ -226,7 +250,7 @@ public class AnimationSyncHandler {
             }
 
             // Remove old layer
-            animationStack.removeLayer(layerPriority);
+            removeAllLayersAtPriority(animationStack, layerPriority);
 
             // Create new animation player with the received animation and speed
             KeyframeAnimationPlayer newAnimation = Math.abs(speed - 1.0f) > 0.01

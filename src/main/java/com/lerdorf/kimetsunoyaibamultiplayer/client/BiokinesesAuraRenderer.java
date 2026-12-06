@@ -372,17 +372,12 @@ public final class BiokinesesAuraRenderer {
     }
 
     private static ResourceLocation texture(BiokinesesAuraTexture texture, long gameTime, float partialTick) {
-        String path;
-        if (texture == BiokinesesAuraTexture.CRACKED) {
-            path = "cracked_aura";
-        } else {
-            path = switch (texture) {
-                case DARK -> "dark_aura";
-                case RED_CIRCLES -> "red_circles_aura";
-                case WHITE -> "white_aura";
-                case CRACKED -> "scratch_aura_0";
-            };
-        }
+        String path = switch (texture) {
+            case DARK -> "dark_aura";
+            case RED_CIRCLES -> "red_circles_aura";
+            case CRACKED -> "cracked_aura";
+            case WHITE -> "white_aura";
+        };
         return ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID,
             "textures/misc/" + path + ".png");
     }

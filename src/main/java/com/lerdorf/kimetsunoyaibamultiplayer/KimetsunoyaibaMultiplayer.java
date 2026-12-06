@@ -557,6 +557,8 @@ public class KimetsunoyaibaMultiplayer
             com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.WaterVariations.register();
             com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.LoveVariations.register();
             com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.MistVariations.register();
+            com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.ThunderBreathingForms
+                .registerHeatLightningSpritesVariation();
 
             com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonCreeperEntity.registerBloodDemonArt();
             com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonVindicatorEntity.registerBloodDemonArt();
@@ -1228,6 +1230,11 @@ public class KimetsunoyaibaMultiplayer
             );
 
             event.registerSpriteSet(
+                com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles.WHITERED_IMPACT.get(),
+                com.lerdorf.kimetsunoyaibamultiplayer.client.particles.WhiteRedImpactParticle.Provider::new
+            );
+
+            event.registerSpriteSet(
                 com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles.BLACKRED_SLASH.get(),
                 com.lerdorf.kimetsunoyaibamultiplayer.client.particles.BlackRedSlashParticle.Provider::new
             );
@@ -1307,7 +1314,9 @@ public class KimetsunoyaibaMultiplayer
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.LOVE_TORNADO.get(),
                     com.lerdorf.kimetsunoyaibamultiplayer.entities.client.LoveTornadoRenderer::new);
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.BLOOD_TORNADO.get(),
-                    com.lerdorf.kimetsunoyaibamultiplayer.entities.client.BloodTornadoRenderer::new);
+                     com.lerdorf.kimetsunoyaibamultiplayer.entities.client.BloodTornadoRenderer::new);
+            event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.BALL_OF_GENOCIDE.get(),
+                     com.lerdorf.kimetsunoyaibamultiplayer.entities.client.BallOfGenocideRenderer::new);
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.BLOOD_LANCE.get(),
                     com.lerdorf.kimetsunoyaibamultiplayer.entities.client.BloodLanceRenderer::new);
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.FLESH_VINE.get(),

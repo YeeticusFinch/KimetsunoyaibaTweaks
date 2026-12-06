@@ -1,7 +1,9 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
-import net.minecraft.core.particles.DustParticleOptions;
+import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
+import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -23,15 +25,12 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3f;
 
 /** Server-authoritative blood lance projectile used by Muzan's Blood Demon Arts. */
 public final class BloodLanceEntity extends Projectile {
     private static final float DEFAULT_DAMAGE = 4.0F;
     private static final int MAX_LIFETIME_TICKS = 60;
     private static final double SPEED_MULTIPLIER = 1.5D;
-    private static final DustParticleOptions TRAIL_DUST =
-        new DustParticleOptions(new Vector3f(0.8F, 0.02F, 0.02F), 0.45F);
     private static final EntityDataAccessor<Boolean> DATA_ORBITING =
         SynchedEntityData.defineId(BloodLanceEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> DATA_ORBIT_CENTER_X =
@@ -74,6 +73,17 @@ public final class BloodLanceEntity extends Projectile {
         lance.setPos(position.x, position.y, position.z);
         lance.setDamage(damage);
         lance.setVelocity(velocity);
+        if (level instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.EXPLOSION, position.x, position.y, position.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+            serverLevel.sendParticles(ModParticles.WHITERED_IMPACT.get(), position.x, position.y, position.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
+            if (owner != null) {
+                Biokineses.playBiokinesesSound(serverLevel, owner.position(),
+                    "entity.evoker_fangs.attack", 1.0F,
+                    1.2F + owner.getRandom().nextFloat() * 0.4F);
+            }
+        }
         return lance;
     }
 
@@ -170,8 +180,9 @@ public final class BloodLanceEntity extends Projectile {
         if (!isRemoved() && level() instanceof ServerLevel serverLevel
             && velocity.lengthSqr() > 1.0E-8D) {
             Vec3 trailPosition = position().subtract(velocity.normalize().scale(0.45D));
-            serverLevel.sendParticles(TRAIL_DUST, trailPosition.x, trailPosition.y, trailPosition.z,
-                2, 0.08D, 0.08D, 0.08D, 0.01D);
+            serverLevel.sendParticles(ModParticles.WHITERED_IMPACT.get(),
+                trailPosition.x, trailPosition.y, trailPosition.z,
+                1, 0.0D, 0.0D, 0.0D, 0.0D);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
+import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
@@ -32,6 +33,12 @@ public final class BloodTornadoSpawner {
             tornado.initialize(position, direction, owner, lifetime);
         }
         level.addFreshEntity(tornado);
+        if (owner != null) {
+            Biokineses.playBiokinesesSound(level, owner.position(),
+                "entity.warden.sonic_boom", 1.0F, 0.75F);
+            Biokineses.playBiokinesesSound(level, owner.position(),
+                "item.trident.riptide_3", 1.0F, 0.65F);
+        }
         return tornado;
     }
 }

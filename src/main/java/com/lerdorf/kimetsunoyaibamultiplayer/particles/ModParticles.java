@@ -28,6 +28,9 @@ public class ModParticles {
     public static final RegistryObject<SimpleParticleType> BLACKRED_IMPACT = PARTICLE_TYPES.register("blackred_impact",
         () -> new SimpleParticleType(false));
 
+    public static final RegistryObject<SimpleParticleType> WHITERED_IMPACT = PARTICLE_TYPES.register("whitered_impact",
+        () -> new SimpleParticleType(false));
+
     public static final RegistryObject<SimpleParticleType> BLACKRED_SLASH = PARTICLE_TYPES.register("blackred_slash",
         () -> new SimpleParticleType(false));
 

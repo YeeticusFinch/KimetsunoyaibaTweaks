@@ -158,6 +158,7 @@ public final class BiokinesesArmController {
         if (data == null) {
             return;
         }
+        boolean tentaclesEmerging = !data.isActive() || data.isRetracting();
         long now = entity.level().getGameTime();
         data.setActive(true);
         data.setRetracting(false);
@@ -174,6 +175,9 @@ public final class BiokinesesArmController {
                 data.setTargetEntityId(arm, -1);
                 data.setAttackCooldownUntil(arm, 0L);
             }
+        }
+        if (tentaclesEmerging && entity.level() instanceof ServerLevel serverLevel) {
+            Biokineses.scheduleBackTentacleEmergenceSounds(serverLevel, entity);
         }
     }
 
