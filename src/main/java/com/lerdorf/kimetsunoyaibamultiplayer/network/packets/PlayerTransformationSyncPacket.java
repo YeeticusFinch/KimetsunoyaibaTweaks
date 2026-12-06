@@ -16,15 +16,18 @@ import java.util.function.Supplier;
 public final class PlayerTransformationSyncPacket {
     private final UUID playerUUID;
     private final ResourceLocation entityType;
+    private final int skinIndex;
 
-    public PlayerTransformationSyncPacket(UUID playerUUID, ResourceLocation entityType) {
+    public PlayerTransformationSyncPacket(UUID playerUUID, ResourceLocation entityType, int skinIndex) {
         this.playerUUID = playerUUID;
         this.entityType = entityType;
+        this.skinIndex = skinIndex;
     }
 
     public PlayerTransformationSyncPacket(FriendlyByteBuf buf) {
         this.playerUUID = buf.readUUID();
         this.entityType = buf.readBoolean() ? buf.readResourceLocation() : null;
+        this.skinIndex = buf.readVarInt();
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -33,6 +36,7 @@ public final class PlayerTransformationSyncPacket {
         if (entityType != null) {
             buf.writeResourceLocation(entityType);
         }
+        buf.writeVarInt(skinIndex);
     }
 
     public boolean handle(Supplier<NetworkEvent.Context> supplier) {
@@ -41,7 +45,7 @@ public final class PlayerTransformationSyncPacket {
             if (context.getDirection().getReceptionSide().isClient()) {
                 DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
                     com.lerdorf.kimetsunoyaibamultiplayer.client.PlayerTransformationRenderer
-                        .setTransformation(playerUUID, entityType));
+                        .setTransformation(playerUUID, entityType, skinIndex));
             } else {
                 // This packet is intentionally server-to-client only.
                 ServerPlayer sender = context.getSender();

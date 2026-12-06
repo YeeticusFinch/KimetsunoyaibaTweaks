@@ -50,8 +50,9 @@
       "ArachnidLegsHumanoidArmorLayerMixin",
       "ArachnidLegsGeoEntityRendererMixin",
     "DustParticleMixin",
-    "EntityRenderDispatcherAccessor",
-     "FearGameRendererMixin",
+       "EntityRenderDispatcherAccessor",
+        "WalkAnimationStateAccessor",
+      "FearGameRendererMixin",
       "StartupAnimationLoadingOverlayMixin",
       "McaZombieVillagerRendererMixin",
       "BallOfGenocideCameraMixin"

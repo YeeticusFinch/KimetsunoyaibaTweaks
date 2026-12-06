@@ -775,7 +775,8 @@ public class KimetsunoyaibaMultiplayer
                     : serverPlayer.server.getPlayerList().getPlayers()) {
                 ModNetworking.sendToPlayer(
                     new PlayerTransformationSyncPacket(
-                        knownPlayer.getUUID(), getPlayerTransformation(knownPlayer)),
+                        knownPlayer.getUUID(), getPlayerTransformation(knownPlayer),
+                        getPlayerTransformationSkin(knownPlayer)),
                     serverPlayer
                 );
             }
@@ -804,7 +805,8 @@ public class KimetsunoyaibaMultiplayer
         ResourceLocation transformation = getPlayerTransformation(target);
         if (transformation != null) {
             ModNetworking.sendToPlayer(
-                new PlayerTransformationSyncPacket(target.getUUID(), transformation),
+                new PlayerTransformationSyncPacket(
+                    target.getUUID(), transformation, getPlayerTransformationSkin(target)),
                 tracker
             );
         }
@@ -815,6 +817,12 @@ public class KimetsunoyaibaMultiplayer
         String value = player.getPersistentData().getString(
             com.lerdorf.kimetsunoyaibamultiplayer.commands.TransformCommand.TRANSFORMATION_TAG);
         return value.isEmpty() ? null : ResourceLocation.tryParse(value);
+    }
+
+    private static int getPlayerTransformationSkin(
+        net.minecraft.server.level.ServerPlayer player) {
+        return player.getPersistentData().getInt(
+            com.lerdorf.kimetsunoyaibamultiplayer.commands.TransformCommand.SKIN_TAG);
     }
 
     /**

@@ -92,6 +92,10 @@ public class RuiFatherEntity extends AbstractDemonEntity {
         return this.entityData.get(MOLTED);
     }
 
+    public void setMolted(boolean molted) {
+        this.entityData.set(MOLTED, molted);
+    }
+
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
