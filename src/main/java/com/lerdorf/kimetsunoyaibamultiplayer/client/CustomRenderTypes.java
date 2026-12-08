@@ -2,6 +2,7 @@ package com.lerdorf.kimetsunoyaibamultiplayer.client;
 
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
@@ -209,6 +210,26 @@ public class CustomRenderTypes extends RenderType {
         return create(
             "biokineses_aura",
             DefaultVertexFormat.NEW_ENTITY,
+            VertexFormat.Mode.QUADS,
+            256,
+            true,
+            true,
+            renderState);
+    }
+
+    /** Procedural translucent geometry that does not require a texture asset. */
+    public static RenderType biokinesesCoreSphere() {
+        CompositeState renderState = CompositeState.builder()
+            .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionColorShader))
+            .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+            .setCullState(NO_CULL)
+            .setWriteMaskState(COLOR_WRITE)
+            .setOutputState(TRANSLUCENT_TARGET)
+            .createCompositeState(true);
+
+        return create(
+            "biokineses_core_sphere",
+            DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS,
             256,
             true,

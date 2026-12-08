@@ -30,6 +30,11 @@ public class Config
             .comment("Enable error logging for the mod")
             .define("log-error", true);
 
+    private static final ForgeConfigSpec.BooleanValue FULL_MESH_TRANSFORMATIONS = BUILDER
+            .comment("Replace the player's mesh as well as its texture during /transform",
+                     "When false, /transform only changes the player texture and keeps the vanilla player mesh.")
+            .define("full-mesh-transformations", true);
+
     private static final ForgeConfigSpec.BooleanValue ON_SCREEN_DEBUG = BUILDER
             .comment("Enable on-screen debug information display")
             .define("on-screen-debug", false);
@@ -220,6 +225,7 @@ public class Config
     public static boolean logWarning;
     public static boolean logInfo;
     public static boolean logError;
+    public static boolean fullMeshTransformations;
     public static boolean onScreenDebug;
     public static boolean disableStartupAnimation;
     public static boolean showBreathesValue;
@@ -307,6 +313,7 @@ public class Config
         logWarning = LOG_WARNING.get();
         logInfo = LOG_INFO.get();
         logError = LOG_ERROR.get();
+        fullMeshTransformations = FULL_MESH_TRANSFORMATIONS.get();
         Log.startupProbe("Config.onLoad");
         onScreenDebug = ON_SCREEN_DEBUG.get();
         disableStartupAnimation = DISABLE_STARTUP_ANIMATION.get();

@@ -1193,8 +1193,10 @@ public class KimetsunoyaibaMultiplayer
                 GeckoLib.initialize();
             } catch (Throwable t) {
                 if (Config.logDebug)
-                Log.error("Failed GeckoLib.initialize on client setup: {}", t.getMessage());
+                    Log.error("Failed GeckoLib.initialize on client setup: {}", t.getMessage());
             }
+            com.lerdorf.kimetsunoyaibamultiplayer.client.TransformationAppearanceRegistry
+                .registerDefaults();
             event.enqueueWork(() -> {
                 net.minecraft.client.gui.screens.MenuScreens.register(
                     com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModMenus.SWORD_RACK.get(),
@@ -1366,6 +1368,8 @@ public class KimetsunoyaibaMultiplayer
                     com.lerdorf.kimetsunoyaibamultiplayer.entities.client.FleshVineRenderer::new);
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.BONE_WHIP.get(),
                     com.lerdorf.kimetsunoyaibamultiplayer.entities.client.BoneWhipRenderer::new);
+            event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.NINTH_FANG_ARM.get(),
+                    com.lerdorf.kimetsunoyaibamultiplayer.entities.client.NinthFangArmRenderer::new);
 
             // Register renderers for generic demon slayers
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.DEMON_SLAYER.get(),

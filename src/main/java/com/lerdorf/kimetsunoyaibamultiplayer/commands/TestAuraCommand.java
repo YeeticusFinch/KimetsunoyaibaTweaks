@@ -36,7 +36,7 @@ public final class TestAuraCommand {
             StringArgumentType.getString(context, "aura"));
         if (texture == null) {
             context.getSource().sendFailure(Component.literal(
-                "Unknown aura. Use dark, red, cracked, or white."));
+                "Unknown aura. Use dark, red, cracked, white, or core."));
             return 0;
         }
         return execute(context, texture);
@@ -55,12 +55,14 @@ public final class TestAuraCommand {
             case RED_CIRCLES -> 0.82F;
             case CRACKED -> 0.72F;
             case WHITE -> 0.9F;
+            case CORE -> 0.92F;
         };
         float radius = switch (texture) {
             case DARK -> 3.0F;
             case RED_CIRCLES -> 5.0F;
             case CRACKED -> 6.0F;
             case WHITE -> 4.0F;
+            case CORE -> 2.0F;
         };
         float rotationSpeed = texture == BiokinesesAuraTexture.RED_CIRCLES ? 0.04F : 0.0F;
         Vec3 origin = player.position();

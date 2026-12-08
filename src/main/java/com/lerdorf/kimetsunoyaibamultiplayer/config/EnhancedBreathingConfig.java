@@ -130,6 +130,48 @@ public class EnhancedBreathingConfig {
     static {
         BUILDER.pop(); // enhanced_breathing
 
+        BUILDER.comment("Beast Breathing Ninth Fang Configuration",
+                        "Controls the segmented skin-textured arm used by Extending Bendy Slash")
+               .push("ninth_fang_arm");
+
+    }
+
+    // Ninth Fang arm configuration
+    private static final ForgeConfigSpec.IntValue NINTH_FANG_SEGMENT_COUNT = BUILDER
+            .comment("Number of square arm segments", "Default: 4")
+            .defineInRange("segmentCount", 4, 3, 8);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_WIDTH = BUILDER
+            .comment("Arm tentacle width in blocks", "Default: 0.3")
+            .defineInRange("width", 0.3, 0.1, 1.2);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ATTACK_RANGE = BUILDER
+            .comment("Maximum forward reach of Ninth Fang", "Default: 10.0")
+            .defineInRange("attackRange", 10.0, 2.0, 20.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_OFFSET_X = BUILDER
+            .comment("Torso-relative right/left attachment offset", "Default: 0.35")
+            .defineInRange("armOffsetX", 0.35, -2.0, 2.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_OFFSET_Y = BUILDER
+            .comment("Torso-relative vertical attachment offset", "Default: -0.15")
+            .defineInRange("armOffsetY", -0.15, -2.0, 2.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_OFFSET_Z = BUILDER
+            .comment("Torso-relative forward attachment offset", "Default: 0.2")
+            .defineInRange("armOffsetZ", 0.2, -2.0, 2.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_BEND = BUILDER
+            .comment("Visual bend amount", "Default: 0.5")
+            .defineInRange("bendAmount", 0.5, 0.0, 1.5);
+
+    private static final ForgeConfigSpec.IntValue NINTH_FANG_RECOVERY_TICKS = BUILDER
+            .comment("Ticks the arm remains dragging after the swing", "Default: 120")
+            .defineInRange("recoveryTicks", 120, 20, 400);
+
+    static {
+        BUILDER.pop(); // ninth_fang_arm
+
         // Love Breathing Whip Physics Settings
         BUILDER.comment("Love Breathing Whip Physics Configuration",
                        "Controls the visual and physics behavior of Mitsuri's whip sword")
@@ -241,6 +283,16 @@ public class EnhancedBreathingConfig {
     public static boolean enhancedCombustibleBlood;
     public static boolean disableLoveM1TrailParticles;
 
+    // Ninth Fang arm settings
+    public static int ninthFangSegmentCount;
+    public static double ninthFangWidth;
+    public static double ninthFangAttackRange;
+    public static double ninthFangOffsetX;
+    public static double ninthFangOffsetY;
+    public static double ninthFangOffsetZ;
+    public static double ninthFangBend;
+    public static int ninthFangRecoveryTicks;
+
     // Whip Physics Settings
     public static int whipSegmentCount;
     public static double whipSegmentLength;
@@ -282,6 +334,15 @@ public class EnhancedBreathingConfig {
         enhancedCombustibleBlood = ENHANCED_COMBUSTIBLE_BLOOD.get();
         disableLoveM1TrailParticles = DISABLE_LOVE_M1_TRAIL_PARTICLES.get();
 
+        ninthFangSegmentCount = NINTH_FANG_SEGMENT_COUNT.get();
+        ninthFangWidth = NINTH_FANG_WIDTH.get();
+        ninthFangAttackRange = NINTH_FANG_ATTACK_RANGE.get();
+        ninthFangOffsetX = NINTH_FANG_OFFSET_X.get();
+        ninthFangOffsetY = NINTH_FANG_OFFSET_Y.get();
+        ninthFangOffsetZ = NINTH_FANG_OFFSET_Z.get();
+        ninthFangBend = NINTH_FANG_BEND.get();
+        ninthFangRecoveryTicks = NINTH_FANG_RECOVERY_TICKS.get();
+
         // Load whip physics settings
         whipSegmentCount = WHIP_SEGMENT_COUNT.get();
         whipSegmentLength = WHIP_SEGMENT_LENGTH.get();
@@ -314,6 +375,9 @@ public class EnhancedBreathingConfig {
         Log.debug("  - Enhanced Black Sword: " + enhancedBlackSword);
         Log.debug("  - Enhanced Combustible Blood: " + enhancedCombustibleBlood);
         Log.debug("  - Disable Love/Kanroji M1 Trail Particles: " + disableLoveM1TrailParticles);
+        Log.debug("  - Ninth Fang arm segments: " + ninthFangSegmentCount);
+        Log.debug("  - Ninth Fang arm width: " + ninthFangWidth);
+        Log.debug("  - Ninth Fang attack range: " + ninthFangAttackRange);
         Log.debug("  - Whip Segments: " + whipSegmentCount);
         Log.debug("  - Whip Extended Length: " + whipExtendedLength);
     }

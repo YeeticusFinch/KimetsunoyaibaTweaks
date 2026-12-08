@@ -40,6 +40,8 @@ public final class BiokinesesAuraRenderer {
     private static final Minecraft MINECRAFT = Minecraft.getInstance();
     private static final double EPSILON = 1.0E-4D;
     private static final double SURFACE_OFFSET = 0.01D;
+    private static final ResourceLocation CORE_RENDER_KEY = ResourceLocation.fromNamespaceAndPath(
+        KimetsunoyaibaMultiplayer.MODID, "procedural_core_sphere");
     private static final Map<UUID, Aura> AURAS = new HashMap<>();
     private static final Map<UUID, ProjectionCache> PROJECTION_CACHE = new HashMap<>();
     private static final Map<ResourceLocation, RenderType> RENDER_TYPES = new HashMap<>();
@@ -75,6 +77,12 @@ public final class BiokinesesAuraRenderer {
             AURAS.remove(id);
             PROJECTION_CACHE.remove(id);
         }
+    }
+
+    public static synchronized boolean isCoreActive(int entityId) {
+        return AURAS.values().stream()
+            .anyMatch(aura -> aura.texture == BiokinesesAuraTexture.CORE
+                && aura.entityId == entityId);
     }
 
     @SubscribeEvent
@@ -118,12 +126,17 @@ public final class BiokinesesAuraRenderer {
 
         for (Aura aura : auras) {
             Vec3 origin = resolveOrigin(aura, event.getPartialTick());
-            double renderDistance = aura.radius + aura.maxDepth + 4.0D;
+            double renderDistance = aura.texture == BiokinesesAuraTexture.CORE
+                ? 128.0D : aura.radius + aura.maxDepth + 4.0D;
             if (cameraPosition.distanceToSqr(origin) > renderDistance * renderDistance) {
                 continue;
             }
             ResourceLocation texture = texture(aura.texture, gameTime, event.getPartialTick());
-            RenderType renderType = RENDER_TYPES.computeIfAbsent(texture, CustomRenderTypes::auraTranslucent);
+            RenderType renderType = RENDER_TYPES.computeIfAbsent(
+                aura.texture == BiokinesesAuraTexture.CORE ? CORE_RENDER_KEY : texture,
+                key -> aura.texture == BiokinesesAuraTexture.CORE
+                    ? CustomRenderTypes.biokinesesCoreSphere()
+                    : CustomRenderTypes.auraTranslucent(key));
             VertexConsumer buffer = vertices.computeIfAbsent(renderType, buffers::getBuffer);
             renderAura(aura, origin, buffer, matrix, normalMatrix, gameTime, event.getPartialTick());
         }
@@ -136,6 +149,19 @@ public final class BiokinesesAuraRenderer {
 
     private static void renderAura(Aura aura, Vec3 origin, VertexConsumer buffer, Matrix4f matrix,
                                    Matrix3f normalMatrix, long gameTime, float partialTick) {
+            if (aura.texture == BiokinesesAuraTexture.CORE) {
+                if (MINECRAFT.player != null
+                    && MINECRAFT.options.getCameraType().isFirstPerson()
+                    && MINECRAFT.player.getId() == aura.entityId) {
+                    return;
+            }
+            double coreRotation = aura.rotation
+                + aura.rotationSpeed * (gameTime + partialTick - aura.updatedAt)
+                + (gameTime + partialTick) * 0.08D;
+            renderCoreSphere(origin, aura.radius, aura.opacity, aura.gravityDirection,
+                coreRotation, matrix, normalMatrix, buffer);
+            return;
+        }
         Basis basis = Basis.forGravity(aura.gravityDirection);
         double rotation = aura.rotation
             + aura.rotationSpeed * (gameTime + partialTick - aura.updatedAt);
@@ -151,6 +177,130 @@ public final class BiokinesesAuraRenderer {
             drawSides(buffer, matrix, normalMatrix, origin, basis, aura.radius, aura.maxDepth,
                 rotation, aura.opacity, projection.columns, surface);
         }
+    }
+
+    private static void renderCoreSphere(Vec3 center, double radius, float opacity,
+                                         Direction gravityDirection, double rotation,
+                                         Matrix4f matrix, Matrix3f normalMatrix,
+                                         VertexConsumer buffer) {
+        int rings = 14;
+        int segments = 28;
+        for (int ring = 0; ring < rings; ring++) {
+            double phi0 = Math.PI * ring / rings;
+            double phi1 = Math.PI * (ring + 1) / rings;
+            for (int segment = 0; segment < segments; segment++) {
+                double theta0 = Math.PI * 2.0D * segment / segments;
+                double theta1 = Math.PI * 2.0D * (segment + 1) / segments;
+                Vec3 p00 = spherePoint(center, radius, phi0, theta0);
+                Vec3 p10 = spherePoint(center, radius, phi0, theta1);
+                Vec3 p11 = spherePoint(center, radius, phi1, theta1);
+                Vec3 p01 = spherePoint(center, radius, phi1, theta0);
+                Vec3 normal = p00.add(p10).add(p11).add(p01)
+                    .subtract(center.scale(4.0D)).normalize();
+                drawCoreQuad(buffer, matrix, normalMatrix, p00, p10, p11, p01,
+                    segment / (float) segments, (segment + 1) / (float) segments,
+                    ring / (float) rings, (ring + 1) / (float) rings,
+                    normal, opacity);
+            }
+        }
+        renderAccretionDisk(center, radius, opacity, gravityDirection, rotation,
+            matrix, normalMatrix, buffer);
+    }
+
+    private static Vec3 spherePoint(Vec3 center, double radius, double phi, double theta) {
+        double sinPhi = Math.sin(phi);
+        return center.add(new Vec3(
+            Math.cos(theta) * sinPhi * radius,
+            Math.cos(phi) * radius,
+            Math.sin(theta) * sinPhi * radius));
+    }
+
+    private static void drawCoreQuad(VertexConsumer buffer, Matrix4f matrix,
+                                     Matrix3f normalMatrix, Vec3 first, Vec3 second,
+                                     Vec3 third, Vec3 fourth, float u0, float u1,
+                                     float v0, float v1, Vec3 normal, float opacity) {
+        coreVertex(buffer, matrix, normalMatrix, first, u0, v0, normal, opacity);
+        coreVertex(buffer, matrix, normalMatrix, second, u1, v0, normal, opacity);
+        coreVertex(buffer, matrix, normalMatrix, third, u1, v1, normal, opacity);
+        coreVertex(buffer, matrix, normalMatrix, fourth, u0, v1, normal, opacity);
+    }
+
+    private static void renderAccretionDisk(Vec3 center, double coreRadius, float opacity,
+                                            Direction gravityDirection, double rotation,
+                                            Matrix4f matrix, Matrix3f normalMatrix,
+                                            VertexConsumer buffer) {
+        Basis basis = Basis.forGravity(gravityDirection);
+        double innerRadius = Math.max(0.08D, coreRadius * 0.72D);
+        double outerRadius = Math.max(innerRadius + 0.12D, coreRadius * 2.35D);
+        double diskHeight = Math.max(0.015D, coreRadius * 0.035D);
+        int rings = 8;
+        int segments = 64;
+
+        for (int ring = 0; ring < rings; ring++) {
+            double ringStart = ring / (double) rings;
+            double ringEnd = (ring + 1.0D) / rings;
+            double radius0 = innerRadius + (outerRadius - innerRadius) * ringStart;
+            double radius1 = innerRadius + (outerRadius - innerRadius) * ringEnd;
+            float innerAlpha = (float) (0.82D * opacity
+                * Math.sin(Math.PI * ringStart * 0.88D + 0.12D));
+            float outerAlpha = (float) (0.82D * opacity
+                * Math.sin(Math.PI * ringEnd * 0.88D + 0.12D));
+            float innerHeat = (float) (1.0D - ringStart);
+            float outerHeat = (float) (1.0D - ringEnd);
+            for (int segment = 0; segment < segments; segment++) {
+                double angle0 = rotation + segment * Math.PI * 2.0D / segments;
+                double angle1 = rotation + (segment + 1.0D) * Math.PI * 2.0D / segments;
+                Vec3 first = diskPoint(center, basis, radius0, angle0, diskHeight);
+                Vec3 second = diskPoint(center, basis, radius1, angle0, diskHeight);
+                Vec3 third = diskPoint(center, basis, radius1, angle1, diskHeight);
+                Vec3 fourth = diskPoint(center, basis, radius0, angle1, diskHeight);
+                drawDiskQuad(buffer, matrix, normalMatrix, first, second, third, fourth,
+                    innerAlpha, outerAlpha, innerHeat, outerHeat, basis.upVec);
+
+                Vec3 lowerFirst = diskPoint(center, basis, radius0, angle1, -diskHeight);
+                Vec3 lowerSecond = diskPoint(center, basis, radius1, angle1, -diskHeight);
+                Vec3 lowerThird = diskPoint(center, basis, radius1, angle0, -diskHeight);
+                Vec3 lowerFourth = diskPoint(center, basis, radius0, angle0, -diskHeight);
+                drawDiskQuad(buffer, matrix, normalMatrix, lowerFirst, lowerSecond,
+                    lowerThird, lowerFourth, innerAlpha, outerAlpha, innerHeat, outerHeat,
+                    basis.upVec.scale(-1.0D));
+            }
+        }
+    }
+
+    private static Vec3 diskPoint(Vec3 center, Basis basis, double radius, double angle,
+                                  double height) {
+        return center.add(basis.axisAVec.scale(Math.cos(angle) * radius))
+            .add(basis.axisBVec.scale(Math.sin(angle) * radius))
+            .add(basis.upVec.scale(height));
+    }
+
+    private static void drawDiskQuad(VertexConsumer buffer, Matrix4f matrix,
+                                     Matrix3f normalMatrix, Vec3 first, Vec3 second,
+                                     Vec3 third, Vec3 fourth, float innerAlpha,
+                                     float outerAlpha, float innerHeat, float outerHeat,
+                                     Vec3 normal) {
+        diskVertex(buffer, matrix, normalMatrix, first, innerAlpha, innerHeat, normal);
+        diskVertex(buffer, matrix, normalMatrix, second, outerAlpha, outerHeat, normal);
+        diskVertex(buffer, matrix, normalMatrix, third, outerAlpha, outerHeat, normal);
+        diskVertex(buffer, matrix, normalMatrix, fourth, innerAlpha, innerHeat, normal);
+    }
+
+    private static void diskVertex(VertexConsumer buffer, Matrix4f matrix,
+                                   Matrix3f normalMatrix, Vec3 position, float alpha,
+                                   float heat, Vec3 normal) {
+        buffer.vertex(matrix, (float) position.x, (float) position.y, (float) position.z)
+            .color(0.20F + heat * 0.42F, 0.004F + heat * 0.025F, 0.008F, alpha)
+            .normal(normalMatrix, (float) normal.x, (float) normal.y, (float) normal.z)
+            .endVertex();
+    }
+
+    private static void coreVertex(VertexConsumer buffer, Matrix4f matrix,
+                                   Matrix3f normalMatrix, Vec3 position, float u, float v,
+                                   Vec3 normal, float opacity) {
+        buffer.vertex(matrix, (float) position.x, (float) position.y, (float) position.z)
+            .color(0.015F, 0.0F, 0.02F, opacity)
+            .endVertex();
     }
 
     private static Projection cachedProjection(Aura aura, Vec3 origin, Basis basis, long gameTime) {
@@ -362,6 +512,9 @@ public final class BiokinesesAuraRenderer {
     }
 
     private static Vec3 resolveOrigin(Aura aura, float partialTick) {
+        if (aura.texture == BiokinesesAuraTexture.CORE) {
+            return aura.origin;
+        }
         if (aura.entityId >= 0 && MINECRAFT.level != null) {
             Entity entity = MINECRAFT.level.getEntity(aura.entityId);
             if (entity != null) {
@@ -377,6 +530,7 @@ public final class BiokinesesAuraRenderer {
             case RED_CIRCLES -> "red_circles_aura";
             case CRACKED -> "cracked_aura";
             case WHITE -> "white_aura";
+            case CORE -> "dark_aura";
         };
         return ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID,
             "textures/misc/" + path + ".png");

@@ -358,6 +358,17 @@ public class ModEntities {
                 .fireImmune()
                 .build("bone_whip"));
 
+    /** Skin-textured segmented arm used by Beast Breathing's Ninth Fang. */
+    public static final RegistryObject<EntityType<NinthFangArmEntity>> NINTH_FANG_ARM =
+        ENTITY_TYPES.register("ninth_fang_arm",
+            () -> EntityType.Builder.of(NinthFangArmEntity::new, MobCategory.MISC)
+                .sized(0.5F, 0.5F)
+                .clientTrackingRange(64)
+                .updateInterval(1)
+                .noSave()
+                .fireImmune()
+                .build("ninth_fang_arm"));
+
     /**
      * After Image - Visual effect for Flower Breathing 7th Form and other speed techniques
      * Creates ghostly afterimages that fade out, giving the illusion of blinding speed

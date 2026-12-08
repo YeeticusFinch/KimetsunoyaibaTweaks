@@ -149,8 +149,8 @@ public class FleshVineRenderer<T extends FleshVineEntity> extends EntityRenderer
             float progress = i / (float) Math.max(1, path.size() - 2);
             float lump = 0.84F + 0.16F * Mth.sin(seed * 0.13F + i * 1.71F);
             float taper = 1.0F - Math.max(0.0F, progress - 0.82F) * 0.9F;
-            float radius = diameter * 0.5F * lump * taper;
-            float nextRadius = diameter * 0.5F
+            float radius = i == 0 ? 0.0F : diameter * 0.5F * lump * taper;
+            float nextRadius = i == 0 ? diameter * 0.5F : diameter * 0.5F
                 * (0.84F + 0.16F * Mth.sin(seed * 0.13F + (i + 1) * 1.71F))
                 * (1.0F - Math.max(0.0F, progress + 0.08F - 0.82F) * 0.9F);
 

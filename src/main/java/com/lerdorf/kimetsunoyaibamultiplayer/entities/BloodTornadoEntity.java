@@ -59,6 +59,16 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_NO_GRAVITY =
         SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_LIFETIME =
+        SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_ORBITING =
+        SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Float> DATA_ORBIT_X =
+        SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_ORBIT_Y =
+        SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_ORBIT_Z =
+        SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.FLOAT);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private Vec3 direction = Vec3.ZERO;
@@ -89,6 +99,8 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         setDirection(direction);
         setOwner(owner == null ? null : owner.getUUID());
         this.lifetime = Math.max(1, lifetime);
+        entityData.set(DATA_LIFETIME, this.lifetime);
+        entityData.set(DATA_ORBITING, false);
         setOldPosAndRot();
     }
 
@@ -96,6 +108,22 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         initialize(position, direction, owner, lifetime);
         entityData.set(DATA_NO_GRAVITY, true);
         setNoGravity(true);
+    }
+
+    /** Holds this tornado at a server-controlled orbit position. */
+    public void setOrbitPosition(Vec3 position) {
+        entityData.set(DATA_ORBIT_X, (float) position.x);
+        entityData.set(DATA_ORBIT_Y, (float) position.y);
+        entityData.set(DATA_ORBIT_Z, (float) position.z);
+        entityData.set(DATA_ORBITING, true);
+        setPos(position.x, position.y, position.z);
+        setDirection(Vec3.ZERO);
+        setDeltaMovement(Vec3.ZERO);
+        climbing = false;
+        entityData.set(DATA_CLIMBING, false);
+        entityData.set(DATA_NO_GRAVITY, true);
+        setNoGravity(true);
+        hasImpulse = true;
     }
 
     private void setOwner(UUID ownerId) {
@@ -155,6 +183,11 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         entityData.define(DATA_UP_Z, 0.0F);
         entityData.define(DATA_CLIMBING, false);
         entityData.define(DATA_NO_GRAVITY, false);
+        entityData.define(DATA_LIFETIME, 21);
+        entityData.define(DATA_ORBITING, false);
+        entityData.define(DATA_ORBIT_X, 0.0F);
+        entityData.define(DATA_ORBIT_Y, 0.0F);
+        entityData.define(DATA_ORBIT_Z, 0.0F);
     }
 
     @Override
@@ -175,7 +208,8 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         setNoGravity(noGravity);
 
         int age = ticksAlive++;
-        if (age >= lifetime) {
+        int activeLifetime = Math.max(1, entityData.get(DATA_LIFETIME));
+        if (age >= activeLifetime) {
             discard();
             return;
         }
@@ -188,7 +222,12 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         double normalVelocity = currentVelocity.dot(up);
         Vec3 travelDirection = getTravelDirection();
         Vec3 horizontalMovement = travelDirection.scale(SPEED);
-        if (noGravity) {
+        if (entityData.get(DATA_ORBITING)) {
+            Vec3 orbitPosition = new Vec3(entityData.get(DATA_ORBIT_X),
+                entityData.get(DATA_ORBIT_Y), entityData.get(DATA_ORBIT_Z));
+            setPos(orbitPosition.x, orbitPosition.y, orbitPosition.z);
+            setDeltaMovement(Vec3.ZERO);
+        } else if (noGravity) {
             setDeltaMovement(horizontalMovement);
             move(MoverType.SELF, horizontalMovement);
         } else if (hitsWall(horizontalMovement, up)) {
@@ -348,6 +387,7 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         super.readAdditionalSaveData(tag);
         ticksAlive = tag.getInt("TicksAlive");
         lifetime = Math.max(1, tag.getInt("Lifetime"));
+        entityData.set(DATA_LIFETIME, lifetime);
         if (tag.hasUUID("Owner")) {
             setOwner(tag.getUUID("Owner"));
         }

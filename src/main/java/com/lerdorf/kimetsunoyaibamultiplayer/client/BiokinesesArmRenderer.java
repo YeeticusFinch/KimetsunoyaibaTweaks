@@ -402,8 +402,22 @@ public final class BiokinesesArmRenderer {
 
     /** Captures the vanilla player model, whose local model-space up axis is negative Y. */
     public static void capturePlayerTorsoTransform(LivingEntity entity, PoseStack poseStack, Vec3 cameraPosition,
-                                                   float partialTick) {
+                                                    float partialTick) {
         captureTorsoTransform(entity, poseStack, cameraPosition, -1.0F);
+    }
+
+    /**
+     * Resolves a world-space point from the animated torso transform. This is
+     * also used by visual abilities that need to remain attached to the body
+     * while the entity is moving between server ticks.
+     */
+    public static Vec3 getTorsoAnchor(LivingEntity entity, float partialTick,
+                                      double left, double up, double forward) {
+        TorsoTransform torso = torsoTransform(entity, partialTick);
+        return torso.origin()
+            .add(torso.left().scale(left))
+            .add(torso.up().scale(up))
+            .subtract(torso.backward().scale(forward));
     }
 
     private static void captureTorsoTransform(LivingEntity entity, PoseStack poseStack, Vec3 cameraPosition,

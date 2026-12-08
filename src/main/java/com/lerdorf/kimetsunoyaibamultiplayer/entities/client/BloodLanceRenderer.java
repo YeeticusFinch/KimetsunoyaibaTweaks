@@ -39,11 +39,12 @@ public final class BloodLanceRenderer extends EntityRenderer<BloodLanceEntity> {
 
     private void renderModel(BloodLanceEntity entity, PoseStack poseStack,
                              MultiBufferSource bufferSource, int packedLight) {
+        poseStack.pushPose();
+        poseStack.scale(1.5F, 1.5F, 1.5F);
         Vec3 velocity = entity.getDeltaMovement();
         if (velocity.lengthSqr() > 1.0E-8D) {
             Vector3f target = new Vector3f((float) velocity.x, (float) velocity.y,
                 (float) velocity.z).normalize();
-            poseStack.pushPose();
             poseStack.mulPose(new Quaternionf().rotationTo(new Vector3f(0.0F, 0.0F, 1.0F), target));
             itemRenderer.renderStatic(LANCE_STACK, ItemDisplayContext.NONE, packedLight,
                 OverlayTexture.NO_OVERLAY, poseStack, bufferSource, entity.level(), entity.getId());
@@ -53,6 +54,7 @@ public final class BloodLanceRenderer extends EntityRenderer<BloodLanceEntity> {
 
         itemRenderer.renderStatic(LANCE_STACK, ItemDisplayContext.NONE, packedLight,
             OverlayTexture.NO_OVERLAY, poseStack, bufferSource, entity.level(), entity.getId());
+        poseStack.popPose();
     }
 
     @Override

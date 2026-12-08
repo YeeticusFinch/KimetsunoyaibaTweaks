@@ -7,7 +7,8 @@ public enum BiokinesesAuraTexture {
     DARK("dark"),
     RED_CIRCLES("red"),
     CRACKED("cracked"),
-    WHITE("white");
+    WHITE("white"),
+    CORE("core");
 
     private final String id;
 

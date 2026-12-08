@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Changes only the visual entity used to render a player.
+ * Changes only the visual appearance used to render a player.
  *
  * <p>The player remains a normal player entity. This is intentional: inventory,
  * movement, abilities, combat, and vanilla player networking must continue to

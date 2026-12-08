@@ -2,6 +2,7 @@ package com.lerdorf.kimetsunoyaibamultiplayer.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.lerdorf.kimetsunoyaibamultiplayer.client.BiokinesesAuraRenderer;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BallOfGenocideEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
 import net.minecraft.client.Camera;
@@ -67,8 +68,9 @@ public abstract class BallOfGenocideCameraMixin {
         }
 
         AABB searchArea = player.getBoundingBox().inflate(512.0D);
-        return player.level().getEntitiesOfClass(BallOfGenocideEntity.class, searchArea,
+        boolean globeActive = player.level().getEntitiesOfClass(BallOfGenocideEntity.class, searchArea,
             globe -> globe.isAlive() && globe.getOwner() != null
                 && player.getUUID().equals(globe.getOwner().getUUID())).stream().findAny().isPresent();
+        return globeActive || BiokinesesAuraRenderer.isCoreActive(player.getId());
     }
 }

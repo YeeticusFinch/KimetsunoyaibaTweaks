@@ -3,6 +3,8 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -19,9 +21,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.event.ForgeEventFactory;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.world.phys.Vec3;
@@ -31,6 +38,9 @@ public final class BloodLanceEntity extends Projectile {
     private static final float DEFAULT_DAMAGE = 4.0F;
     private static final int MAX_LIFETIME_TICKS = 60;
     private static final double SPEED_MULTIPLIER = 1.5D;
+    private static final double STEP_HEIGHT = 1.5D;
+    private static final double STEP_INCREMENT = 0.25D;
+    private static final float BLOCK_IMPACT_EXPLOSION_POWER = 1.5F;
     private static final EntityDataAccessor<Boolean> DATA_ORBITING =
         SynchedEntityData.defineId(BloodLanceEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Float> DATA_ORBIT_CENTER_X =
@@ -241,9 +251,82 @@ public final class BloodLanceEntity extends Projectile {
     @Override
     protected void onHit(HitResult result) {
         super.onHit(result);
-        if (!level().isClientSide) {
-            discard();
+        if (level().isClientSide) {
+            return;
         }
+
+        if (result instanceof net.minecraft.world.phys.BlockHitResult blockHit) {
+            BlockPos blockPos = blockHit.getBlockPos();
+            BlockState state = level().getBlockState(blockPos);
+            VoxelShape collisionShape = state.getCollisionShape(level(), blockPos);
+
+            // Empty collision shapes are pass-through, even if a block hit was
+            // reported by a special collision implementation.
+            if (collisionShape.isEmpty()) {
+                return;
+            }
+
+            if (tryStepOver(collisionShape)) {
+                return;
+            }
+
+            Vec3 impact = blockHit.getLocation();
+            if (level() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(ParticleTypes.EXPLOSION, impact.x, impact.y, impact.z,
+                    1, 0.0D, 0.0D, 0.0D, 0.0D);
+                if (canBreakBlocks(serverLevel) && !isExplosionProof(state)) {
+                    serverLevel.explode(this, impact.x, impact.y, impact.z,
+                        BLOCK_IMPACT_EXPLOSION_POWER, Level.ExplosionInteraction.BLOCK);
+                }
+            }
+        }
+
+        discard();
+    }
+
+    private boolean tryStepOver(VoxelShape collisionShape) {
+        Vec3 velocity = getDeltaMovement();
+        if (velocity.x * velocity.x + velocity.z * velocity.z < 1.0E-8D) {
+            return false;
+        }
+
+        double collisionHeight = collisionShape.max(Direction.Axis.Y)
+            - collisionShape.min(Direction.Axis.Y);
+        if (collisionHeight > 1.0D + 1.0E-6D) {
+            return false;
+        }
+
+        AABB currentBox = getBoundingBox();
+        for (double lift = STEP_INCREMENT; lift <= STEP_HEIGHT + 1.0E-6D;
+             lift += STEP_INCREMENT) {
+            AABB steppedBox = currentBox.move(getDeltaMovement()).move(0.0D, lift, 0.0D);
+            if (level().noCollision(this, steppedBox)) {
+                setPos(getX(), getY() + lift, getZ());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean canBreakBlocks(ServerLevel level) {
+        return level.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)
+            && level.getGameRules().getBoolean(
+                net.mcreator.kimetsunoyaiba.init.KimetsunoyaibaModGameRules.KIMETSUBLOCKBREAK);
+    }
+
+    private static boolean isExplosionProof(BlockState state) {
+        return state.is(Blocks.BEDROCK)
+            || state.is(Blocks.BARRIER)
+            || state.is(Blocks.OBSIDIAN)
+            || state.is(Blocks.CRYING_OBSIDIAN)
+            || state.is(Blocks.NETHERITE_BLOCK)
+            || state.is(Blocks.REINFORCED_DEEPSLATE)
+            || state.is(Blocks.END_PORTAL_FRAME)
+            || state.is(Blocks.END_PORTAL)
+            || state.is(Blocks.END_GATEWAY)
+            || state.is(Blocks.COMMAND_BLOCK)
+            || state.is(Blocks.CHAIN_COMMAND_BLOCK)
+            || state.is(Blocks.REPEATING_COMMAND_BLOCK);
     }
 
     private void alignToVelocity(Vec3 velocity) {

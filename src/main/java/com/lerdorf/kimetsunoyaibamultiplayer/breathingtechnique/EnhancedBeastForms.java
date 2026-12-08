@@ -8,6 +8,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
 import com.lerdorf.kimetsunoyaibamultiplayer.Log;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.particles.BonePositionTracker;
+import com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedBreathingConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.effects.ModEffects;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BreathingSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BeastSlashesSpawner;
@@ -16,6 +17,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.entities.WhiteSlashesSpawner;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BeastSlashesEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BeastBezierCurveEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BeastSwordProjectileEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.NinthFangArmEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities;
 import com.lerdorf.kimetsunoyaibamultiplayer.events.BleedingHandler;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
 
@@ -1203,22 +1206,71 @@ public class EnhancedBeastForms {
                 GuardStateHelper.setGuardState(entity, 15.0F, formId);
                 setCancelAttackSwing(entity, true);
 
-                final int formDuration = 26;
-                final double slashRange = 10.0D;
+                 final int formDuration = 26;
+                 final int recoveryTicks = EnhancedBreathingConfig.ninthFangRecoveryTicks;
+                 final int chargeupTicks = 9;
+                 final int swingEndTick = 16;
+                 final int swingTicks = swingEndTick - chargeupTicks;
+                 final double slashRange = EnhancedBreathingConfig.ninthFangAttackRange;
                 final double slashAoeRadius = 4.5D;
                 final Vec3 forward = entity.getLookAngle().multiply(1, 0, 1).normalize();
                 final Vec3 slashForward = forward.lengthSqr() < 1.0E-6D ? new Vec3(0, 0, 1) : forward;
-                final int[] tick = {0};
-                playEntityAnimationOnLayer(entity, "beast9", formDuration, 1.0F, 3000);
+                 final int[] tick = {0};
+                 playEntityAnimationOnLayer(entity, "beast9", formDuration, 1.0F, 3000);
 
-                AbilityScheduler.scheduleRepeating(entity, () -> {
-                    int currentTick = tick[0]++;
-                    if (currentTick < 8 && currentTick % 2 == 0) {
+                 final NinthFangArmEntity[] arm = {null};
+                 final Vec3[] draggingEnd = {null};
+
+                 AbilityScheduler.scheduleRepeating(entity, () -> {
+                     int currentTick = tick[0]++;
+                      if (currentTick == chargeupTicks && arm[0] == null
+                          && level instanceof ServerLevel serverLevel) {
+                         NinthFangArmEntity visual = ModEntities.NINTH_FANG_ARM.get().create(serverLevel);
+                         if (visual != null) {
+                             Vec3 start = ninthFangStart(entity);
+                             Vec3 right = ninthFangRight(slashForward);
+                             Vec3 end = start.add(right.scale(0.8D));
+                             visual.initialize(entity, start, end,
+                                 swingTicks + recoveryTicks + 3,
+                                 (float) EnhancedBreathingConfig.ninthFangWidth,
+                                 EnhancedBreathingConfig.ninthFangSegmentCount);
+                             visual.setPhase(NinthFangArmEntity.SWING);
+                             serverLevel.addFreshEntity(visual);
+                             arm[0] = visual;
+                         }
+                     }
+                     if (arm[0] != null && arm[0].isAlive()) {
+                         Vec3 start = ninthFangStart(entity);
+                         Vec3 end;
+                         if (currentTick <= swingEndTick) {
+                             double swingProgress = Math.min(1.0D,
+                                 Math.max(0.0D, (currentTick - chargeupTicks)
+                                     / (double) Math.max(1, swingTicks)));
+                             Vec3 right = ninthFangRight(slashForward);
+                             end = start
+                                 .add(slashForward.scale(slashRange * swingProgress))
+                                 .add(right.scale(0.8D - 1.6D * swingProgress));
+                             arm[0].setPhase(NinthFangArmEntity.SWING);
+                         } else {
+                             if (draggingEnd[0] == null) {
+                                 draggingEnd[0] = ninthFangGroundPoint(entity, start,
+                                     slashForward, 1.5D);
+                             } else if (draggingEnd[0].distanceTo(start) > 2.0D) {
+                                 draggingEnd[0] = ninthFangPullToOwner(entity, start,
+                                     draggingEnd[0]);
+                             }
+                             end = draggingEnd[0];
+                             arm[0].setPhase(NinthFangArmEntity.RECOVERY);
+                         }
+                         arm[0].updatePath(start, end);
+                         arm[0].updateHeldItem(entity.getMainHandItem());
+                     }
+                     if (currentTick < 8 && currentTick % 2 == 0) {
                         level.playSound(null, entity.blockPosition(), SoundEvents.GENERIC_BIG_FALL,
                             SoundSource.PLAYERS, 0.8F, 0.8F);
                     }
 
-                    if (currentTick == 16) {
+                     if (currentTick == swingEndTick) {
                         if (level instanceof ServerLevel serverLevel) {
                             BonePositionTracker.sendRawHorizontalSlashToClients(
                                 level,
@@ -1256,10 +1308,16 @@ public class EnhancedBeastForms {
                        
                         level.playSound(null, entity.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP,
                             SoundSource.PLAYERS, 1.2F, 0.65F);
-                        level.playSound(null, entity.blockPosition(), SoundEvents.GENERIC_EXPLODE,
-                            SoundSource.PLAYERS, 0.65F, 1.25F);
-                    }
-                }, 1, formDuration);
+                         level.playSound(null, entity.blockPosition(), SoundEvents.GENERIC_EXPLODE,
+                             SoundSource.PLAYERS, 0.65F, 1.25F);
+                     }
+                     if (currentTick == swingEndTick + 1) {
+                         // The visual arm remains during recovery, but the
+                         // one-shot swing animation must not lock movement
+                         // animations for the recovery duration.
+                         stopEntityAnimation(entity, "kimetsunoyaibamultiplayer:beast9");
+                     }
+                  }, 1, swingEndTick + recoveryTicks);
 
                 // ===== CLEANUP =====
                      AbilityScheduler.scheduleOnce(entity, () -> {
@@ -1270,10 +1328,59 @@ public class EnhancedBeastForms {
                      GuardStateHelper.clearGuardState(entity);
                      setCancelAttackSwing(entity, false);
                      stopEntityAnimation(entity, "kimetsunoyaibamultiplayer:beast9");
-                 }, formDuration + 1);
+                     if (arm[0] != null && arm[0].isAlive()) {
+                         arm[0].discard();
+                     }
+                  }, swingEndTick + recoveryTicks + 1);
             }
                 
-        );
+         );
+     }
+
+    private static Vec3 ninthFangStart(LivingEntity entity) {
+        Vec3 forward = entity.getLookAngle().multiply(1.0D, 0.0D, 1.0D);
+        if (forward.lengthSqr() < 1.0E-6D) {
+            forward = new Vec3(0.0D, 0.0D, 1.0D);
+        } else {
+            forward = forward.normalize();
+        }
+        Vec3 right = forward.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        return entity.position()
+            .add(0.0D, entity.getBbHeight() * 0.58D + EnhancedBreathingConfig.ninthFangOffsetY, 0.0D)
+            .add(right.scale(EnhancedBreathingConfig.ninthFangOffsetX))
+            .add(forward.scale(EnhancedBreathingConfig.ninthFangOffsetZ - 0.24D));
+    }
+
+    private static Vec3 ninthFangRight(Vec3 forward) {
+        Vec3 right = forward.cross(new Vec3(0.0D, 1.0D, 0.0D));
+        return right.lengthSqr() < 1.0E-6D ? new Vec3(1.0D, 0.0D, 0.0D) : right.normalize();
+    }
+
+    private static Vec3 ninthFangGroundPoint(LivingEntity entity, Vec3 start,
+                                             Vec3 forward, double length) {
+        Vec3 horizontal = start.add(forward.scale(length));
+        int groundY = entity.level().getHeight(
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            net.minecraft.util.Mth.floor(horizontal.x),
+            net.minecraft.util.Mth.floor(horizontal.z));
+        double groundCenterY = groundY + EnhancedBreathingConfig.ninthFangWidth * 0.5D;
+        return new Vec3(horizontal.x, groundCenterY, horizontal.z);
+    }
+
+    private static Vec3 ninthFangPullToOwner(LivingEntity entity, Vec3 start,
+                                             Vec3 draggingEnd) {
+        Vec3 towardEnd = draggingEnd.subtract(start);
+        if (towardEnd.lengthSqr() < 1.0E-6D) {
+            return draggingEnd;
+        }
+        Vec3 constrained = start.add(towardEnd.normalize().scale(2.0D));
+        int groundY = entity.level().getHeight(
+            net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+            net.minecraft.util.Mth.floor(constrained.x),
+            net.minecraft.util.Mth.floor(constrained.z));
+        return new Vec3(constrained.x,
+            groundY + EnhancedBreathingConfig.ninthFangWidth * 0.5D,
+            constrained.z);
     }
 	
 	public static BreathingForm tenthForm() {

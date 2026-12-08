@@ -20,7 +20,7 @@ public final class WhiteRedImpactParticle extends TextureSheetParticle {
                                    SpriteSet sprites) {
         super(level, x, y, z, xSpeed, ySpeed, zSpeed);
         setSprite(sprites.get(0, 1));
-        targetScale = 1.0F + (float) (Math.random() * 2.0D);
+        targetScale = (1.0F + (float) (Math.random() * 2.0D)) * 0.5F;
         quadSize = 0.01F;
         lifetime = 12;
         alpha = 1.0F;

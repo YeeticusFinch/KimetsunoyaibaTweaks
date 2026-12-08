@@ -76,6 +76,8 @@ Uses DeferredRegister for all registrations:
 
 ### Shell Execution Safety
 
+- **Never call the shell tool in this repository, including for Gradle, Git, or
+  validation commands.** Use repository search/read/edit tools instead.
 - **Do not spawn shell scripts, nested shell instances, or wrapper commands that launch shells recursively.**
 - This repository is subject to a known shell-recursive-error issue in agent sessions; recursive shell execution can fail or leave the session unusable.
 - Prefer the dedicated repository tools for searching, reading, and editing files. If validation requires a shell script, report that it could not be run rather than spawning a recursive shell process.

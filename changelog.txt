@@ -1,3 +1,17 @@
+1.6.5709
+- Upgraded Beast Breathing 9th Fang Extended Bendy Slash
+- Improved the sounds for Biokineses Black Blood Brambles
+- Improved the sounds for Biokineses Ultimate Authority
+- Upgraded Biokineses Abhorrent Galaxy
+- Fixed the `/transform` command (still WIP) 
+
+1.6.5708
+- Finished Biokineses forms 1-13
+  - Added Ball of Genocide
+  - Reworked Blood Dance
+  - Added sounds for all 13 forms
+- Added `/transform` command (WIP)
+
 1.6.5707
 - Fixed headquarters structure generation
 

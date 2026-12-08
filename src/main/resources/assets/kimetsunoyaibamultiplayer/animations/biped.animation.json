@@ -16917,7 +16917,6 @@
 			}
 		},
 		"beast9": {
-			"loop": "hold_on_last_frame",
 			"animation_length": 1.2917,
 			"bones": {
 				"body": {
