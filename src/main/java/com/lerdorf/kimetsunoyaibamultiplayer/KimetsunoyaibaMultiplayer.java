@@ -1336,6 +1336,14 @@ public class KimetsunoyaibaMultiplayer
         }
 
         @SubscribeEvent
+        public static void initializeTransformationRenderer(
+                net.minecraftforge.client.event.EntityRenderersEvent.AddLayers event)
+        {
+            com.lerdorf.kimetsunoyaibamultiplayer.client.PlayerTransformationRenderer
+                .initializeGeoRenderer(event.getContext());
+        }
+
+        @SubscribeEvent
         public static void registerRenderers(net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event)
         {
             // Register GeckoLib entity renderers

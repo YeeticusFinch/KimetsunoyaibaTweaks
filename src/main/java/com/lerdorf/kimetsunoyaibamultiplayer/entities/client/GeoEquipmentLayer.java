@@ -34,7 +34,7 @@ import software.bernie.geckolib.renderer.layer.BlockAndItemGeoLayer;
  * Custom GeckoLib item layer for rendering held items (swords, shields, etc.)
  * Works like GeoArmorLayer but for held items.
  */
-public class GeoEquipmentLayer<T extends LivingEntity & GeoAnimatable> extends BlockAndItemGeoLayer<T> {
+public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoLayer<T> {
 
     public GeoEquipmentLayer(GeoRenderer<T> renderer) {
         super(renderer);
@@ -46,11 +46,15 @@ public class GeoEquipmentLayer<T extends LivingEntity & GeoAnimatable> extends B
     @Nullable
     @Override
     protected ItemStack getStackForBone(GeoBone bone, T animatable) {
+        LivingEntity entity = livingEntity(animatable);
+        if (entity == null) {
+            return null;
+        }
         String boneName = bone.getName();
 
         // MAIN HAND
         if (boneName.equals("itemMainHand") || boneName.equals("itemMainHand2") || boneName.equals("itemMainHand3")) {
-            ItemStack mainHand = animatable.getItemBySlot(EquipmentSlot.MAINHAND);
+            ItemStack mainHand = entity.getItemBySlot(EquipmentSlot.MAINHAND);
 
             // Kyogai's drums are rendered by the armor layer on the body, not in the hand.
             if (mainHand.getItem() instanceof KyogaiDrumsItem) {
@@ -61,11 +65,11 @@ public class GeoEquipmentLayer<T extends LivingEntity & GeoAnimatable> extends B
             // When entity is peaceful, sword will be displayed on their back/hip by GeoSwordDisplayLayer
             if (SwordDisplayConfig.enabled &&
                 SwordParticleMapping.isKimetsunoyaibaSword(mainHand) &&
-                !EntityCombatStateTracker.isInCombat(animatable) &&
-                !EntityCombatStateTracker.isInSheathingTransition(animatable)) {
-                if (animatable.tickCount % 20 == 0) {
+                !EntityCombatStateTracker.isInCombat(entity) &&
+                !EntityCombatStateTracker.isInSheathingTransition(entity)) {
+                if (entity.tickCount % 20 == 0) {
                     Log.debug("[GeoEquipmentLayer] Hiding in-hand sword for {} (sheathed display mode)",
-                        animatable.getType().getDescriptionId());
+                        entity.getType().getDescriptionId());
                 }
                 return ItemStack.EMPTY; // Hide from hand (render-only)
             }
@@ -75,9 +79,9 @@ public class GeoEquipmentLayer<T extends LivingEntity & GeoAnimatable> extends B
 
         // OFF HAND
         if (boneName.equals("itemOffHand") || boneName.equals("itemOffHand2") || boneName.equals("itemOffHand3")) {
-            ItemStack offhand = animatable.getItemBySlot(EquipmentSlot.OFFHAND);
+            ItemStack offhand = entity.getItemBySlot(EquipmentSlot.OFFHAND);
             if (offhand.isEmpty()) {
-                ItemStack virtualBiokineses = BiokinesesRenderHandler.getVirtualOffhandStack(animatable);
+                ItemStack virtualBiokineses = BiokinesesRenderHandler.getVirtualOffhandStack(entity);
                 if (!virtualBiokineses.isEmpty()) {
                     return virtualBiokineses;
                 }
@@ -87,7 +91,7 @@ public class GeoEquipmentLayer<T extends LivingEntity & GeoAnimatable> extends B
 
         // HEAD (only render *non-armor* head items, like pumpkins)
         if (boneName.equals("Head") || boneName.equals("armorHead")) {
-            ItemStack headStack = animatable.getItemBySlot(EquipmentSlot.HEAD);
+            ItemStack headStack = entity.getItemBySlot(EquipmentSlot.HEAD);
             if (headStack.getItem() instanceof ArmorItem armorItem) {
                 // Skip helmets — armor renderer already handles them
                 if (armorItem.getEquipmentSlot() == EquipmentSlot.HEAD) {
@@ -247,6 +251,10 @@ public class GeoEquipmentLayer<T extends LivingEntity & GeoAnimatable> extends B
             int packedOverlay,
             ItemDisplayContext displayContext
     ) {
+        LivingEntity entity = livingEntity(animatable);
+        if (entity == null) {
+            return;
+        }
         //Log.debug("[GeoEquipmentLayer] Rendering Kanroji sword for entity: {}", animatable.getName().getString());
         // Get the custom renderer via IClientItemExtensions
         IClientItemExtensions extensions = IClientItemExtensions.of(stack);
@@ -256,9 +264,9 @@ public class GeoEquipmentLayer<T extends LivingEntity & GeoAnimatable> extends B
             //Log.debug("[GeoEquipmentLayer] Using custom renderer for Kanroji sword");
             // Render using the custom GeckoLib renderer
             LivingEntity previousEntity = EntityRenderContext.getCurrentEntity();
-            boolean shouldRestore = previousEntity != animatable;
+            boolean shouldRestore = previousEntity != entity;
             if (shouldRestore) {
-                EntityRenderContext.setCurrentEntity(animatable);
+                EntityRenderContext.setCurrentEntity(entity);
             }
             try {
                 customRenderer.renderByItem(
@@ -288,9 +296,19 @@ public class GeoEquipmentLayer<T extends LivingEntity & GeoAnimatable> extends B
                 packedOverlay,
                 poseStack,
                 bufferSource,
-                animatable.level(),
-                animatable.getId()
-            );
+                 entity.level(),
+                 entity.getId()
+             );
+         }
+     }
+
+    private static <T extends GeoAnimatable> LivingEntity livingEntity(T animatable) {
+        if (animatable instanceof LivingEntity entity) {
+            return entity;
         }
+        if (animatable instanceof com.lerdorf.kimetsunoyaibamultiplayer.client.PlayerTransformationAnimatable player) {
+            return player.getCurrentPlayer();
+        }
+        return null;
     }
 }

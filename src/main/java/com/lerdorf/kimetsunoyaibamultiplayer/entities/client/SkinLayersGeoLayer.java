@@ -37,8 +37,7 @@ import java.util.Optional;
  * a client-side optional mod. Its public mesh API and config are used when it
  * is present, rather than copying either implementation into this mod.
  */
-public class SkinLayersGeoLayer<T extends net.minecraft.world.entity.LivingEntity & GeoAnimatable>
-        extends GeoRenderLayer<T> {
+public class SkinLayersGeoLayer<T extends GeoAnimatable> extends GeoRenderLayer<T> {
 
     private static final String HEAD = "head";
     private static final String ARMOR_HEAD = "armorHead";
@@ -72,18 +71,23 @@ public class SkinLayersGeoLayer<T extends net.minecraft.world.entity.LivingEntit
 
     @Override
     public void renderForBone(PoseStack poseStack, T animatable, GeoBone bone, RenderType renderType,
-                              MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick,
-                              int packedLight, int packedOverlay) {
-        if (animatable instanceof PurpleDemonEntity) {
+                       MultiBufferSource bufferSource, VertexConsumer buffer, float partialTick,
+                       int packedLight, int packedOverlay) {
+        net.minecraft.world.entity.LivingEntity entity = livingEntity(animatable);
+        if (entity == null) {
+            return;
+        }
+
+        if (entity instanceof PurpleDemonEntity) {
             return;
         }
 
         MeshApi api = getMeshApi();
-        if (api == null || !withinRenderDistance(animatable)) {
+        if (api == null || !withinRenderDistance(entity)) {
             return;
         }
 
-        if (headOnlyEntity(animatable)
+        if (headOnlyEntity(entity)
                 && !bone.getName().equals(HEAD)
                 && !bone.getName().equals(ARMOR_HEAD)) {
             return;
@@ -104,7 +108,7 @@ public class SkinLayersGeoLayer<T extends net.minecraft.world.entity.LivingEntit
         VertexConsumer skinBuffer = bufferSource.getBuffer(RenderType.entityTranslucent(texture));
         int overlay = packedOverlay == OverlayTexture.NO_OVERLAY
                 ? OverlayTexture.NO_OVERLAY
-                : LivingEntityRenderer.getOverlayCoords(animatable, 0.0F);
+                : LivingEntityRenderer.getOverlayCoords(entity, 0.0F);
 
         switch (bone.getName()) {
             case ARMOR_HEAD -> renderHead(poseStack, meshes.head, skinBuffer, packedLight, overlay, api);
@@ -132,6 +136,17 @@ public class SkinLayersGeoLayer<T extends net.minecraft.world.entity.LivingEntit
         return entity instanceof MantisDemonEntity
                 || entity instanceof DaughterEntity
                 || entity instanceof MotherEntity;
+    }
+
+    private static <T extends GeoAnimatable> net.minecraft.world.entity.LivingEntity
+    livingEntity(T animatable) {
+        if (animatable instanceof net.minecraft.world.entity.LivingEntity living) {
+            return living;
+        }
+        if (animatable instanceof com.lerdorf.kimetsunoyaibamultiplayer.client.PlayerTransformationAnimatable player) {
+            return player.getCurrentPlayer();
+        }
+        return null;
     }
 
     private void renderHead(PoseStack poseStack, MeshPart mesh, VertexConsumer buffer,

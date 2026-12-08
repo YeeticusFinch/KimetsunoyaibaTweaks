@@ -443,6 +443,134 @@ public class AnimationSyncHandler {
         return animationName.equals(activeAnimation.animationId.getPath());
     }
 
+    /**
+     * Returns the synchronized GeckoLib-compatible animation currently
+     * controlling this player, or {@code null} when the player is clear.
+     */
+    public static String getActiveAnimationName(UUID playerUUID) {
+        if (playerUUID == null) {
+            return null;
+        }
+
+        ActiveAnimation activeAnimation = syncedAnimations.get(playerUUID);
+        if (activeAnimation == null || activeAnimation.animationId == null
+            || activeAnimation.modifierLayer == null
+            || activeAnimation.modifierLayer.getAnimation() == null
+            || !activeAnimation.modifierLayer.getAnimation().isActive()) {
+            if (activeAnimation != null) {
+                syncedAnimations.remove(playerUUID, activeAnimation);
+            }
+            return null;
+        }
+
+        return activeAnimation.animationId.getPath();
+    }
+
+    /**
+     * Returns the active high-priority PlayerAnimator animation name when it
+     * was played locally and has not yet gone through the sync packet path.
+     */
+    public static String getActiveAnimationName(AbstractClientPlayer player) {
+        if (player == null) {
+            return null;
+        }
+
+        String synced = getActiveAnimationName(player.getUUID());
+        if (synced != null) {
+            return synced;
+        }
+
+        try {
+            AnimationStack stack = PlayerAnimationAccess.getPlayerAnimLayer(player);
+            if (stack == null) {
+                return null;
+            }
+
+            Field layersField = AnimationStack.class.getDeclaredField("layers");
+            layersField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<Pair<Integer, IAnimation>> layers =
+                (List<Pair<Integer, IAnimation>>) layersField.get(stack);
+            for (Pair<Integer, IAnimation> layer : layers) {
+                if (layer.getLeft() < 3000) {
+                    continue;
+                }
+                IAnimation animation = layer.getRight();
+                if (animation == null || !animation.isActive()) {
+                    continue;
+                }
+                if (animation instanceof ModifierLayer<?> modifier) {
+                    animation = modifier.getAnimation();
+                }
+                if (animation instanceof KeyframeAnimationPlayer playerAnimation) {
+                    KeyframeAnimation data = playerAnimation.getData();
+                    String name = getAnimationDataName(data);
+                    if (name != null) {
+                        return name;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+            // PlayerAnimator is optional and its layer internals may vary.
+        }
+        return null;
+    }
+
+    private static String getAnimationDataName(KeyframeAnimation data) {
+        if (data == null) {
+            return null;
+        }
+        try {
+            Field extraDataField = KeyframeAnimation.class.getDeclaredField("extraData");
+            extraDataField.setAccessible(true);
+            Object extraData = extraDataField.get(data);
+            if (extraData instanceof Map<?, ?> map) {
+                Object name = map.get("name");
+                if (name instanceof String string && !string.isBlank()) {
+                    int separator = string.lastIndexOf(':');
+                    return separator >= 0 ? string.substring(separator + 1) : string;
+                }
+            }
+        } catch (Throwable ignored) {
+            // Fall through; the animation can still be detected as active.
+        }
+        return null;
+    }
+
+    /**
+     * Detects locally played PlayerAnimator ability layers as well as
+     * network-tracked layers. Ability animations use the high-priority range;
+     * lower layers are reserved for locomotion and procedural overlays.
+     */
+    public static boolean hasActiveAbilityAnimation(AbstractClientPlayer player) {
+        if (player == null || getActiveAnimationName(player) != null) {
+            return true;
+        }
+
+        try {
+            AnimationStack stack = PlayerAnimationAccess.getPlayerAnimLayer(player);
+            if (stack == null) {
+                return false;
+            }
+
+            Field layersField = AnimationStack.class.getDeclaredField("layers");
+            layersField.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<Pair<Integer, IAnimation>> layers =
+                (List<Pair<Integer, IAnimation>>) layersField.get(stack);
+            for (Pair<Integer, IAnimation> layer : layers) {
+                IAnimation animation = layer.getRight();
+                if (layer.getLeft() >= 3000 && animation != null && animation.isActive()) {
+                    return true;
+                }
+            }
+        } catch (Throwable ignored) {
+            // PlayerAnimator is optional at runtime; GeckoLib rendering must
+            // continue normally when its internals differ.
+        }
+        return false;
+    }
+
     public static void clearAllAnimations() {
         for (Map.Entry<UUID, ActiveAnimation> entry : syncedAnimations.entrySet()) {
             ActiveAnimation activeAnim = entry.getValue();

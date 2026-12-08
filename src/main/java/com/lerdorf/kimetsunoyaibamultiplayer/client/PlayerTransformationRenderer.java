@@ -8,8 +8,10 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderArmEvent;
@@ -38,6 +40,7 @@ public final class PlayerTransformationRenderer {
     private static final Map<PlayerRenderer, ModelSwap> ACTIVE_SWAPS = new IdentityHashMap<>();
     private static final Map<String, PlayerModel<AbstractClientPlayer>> FIRST_PERSON_MODELS =
         new HashMap<>();
+    private static volatile TransformedPlayerRenderer GEO_RENDERER;
 
     private PlayerTransformationRenderer() {
     }
@@ -76,7 +79,8 @@ public final class PlayerTransformationRenderer {
         }
 
         TransformationState state = TRANSFORMATIONS.get(player.getUUID());
-        if (state == null || !Config.fullMeshTransformations) {
+        if (state == null
+            || Config.transformationRenderMode != Config.TransformationRenderMode.MESH_REPLACEMENT) {
             return;
         }
         TransformationAppearance appearance =
@@ -134,7 +138,8 @@ public final class PlayerTransformationRenderer {
         try {
             PlayerModel<AbstractClientPlayer> model;
             float scale = 1.0F;
-            if (Config.fullMeshTransformations) {
+            if (Config.transformationRenderMode
+                != Config.TransformationRenderMode.TEXTURE_REPLACEMENT) {
                 boolean slim = "slim".equals(player.getModelName());
                 String key = state.appearanceId() + "|" + state.skinIndex() + "|" + slim;
                 model = FIRST_PERSON_MODELS.get(key);
@@ -165,6 +170,10 @@ public final class PlayerTransformationRenderer {
     }
 
     public static ResourceLocation getTextureOverride(AbstractClientPlayer player) {
+        if (Config.transformationRenderMode
+            == Config.TransformationRenderMode.GEO_REPLACED_ENTITY_RENDERER) {
+            return null;
+        }
         TransformationState state = TRANSFORMATIONS.get(player.getUUID());
         if (state == null) {
             return null;
@@ -174,8 +183,21 @@ public final class PlayerTransformationRenderer {
         return appearance == null ? null : appearance.textureForSkin(state.skinIndex());
     }
 
+    public static ResourceLocation getAppearanceId(AbstractClientPlayer player) {
+        TransformationState state = player == null
+            ? null : TRANSFORMATIONS.get(player.getUUID());
+        return state == null ? null : state.appearanceId();
+    }
+
+    public static int getSkinIndex(AbstractClientPlayer player) {
+        TransformationState state = player == null
+            ? null : TRANSFORMATIONS.get(player.getUUID());
+        return state == null ? 0 : state.skinIndex();
+    }
+
     public static float getScale(AbstractClientPlayer player) {
-        if (!Config.fullMeshTransformations) {
+        if (Config.transformationRenderMode
+            != Config.TransformationRenderMode.MESH_REPLACEMENT) {
             return 1.0F;
         }
         TransformationState state = TRANSFORMATIONS.get(player.getUUID());
@@ -185,6 +207,28 @@ public final class PlayerTransformationRenderer {
         TransformationAppearance appearance =
             TransformationAppearanceRegistry.get(state.appearanceId());
         return appearance == null ? 1.0F : appearance.scale();
+    }
+
+    /**
+     * Creates the one GeckoLib replacement renderer after the dispatcher has
+     * created its renderer context.  The renderer is selected per player by
+     * the dispatcher mixin, so ordinary players keep their normal renderer.
+     */
+    public static void initializeGeoRenderer(
+        net.minecraft.client.renderer.entity.EntityRendererProvider.Context context) {
+        if (GEO_RENDERER == null) {
+            GEO_RENDERER = new TransformedPlayerRenderer(context);
+        }
+    }
+
+    public static EntityRenderer<?> getGeoRenderer(Entity entity) {
+        if (!(entity instanceof AbstractClientPlayer player)
+            || Config.transformationRenderMode
+                != Config.TransformationRenderMode.GEO_REPLACED_ENTITY_RENDERER
+            || TRANSFORMATIONS.get(player.getUUID()) == null) {
+            return null;
+        }
+        return GEO_RENDERER;
     }
 
     private static void restore(PlayerRenderer renderer, ModelSwap swap) {

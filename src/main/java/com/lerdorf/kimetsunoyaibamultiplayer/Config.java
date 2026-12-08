@@ -8,6 +8,12 @@ public class Config
 {
     private static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
 
+    public enum TransformationRenderMode {
+        GEO_REPLACED_ENTITY_RENDERER,
+        MESH_REPLACEMENT,
+        TEXTURE_REPLACEMENT
+    }
+
     static {
         BUILDER.comment("Common Configuration")
                 .push("common");
@@ -30,9 +36,16 @@ public class Config
             .comment("Enable error logging for the mod")
             .define("log-error", true);
 
+    private static final ForgeConfigSpec.EnumValue<TransformationRenderMode>
+            TRANSFORMATION_RENDER_MODE = BUILDER
+            .comment("Rendering implementation used by /transform",
+                     "GEO_REPLACED_ENTITY_RENDERER uses GeckoLib on the real player entity.",
+                     "MESH_REPLACEMENT temporarily swaps the native PlayerModel.",
+                     "TEXTURE_REPLACEMENT changes only the player texture.")
+            .defineEnum("transformation-render-mode", TransformationRenderMode.MESH_REPLACEMENT);
+
     private static final ForgeConfigSpec.BooleanValue FULL_MESH_TRANSFORMATIONS = BUILDER
-            .comment("Replace the player's mesh as well as its texture during /transform",
-                     "When false, /transform only changes the player texture and keeps the vanilla player mesh.")
+            .comment("Legacy compatibility setting; use transformation-render-mode instead.")
             .define("full-mesh-transformations", true);
 
     private static final ForgeConfigSpec.BooleanValue ON_SCREEN_DEBUG = BUILDER
@@ -225,7 +238,8 @@ public class Config
     public static boolean logWarning;
     public static boolean logInfo;
     public static boolean logError;
-    public static boolean fullMeshTransformations;
+    public static TransformationRenderMode transformationRenderMode =
+        TransformationRenderMode.MESH_REPLACEMENT;
     public static boolean onScreenDebug;
     public static boolean disableStartupAnimation;
     public static boolean showBreathesValue;
@@ -313,7 +327,11 @@ public class Config
         logWarning = LOG_WARNING.get();
         logInfo = LOG_INFO.get();
         logError = LOG_ERROR.get();
-        fullMeshTransformations = FULL_MESH_TRANSFORMATIONS.get();
+        transformationRenderMode = TRANSFORMATION_RENDER_MODE.get();
+        if (transformationRenderMode == TransformationRenderMode.MESH_REPLACEMENT
+                && !FULL_MESH_TRANSFORMATIONS.get()) {
+            transformationRenderMode = TransformationRenderMode.TEXTURE_REPLACEMENT;
+        }
         Log.startupProbe("Config.onLoad");
         onScreenDebug = ON_SCREEN_DEBUG.get();
         disableStartupAnimation = DISABLE_STARTUP_ANIMATION.get();
