@@ -415,7 +415,12 @@ public final class SwordsmithVillageEscortHandler {
         kakushi.setXRot(VILLAGE_ENTRY_PITCH);
     }
 
-    private static BlockPos getVillageEntryAnchor(ServerLevel level) {
+    public static Mob getVillageEntryKakushi(ServerLevel level) {
+        ensureVillageEntryKakushi(level);
+        return findTaggedEntryKakushi(level);
+    }
+
+    public static BlockPos getVillageEntryAnchor(ServerLevel level) {
         BlockPos preferred = VILLAGE_ENTRY_KAKUSHI_POS;
         if (isSafeVillageEntryAnchor(level, preferred)) {
             return preferred;

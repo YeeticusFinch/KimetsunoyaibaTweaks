@@ -36,13 +36,8 @@ public final class PlayerTransformationGeoModel
     public ResourceLocation getTextureResource(PlayerTransformationAnimatable animatable) {
         AbstractClientPlayer player = animatable.getCurrentPlayer();
         TransformationAppearance appearance = appearance(player);
-        ResourceLocation texture = appearance == null
-            ? null
-            : appearance.textureForSkin(PlayerTransformationRenderer.getSkinIndex(player));
-        return texture == null
-            ? ResourceLocation.fromNamespaceAndPath(
-                "kimetsunoyaibamultiplayer", "textures/entity/mob_slayer_1.png")
-            : texture;
+        return PlayerTransformationRenderer.getTransformationTexture(
+            player, appearance, PlayerTransformationRenderer.getSkinIndex(player));
     }
 
     @Override
@@ -65,8 +60,8 @@ public final class PlayerTransformationGeoModel
         CoreGeoBone head = getAnimationProcessor().getBone("head");
         if (head != null) {
             float pitch = Mth.lerp(partialTick, player.xRotO, player.getXRot());
-            head.setRotX(pitch * Mth.DEG_TO_RAD);
-            head.setRotY(Mth.wrapDegrees(
+            head.setRotX(-pitch * Mth.DEG_TO_RAD);
+            head.setRotY(-Mth.wrapDegrees(
                 Mth.rotLerp(partialTick, player.yHeadRotO, player.yHeadRot)
                     - Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot))
                 * Mth.DEG_TO_RAD);
@@ -89,7 +84,7 @@ public final class PlayerTransformationGeoModel
             CoreGeoBone arm = getAnimationProcessor().getBone(
                 rightArm ? "right_arm" : "left_arm");
             if (arm != null) {
-                arm.setRotX(arm.getRotX() - Mth.sin(swing * Mth.PI) * 1.4F);
+                arm.setRotX(arm.getRotX() + Mth.sin(swing * Mth.PI) * 1.4F);
             }
         }
 

@@ -1435,7 +1435,7 @@ public class KimetsunoyaibaMultiplayer
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.BEAST_BEZIER_CURVE.get(),
                     com.lerdorf.kimetsunoyaibamultiplayer.entities.client.BeastBezierCurveRenderer::new);
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.BEAST_SWORD_PROJECTILE.get(),
-                    context -> new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context));
+                    com.lerdorf.kimetsunoyaibamultiplayer.entities.client.BeastSwordProjectileRenderer::new);
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.DISSOLUTION_COCOON.get(),
                     com.lerdorf.kimetsunoyaibamultiplayer.entities.client.DissolutionCocoonRenderer::new);
             event.registerEntityRenderer(com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.SWAMP_PUDDLE.get(),

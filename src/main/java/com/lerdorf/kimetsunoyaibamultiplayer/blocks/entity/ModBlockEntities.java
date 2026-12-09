@@ -85,6 +85,11 @@ public final class ModBlockEntities {
                 ModBlocks.TRAINING_GOURD_HUGE.get(),
                 ModBlocks.TRAINING_GOURD_GARGANTUAN.get()).build(null));
 
+    public static final RegistryObject<BlockEntityType<FamiliarCageBlockEntity>> FAMILIAR_CAGE =
+        BLOCK_ENTITIES.register("familiar_cage",
+            () -> BlockEntityType.Builder.of(FamiliarCageBlockEntity::new,
+                ModBlocks.FAMILIAR_CAGE.get()).build(null));
+
     private ModBlockEntities() {
     }
 

@@ -5,6 +5,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.config.CustomProgressionConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.events.DemonTransformationHandler;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities;
+import com.lerdorf.kimetsunoyaibamultiplayer.events.SwordsmithVillageEscortHandler;
 import com.lerdorf.kimetsunoyaibamultiplayer.meditation.MeditationMenuService;
 import com.lerdorf.kimetsunoyaibamultiplayer.meditation.MeditationMenuData;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking;
@@ -116,6 +117,8 @@ public final class QuestProgressionManager {
     private static final double SWORDSMITH_KAKUSHI_SEARCH_RADIUS = 48.0D;
     private static final double SWORDSMITH_KAKUSHI_SPAWN_GUARD_RADIUS = 20.0D;
     private static final ResourceLocation KAKUSHI_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "kakushi");
+    private static final ResourceLocation SWORDSMITH_VILLAGE_DIMENSION =
+        ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID, "swordsmith_village");
     private static final List<ResourceLocation> DEMON_HUNT_STRUCTURES = List.of(
         ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "village_swamp"),
         ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_tanjiro"),
@@ -1369,13 +1372,23 @@ public final class QuestProgressionManager {
             return true;
         }
 
+        // While inside Swordsmith Village, all external objectives lead back to
+        // the entry Kakushi. The Swordsmith Village location instead targets
+        // the nearest swordsmith in this dimension.
+        if (isInSwordsmithVillage(player)) {
+            MarkerResult villageMarker = resolveSwordsmithVillageWorldMarker(player);
+            if (villageMarker != null) {
+                sendCrowMarker(player, villageMarker);
+                player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + villageMarker.name() + " is at "
+                    + formatCrowQuestCoordinates(villageMarker.position(), villageMarker.targetLocation())));
+                return true;
+            }
+        }
+
         // First check meditation menu selection for waypoint
         MarkerResult meditationMarker = resolveMeditationMenuMarker(player, role);
         if (meditationMarker != null) {
-            ModNetworking.sendToPlayer(new SetCrowQuestMarkerPacket(
-                meditationMarker.targetLocation(),
-                20 * 60
-            ), player);
+            sendCrowMarker(player, meditationMarker);
             player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + meditationMarker.name() + " is at "
                 + formatCrowQuestCoordinates(meditationMarker.position(), meditationMarker.targetLocation())));
             if (meditationMarker.extraCrowMessage() != null && !meditationMarker.extraCrowMessage().isBlank()) {
@@ -1444,6 +1457,55 @@ public final class QuestProgressionManager {
             .min(java.util.Comparator.comparingDouble(player::distanceToSqr))
             .map(net.minecraft.world.entity.Entity::blockPosition)
             .orElse(null);
+    }
+
+    private static boolean isInSwordsmithVillage(ServerPlayer player) {
+        return player.level().dimension().location().equals(SWORDSMITH_VILLAGE_DIMENSION);
+    }
+
+    private static MarkerResult resolveSwordsmithVillageWorldMarker(ServerPlayer player) {
+        if (SWORDSMITH_VILLAGE_LOCATION_ID.equals(
+            player.getPersistentData().getString("MeditationSelectedId"))) {
+            List<Entity> swordsmiths = player.serverLevel().getEntitiesOfClass(
+                Entity.class,
+                player.getBoundingBox().inflate(4096.0D),
+                entity -> entity.isAlive() && EntityTagHelper.isSwordSmith(entity)
+            );
+            Entity nearestSwordsmith = swordsmiths.stream()
+                .min(java.util.Comparator.comparingDouble(player::distanceToSqr))
+                .orElse(null);
+            if (nearestSwordsmith != null) {
+                return new MarkerResult(
+                    "Swordsmith",
+                    nearestSwordsmith.blockPosition(),
+                    nearestSwordsmith.position(),
+                    null,
+                    nearestSwordsmith.getId()
+                );
+            }
+        }
+
+        Mob entryKakushi = SwordsmithVillageEscortHandler.getVillageEntryKakushi(player.serverLevel());
+        if (entryKakushi != null) {
+            return new MarkerResult(
+                "Swordsmith Village Exit",
+                entryKakushi.blockPosition(),
+                entryKakushi.position(),
+                null,
+                entryKakushi.getId()
+            );
+        }
+
+        BlockPos entry = SwordsmithVillageEscortHandler.getVillageEntryAnchor(player.serverLevel());
+        return new MarkerResult("Swordsmith Village Exit", entry);
+    }
+
+    private static void sendCrowMarker(ServerPlayer player, MarkerResult marker) {
+        ModNetworking.sendToPlayer(new SetCrowQuestMarkerPacket(
+            marker.targetLocation(),
+            20 * 60,
+            marker.trackedEntityId()
+        ), player);
     }
 
     private static MarkerResult resolveMeditationMenuMarker(ServerPlayer player, PlayerRole role) {
@@ -1529,7 +1591,9 @@ public final class QuestProgressionManager {
             return new MarkerResult(
                 "Swordsmith Village Kakushi",
                 kakushi.blockPosition(),
-                includePrompt ? "Show your Scarlet Ore to the Kakushi to be transported to the Swordsmith Village." : null
+                kakushi.position(),
+                includePrompt ? "Show your Scarlet Ore to the Kakushi to be transported to the Swordsmith Village." : null,
+                kakushi.getId()
             );
         }
 
@@ -1596,7 +1660,8 @@ public final class QuestProgressionManager {
 
         ModNetworking.sendToPlayer(new SetCrowQuestMarkerPacket(
             Vec3.atBottomCenterOf(kakushi.blockPosition()),
-            20 * 60
+            20 * 60,
+            kakushi.getId()
         ), player);
         player.sendSystemMessage(Component.literal(
             "§6[Crow] §fShow your Scarlet Ore to the Kakushi to be transported to the Swordsmith Village."
@@ -1738,16 +1803,21 @@ public final class QuestProgressionManager {
         return "";
     }
 
-    private record MarkerResult(String name, BlockPos position, Vec3 targetLocation, String extraCrowMessage) {
+    private record MarkerResult(String name, BlockPos position, Vec3 targetLocation, String extraCrowMessage,
+                                int trackedEntityId) {
         MarkerResult {
         }
 
         private MarkerResult(String name, BlockPos position) {
-            this(name, position, Vec3.atBottomCenterOf(position), null);
+            this(name, position, Vec3.atBottomCenterOf(position), null, -1);
         }
 
         private MarkerResult(String name, BlockPos position, String extraCrowMessage) {
-            this(name, position, Vec3.atBottomCenterOf(position), extraCrowMessage);
+            this(name, position, Vec3.atBottomCenterOf(position), extraCrowMessage, -1);
+        }
+
+        private MarkerResult(String name, BlockPos position, Vec3 targetLocation, String extraCrowMessage) {
+            this(name, position, targetLocation, extraCrowMessage, -1);
         }
     }
 
@@ -1948,6 +2018,24 @@ public final class QuestProgressionManager {
         }
 
         return restartCurrentQuestStageInternal(player, role);
+    }
+
+    /**
+     * Force-completes the current step and advances the player's quest.
+     * This is intended as a recovery command when a quest step becomes stuck.
+     */
+    public static boolean advanceCurrentQuestStep(ServerPlayer player, PlayerRole role) {
+        if (!CustomProgressionConfig.isCustomProgressionEnabled()) {
+            return false;
+        }
+
+        QuestRuntimeContext context = getOrInitializeContext(player, role);
+        if (context == null) {
+            return false;
+        }
+
+        completeStep(player, context);
+        return true;
     }
 
     private static RestartQuestStageResult restartCurrentQuestStageInternal(ServerPlayer player, PlayerRole role) {

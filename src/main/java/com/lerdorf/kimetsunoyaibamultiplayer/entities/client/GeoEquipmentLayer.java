@@ -1,9 +1,12 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.entities.client;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Log;
+import com.lerdorf.kimetsunoyaibamultiplayer.Config;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.EntityCombatStateTracker;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.EntityRenderContext;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.BiokinesesRenderHandler;
+import com.lerdorf.kimetsunoyaibamultiplayer.client.PlayerTransformationAnimatable;
+import com.lerdorf.kimetsunoyaibamultiplayer.api.SwordRegistry;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.SwordDisplayConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordKanrojiAnimated;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordLoveAnimated;
@@ -14,8 +17,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
@@ -50,6 +51,7 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
         if (entity == null) {
             return null;
         }
+        boolean transformedPlayer = animatable instanceof PlayerTransformationAnimatable;
         String boneName = bone.getName();
 
         // MAIN HAND
@@ -65,6 +67,7 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
             // When entity is peaceful, sword will be displayed on their back/hip by GeoSwordDisplayLayer
             if (SwordDisplayConfig.enabled &&
                 SwordParticleMapping.isKimetsunoyaibaSword(mainHand) &&
+                !transformedPlayer &&
                 !EntityCombatStateTracker.isInCombat(entity) &&
                 !EntityCombatStateTracker.isInSheathingTransition(entity)) {
                 if (entity.tickCount % 20 == 0) {
@@ -179,15 +182,10 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
 
         // ✅ OFF HAND – shield or second weapon
         if (boneName.startsWith("itemOffHand")) {
-            boolean isNichirinSword = false;
-            boolean isBiokineses = stack.getItem() == ModItems.BIOKINESES.get();
-            ResourceLocation key = BuiltInRegistries.ITEM.getKey(stack.getItem());
-            if (key != null && key.toString().toLowerCase().contains("nichirin")) {
-                // This is a Nichirin item
-                isNichirinSword = true;
-            }
-
             poseStack.pushPose();
+            boolean isNichirinSword = isTransformationNichirinSword(stack);
+            boolean isBiokineses = stack.getItem() == ModItems.BIOKINESES.get();
+
             if (isNichirinSword || isBiokineses) {
                 poseStack.translate(0.0, 0.2, -0.03);
                 poseStack.mulPose(Axis.XP.rotationDegrees(-90f));
@@ -208,6 +206,11 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
             if (stack.getItem() instanceof ShieldItem) {
                 poseStack.translate(0.0f, -0.2f, -0.05f);
                 poseStack.mulPose(Axis.YP.rotationDegrees(180f));
+            }
+            if (animatable instanceof PlayerTransformationAnimatable
+                && Config.transformationRenderMode
+                    == Config.TransformationRenderMode.GEO_REPLACED_ENTITY_RENDERER) {
+                applyTransformationLeftHandItemTransform(poseStack, stack);
             }
 
             if (stack.getItem() instanceof NichirinSwordKanrojiAnimated ||
@@ -235,6 +238,62 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
 
         // Default
         super.renderStackForBone(poseStack, bone, stack, animatable, bufferSource, partialTick, packedLight, packedOverlay);
+    }
+
+    private static void applyTransformationLeftHandItemTransform(PoseStack poseStack, ItemStack stack) {
+        boolean biokineses = stack.getItem() == ModItems.BIOKINESES.get();
+        boolean nichirin = !biokineses && isTransformationNichirinSword(stack);
+
+        double translateX;
+        double translateY;
+        double translateZ;
+        double rotateX;
+        double rotateY;
+        double rotateZ;
+        double scale;
+
+        if (nichirin) {
+            translateX = Config.transformationNichirinLeftHandTranslateX;
+            translateY = Config.transformationNichirinLeftHandTranslateY;
+            translateZ = Config.transformationNichirinLeftHandTranslateZ;
+            rotateX = Config.transformationNichirinLeftHandRotateX;
+            rotateY = Config.transformationNichirinLeftHandRotateY;
+            rotateZ = Config.transformationNichirinLeftHandRotateZ;
+            scale = Config.transformationNichirinLeftHandScale;
+        } else if (biokineses) {
+            translateX = Config.transformationBiokinesesLeftHandTranslateX;
+            translateY = Config.transformationBiokinesesLeftHandTranslateY;
+            translateZ = Config.transformationBiokinesesLeftHandTranslateZ;
+            rotateX = Config.transformationBiokinesesLeftHandRotateX;
+            rotateY = Config.transformationBiokinesesLeftHandRotateY;
+            rotateZ = Config.transformationBiokinesesLeftHandRotateZ;
+            scale = Config.transformationBiokinesesLeftHandScale;
+        } else {
+            translateX = Config.transformationOtherLeftHandTranslateX;
+            translateY = Config.transformationOtherLeftHandTranslateY;
+            translateZ = Config.transformationOtherLeftHandTranslateZ;
+            rotateX = Config.transformationOtherLeftHandRotateX;
+            rotateY = Config.transformationOtherLeftHandRotateY;
+            rotateZ = Config.transformationOtherLeftHandRotateZ;
+            scale = Config.transformationOtherLeftHandScale;
+        }
+
+        poseStack.translate(
+            translateX, translateY, translateZ);
+        poseStack.mulPose(Axis.XP.rotationDegrees((float) rotateX));
+        poseStack.mulPose(Axis.YP.rotationDegrees((float) rotateY));
+        poseStack.mulPose(Axis.ZP.rotationDegrees((float) rotateZ));
+        float scaleValue = (float) scale;
+        poseStack.scale(scaleValue, scaleValue, scaleValue);
+    }
+
+    private static boolean isTransformationNichirinSword(ItemStack stack) {
+        SwordRegistry.RegisteredSword registeredSword =
+            SwordRegistry.getSword(stack.getItem());
+        if (registeredSword != null) {
+            return registeredSword.getCategory() == SwordRegistry.SwordCategory.NICHIRIN;
+        }
+        return SwordParticleMapping.isKimetsunoyaibaSword(stack);
     }
 
     /**

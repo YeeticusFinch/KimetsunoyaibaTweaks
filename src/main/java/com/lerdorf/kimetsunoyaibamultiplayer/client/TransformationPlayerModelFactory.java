@@ -78,7 +78,10 @@ public final class TransformationPlayerModelFactory {
             player.getYRot(), player.getXRot());
         poseStack.pushPose();
         poseStack.scale(scale, scale, scale);
-        RenderType renderType = RenderType.entitySolid(texture);
+        // Match the native player renderer's texture pipeline. In particular,
+        // entitySolid() drops transparent skin pixels used by several
+        // transformation textures in first person.
+        RenderType renderType = model.renderType(texture);
         (arm == HumanoidArm.RIGHT ? model.rightArm : model.leftArm).render(
             poseStack, buffers.getBuffer(renderType), packedLight,
             OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, 1.0F);

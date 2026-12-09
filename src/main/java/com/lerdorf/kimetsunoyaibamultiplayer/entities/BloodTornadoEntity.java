@@ -30,7 +30,9 @@ import software.bernie.geckolib.core.animation.AnimationController;
 import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** Server-authoritative animated tornado used by Merciless Punishment. */
@@ -59,6 +61,8 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_NO_GRAVITY =
         SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_EXPLOSIVE =
+        SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DATA_LIFETIME =
         SynchedEntityData.defineId(BloodTornadoEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_ORBITING =
@@ -76,6 +80,9 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
     private int ticksAlive;
     private int lifetime = 21;
     private boolean climbing;
+    private boolean explosionTriggered;
+    private UUID explosiveAuraId;
+    private final Set<UUID> damagedTargets = new HashSet<>();
 
     public BloodTornadoEntity(EntityType<? extends BloodTornadoEntity> type, Level level) {
         super(type, level);
@@ -101,6 +108,7 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         this.lifetime = Math.max(1, lifetime);
         entityData.set(DATA_LIFETIME, this.lifetime);
         entityData.set(DATA_ORBITING, false);
+        explosiveAuraId = null;
         setOldPosAndRot();
     }
 
@@ -108,6 +116,27 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         initialize(position, direction, owner, lifetime);
         entityData.set(DATA_NO_GRAVITY, true);
         setNoGravity(true);
+    }
+
+    /** Initializes the explosive blood tornado variant used by Merciless Punishment. */
+    public void initializeExplosive(Vec3 position, Vec3 direction, LivingEntity owner,
+                                    int lifetime) {
+        initialize(position, direction, owner, lifetime);
+        entityData.set(DATA_EXPLOSIVE, true);
+        explosiveAuraId = UUID.randomUUID();
+    }
+
+    public boolean isExplosive() {
+        return entityData.get(DATA_EXPLOSIVE);
+    }
+
+    /** Forces the explosive variant to detonate before its normal lifetime expires. */
+    public void triggerExplosion() {
+        if (!isExplosive()) {
+            discard();
+            return;
+        }
+        explode();
     }
 
     /** Holds this tornado at a server-controlled orbit position. */
@@ -183,6 +212,7 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         entityData.define(DATA_UP_Z, 0.0F);
         entityData.define(DATA_CLIMBING, false);
         entityData.define(DATA_NO_GRAVITY, false);
+        entityData.define(DATA_EXPLOSIVE, false);
         entityData.define(DATA_LIFETIME, 21);
         entityData.define(DATA_ORBITING, false);
         entityData.define(DATA_ORBIT_X, 0.0F);
@@ -210,7 +240,11 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         int age = ticksAlive++;
         int activeLifetime = Math.max(1, entityData.get(DATA_LIFETIME));
         if (age >= activeLifetime) {
-            discard();
+            if (isExplosive()) {
+                explode();
+            } else {
+                discard();
+            }
             return;
         }
 
@@ -261,6 +295,9 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         }
 
         ServerLevel serverLevel = (ServerLevel) level();
+        if (isExplosive() && explosiveAuraId != null) {
+            Biokineses.updateExplosiveBloodTornadoAura(serverLevel, this, explosiveAuraId, age);
+        }
         spawnImpact(serverLevel, position());
         if (age % 2 == 0) {
             LivingEntity owner = getOwner();
@@ -293,8 +330,27 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
             if (Damager.hurt(owner, target, DAMAGE, true)) {
                 spawnImpact(serverLevel, target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D));
                 launchTarget(target);
+                if (isExplosive() && damagedTargets.add(target.getUUID())
+                    && damagedTargets.size() >= 3) {
+                    explode();
+                    return;
+                }
             }
         }
+    }
+
+    private void explode() {
+        if (explosionTriggered || !(level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        explosionTriggered = true;
+        Vec3 origin = position();
+        LivingEntity owner = getOwner();
+        if (explosiveAuraId != null) {
+            Biokineses.clearExplosiveBloodTornadoAura(serverLevel, this, explosiveAuraId);
+        }
+        Biokineses.startExplosiveBloodTornadoExplosion(serverLevel, owner, origin, gravityUp);
+        discard();
     }
 
     private void launchTarget(LivingEntity target) {
@@ -388,6 +444,10 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         ticksAlive = tag.getInt("TicksAlive");
         lifetime = Math.max(1, tag.getInt("Lifetime"));
         entityData.set(DATA_LIFETIME, lifetime);
+        entityData.set(DATA_EXPLOSIVE, tag.getBoolean("Explosive"));
+        if (isExplosive() && explosiveAuraId == null) {
+            explosiveAuraId = UUID.randomUUID();
+        }
         if (tag.hasUUID("Owner")) {
             setOwner(tag.getUUID("Owner"));
         }
@@ -403,6 +463,7 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         super.addAdditionalSaveData(tag);
         tag.putInt("TicksAlive", ticksAlive);
         tag.putInt("Lifetime", lifetime);
+        tag.putBoolean("Explosive", isExplosive());
         UUID ownerId = entityData.get(DATA_OWNER).orElse(null);
         if (ownerId != null) {
             tag.putUUID("Owner", ownerId);

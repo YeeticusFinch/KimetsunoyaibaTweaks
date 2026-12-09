@@ -131,9 +131,10 @@ public final class PlayerTransformationRenderer {
         }
         TransformationAppearance appearance =
             TransformationAppearanceRegistry.get(state.appearanceId());
-        if (appearance == null || appearance.textureForSkin(state.skinIndex()) == null) {
+        if (appearance == null) {
             return;
         }
+        ResourceLocation texture = getTransformationTexture(player, appearance, state.skinIndex());
 
         try {
             PlayerModel<AbstractClientPlayer> model;
@@ -161,7 +162,7 @@ public final class PlayerTransformationRenderer {
             TransformationPlayerModelFactory.renderFirstPersonArm(
                 model, player, event.getArm(), event.getPoseStack(),
                 event.getMultiBufferSource(), event.getPackedLight(),
-                appearance.textureForSkin(state.skinIndex()), scale);
+                texture, scale);
             event.setCanceled(true);
         } catch (Throwable throwable) {
             System.err.println("[KnY-MP] Failed to render transformed first-person arm: "
@@ -180,7 +181,9 @@ public final class PlayerTransformationRenderer {
         }
         TransformationAppearance appearance =
             TransformationAppearanceRegistry.get(state.appearanceId());
-        return appearance == null ? null : appearance.textureForSkin(state.skinIndex());
+        return appearance == null
+            ? null
+            : getTransformationTexture(player, appearance, state.skinIndex());
     }
 
     public static ResourceLocation getAppearanceId(AbstractClientPlayer player) {
@@ -207,6 +210,26 @@ public final class PlayerTransformationRenderer {
         TransformationAppearance appearance =
             TransformationAppearanceRegistry.get(state.appearanceId());
         return appearance == null ? 1.0F : appearance.scale();
+    }
+
+    /**
+     * Returns the selected transformation texture when it is available. A
+     * missing optional/base-mod texture falls back to the player's actual skin
+     * instead of binding Minecraft's purple missing-texture image.
+     */
+    public static ResourceLocation getTransformationTexture(
+        AbstractClientPlayer player, TransformationAppearance appearance, int skinIndex) {
+        ResourceLocation texture = appearance == null
+            ? null : appearance.textureForSkin(skinIndex);
+        if (texture != null
+            && net.minecraft.client.Minecraft.getInstance().getResourceManager()
+                .getResource(texture).isPresent()) {
+            return texture;
+        }
+        return player == null
+            ? ResourceLocation.fromNamespaceAndPath(
+                KimetsunoyaibaMultiplayer.MODID, "textures/entity/mob_slayer_1.png")
+            : player.getSkinTextureLocation();
     }
 
     /**

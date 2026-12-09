@@ -6,27 +6,27 @@ import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
  * Player renderers are stored in EntityRenderDispatcher.playerRenderers
- * instead of the normal entity-type renderer map.  Select the GeckoLib
- * replacement before vanilla performs that lookup.
+ * instead of the normal entity-type renderer map. Replace the renderer only
+ * for the dispatcher's third-person render path. First-person Minecraft hand
+ * rendering directly casts getRenderer(player) to PlayerRenderer.
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class PlayerTransformationGeoRendererMixin {
-    @Inject(
-        method = "getRenderer(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/client/renderer/entity/EntityRenderer;",
-        at = @At("HEAD"),
-        cancellable = true
+    @Redirect(
+        method = "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;getRenderer(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/client/renderer/entity/EntityRenderer;"
+        )
     )
-    private void kimetsunoyaibamultiplayer$getTransformationRenderer(
-        Entity entity, CallbackInfoReturnable<EntityRenderer<?>> callbackInfo) {
+    private EntityRenderer<?> kimetsunoyaibamultiplayer$getTransformationRenderer(
+        EntityRenderDispatcher dispatcher, Entity entity) {
         EntityRenderer<?> renderer =
             PlayerTransformationRenderer.getGeoRenderer(entity);
-        if (renderer != null) {
-            callbackInfo.setReturnValue(renderer);
-        }
+        return renderer != null ? renderer : dispatcher.getRenderer(entity);
     }
 }

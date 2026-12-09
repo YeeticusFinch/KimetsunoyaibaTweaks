@@ -2,8 +2,11 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities.client;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.client.EntityCombatStateTracker;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.EntityRenderContext;
+import com.lerdorf.kimetsunoyaibamultiplayer.client.PlayerTransformationAnimatable;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.SheathModelRenderer;
+import com.lerdorf.kimetsunoyaibamultiplayer.client.SheathCosmeticsClientState;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.SwordSheathRegistry;
+import com.lerdorf.kimetsunoyaibamultiplayer.client.SwordDisplayTracker;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.SwordDisplayConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.Log;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BreathingSlayerEntity;
@@ -35,7 +38,7 @@ import software.bernie.geckolib.util.RenderUtils;
  * Render layer for displaying nichirin swords + sheaths on GeckoLib entities
  * when they are out of combat (mirrors the player sword display logic).
  */
-public class GeoSwordDisplayLayer<T extends LivingEntity & GeoAnimatable> extends GeoRenderLayer<T> {
+public class GeoSwordDisplayLayer<T extends GeoAnimatable> extends GeoRenderLayer<T> {
     private static final String ANCHOR_BONE_NAME = "body";
 
     public GeoSwordDisplayLayer(GeoRenderer<T> renderer) {
@@ -50,12 +53,8 @@ public class GeoSwordDisplayLayer<T extends LivingEntity & GeoAnimatable> extend
             return;
         }
 
-        if (isInvisibilityAnimationActive(animatable)) {
-            return;
-        }
-
-        ItemStack mainHand = animatable.getItemBySlot(EquipmentSlot.MAINHAND);
-        if (!SwordParticleMapping.isKimetsunoyaibaSword(mainHand) || SwordParticleMapping.isSheathExempt(mainHand)) {
+        LivingEntity entity = livingEntity(animatable);
+        if (entity == null || isInvisibilityAnimationActive(entity)) {
             return;
         }
 
@@ -64,15 +63,26 @@ public class GeoSwordDisplayLayer<T extends LivingEntity & GeoAnimatable> extend
             return;
         }
 
-        EntityCombatStateTracker.updateCombatState(animatable);
-        boolean inCombat = EntityCombatStateTracker.isInCombat(animatable);
-        boolean sheathingTransition = EntityCombatStateTracker.isInSheathingTransition(animatable);
+        if (animatable instanceof PlayerTransformationAnimatable
+            && entity instanceof net.minecraft.client.player.AbstractClientPlayer player) {
+            renderPlayerDisplays(poseStack, bufferSource, packedLight, player, anchorBone, partialTick);
+            return;
+        }
+
+        ItemStack mainHand = entity.getItemBySlot(EquipmentSlot.MAINHAND);
+        if (!SwordParticleMapping.isKimetsunoyaibaSword(mainHand) || SwordParticleMapping.isSheathExempt(mainHand)) {
+            return;
+        }
+
+        EntityCombatStateTracker.updateCombatState(entity);
+        boolean inCombat = EntityCombatStateTracker.isInCombat(entity);
+        boolean sheathingTransition = EntityCombatStateTracker.isInSheathingTransition(entity);
 
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(mainHand.getItem());
         boolean hasPerSwordOverride = SwordDisplayConfig.swordPositionOverrides.containsKey(itemId.toString());
         SwordDisplayConfig.SwordDisplayPosition position =
             SwordDisplayConfig.getPositionForSword(itemId.toString());
-        if (animatable instanceof DemonSlayerEntity slayer) {
+        if (entity instanceof DemonSlayerEntity slayer) {
             // Respect explicit per-sword config placement for demon slayers first.
             // Entity behavior only provides fallback placement when no override exists.
             if (!hasPerSwordOverride) {
@@ -88,25 +98,108 @@ public class GeoSwordDisplayLayer<T extends LivingEntity & GeoAnimatable> extend
         }
         // Primary entity sheath slot is always left; secondary (when present) is right.
         boolean isLeft = true;
-        if (animatable instanceof DemonSlayerEntity && animatable.tickCount % 20 == 0) {
+        if (entity instanceof DemonSlayerEntity && entity.tickCount % 20 == 0) {
             Log.debug("[GeoSwordDisplayLayer] {} render mode: inCombat={}, sheathingTransition={}, position={}, side={}",
-                animatable.getType().getDescriptionId(), inCombat, sheathingTransition, position, isLeft ? "left" : "right");
+                entity.getType().getDescriptionId(), inCombat, sheathingTransition, position, isLeft ? "left" : "right");
         }
 
         poseStack.pushPose();
-        applyEntityYawRotation(poseStack, animatable, partialTick);
+        applyEntityYawRotation(poseStack, entity, partialTick);
         poseStack.translate(0, 0.01f, 0);
         RenderUtils.prepMatrixForBone(poseStack, anchorBone);
 
         if (inCombat || sheathingTransition) {
-            renderSheathOnly(poseStack, bufferSource, packedLight, animatable, mainHand, position, isLeft);
+            renderSheathOnly(poseStack, bufferSource, packedLight, entity, mainHand, position, isLeft);
         } else {
-            renderSwordWithSheath(poseStack, bufferSource, packedLight, animatable, mainHand, position, isLeft);
+            renderSwordWithSheath(poseStack, bufferSource, packedLight, entity, mainHand, position, isLeft);
         }
 
-        renderSuperSeniorExtraSheaths(poseStack, bufferSource, packedLight, animatable);
+        renderSuperSeniorExtraSheaths(poseStack, bufferSource, packedLight, entity);
 
         poseStack.popPose();
+    }
+
+    private static void renderPlayerDisplays(
+        PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+        net.minecraft.client.player.AbstractClientPlayer player,
+        GeoBone anchorBone, float partialTick) {
+        SwordDisplayTracker.SwordDisplayState state =
+            SwordDisplayTracker.getDisplayState(player.getUUID());
+        if (!state.hasLeftSword() && !state.hasRightSword()
+            && !state.shouldShowLeftSheath() && !state.shouldShowRightSheath()) {
+            return;
+        }
+
+        poseStack.pushPose();
+        applyEntityYawRotation(poseStack, player, partialTick);
+        poseStack.translate(0, 0.01f, 0);
+        RenderUtils.prepMatrixForBone(poseStack, anchorBone);
+
+        applyPlayerDisplayOffsets(poseStack, player);
+        if (state.hasLeftSword()) {
+            renderSwordWithSheath(poseStack, buffer, packedLight, player,
+                state.getLeftHipSword(), state.getLeftPosition(), true);
+        } else if (state.shouldShowLeftSheath()) {
+            renderPlayerSheathOnly(poseStack, buffer, packedLight, player,
+                state.leftSheathItem, state.leftSheathSwordItem,
+                state.getLeftPosition(), true);
+        }
+
+        if (state.hasRightSword()) {
+            renderSwordWithSheath(poseStack, buffer, packedLight, player,
+                state.getRightHipSword(), state.getRightPosition(), false);
+        } else if (state.shouldShowRightSheath()) {
+            renderPlayerSheathOnly(poseStack, buffer, packedLight, player,
+                state.rightSheathItem, state.rightSheathSwordItem,
+                state.getRightPosition(), false);
+        }
+
+        poseStack.popPose();
+    }
+
+    private static void applyPlayerDisplayOffsets(
+        PoseStack poseStack, net.minecraft.client.player.AbstractClientPlayer player) {
+        SheathCosmeticsClientState.State state =
+            SheathCosmeticsClientState.get(player.getUUID());
+        if (state == null) {
+            return;
+        }
+        poseStack.translate(state.translateX(), state.translateY(), state.translateZ());
+        poseStack.mulPose(Axis.ZP.rotationDegrees((float) state.rotateZ()));
+        poseStack.mulPose(Axis.YP.rotationDegrees((float) state.rotateY()));
+        poseStack.mulPose(Axis.XP.rotationDegrees((float) state.rotateX()));
+    }
+
+    private static void renderPlayerSheathOnly(
+        PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+        LivingEntity entity, Item sheathItem, Item swordItem,
+        SwordDisplayConfig.SwordDisplayPosition position, boolean isLeft) {
+        if (!SwordDisplayConfig.renderSheaths || sheathItem == null) {
+            return;
+        }
+
+        ItemStack sword = swordItem == null ? ItemStack.EMPTY : new ItemStack(swordItem);
+        poseStack.pushPose();
+        if (position == SwordDisplayConfig.SwordDisplayPosition.HIP) {
+            applyHipPosition(poseStack, !isLeft, sword);
+        } else {
+            applyBackPosition(poseStack, !isLeft, sword);
+        }
+        float scale = resolveDisplayScale(
+            sword, !isLeft, position == SwordDisplayConfig.SwordDisplayPosition.BACK);
+        poseStack.scale(scale, scale, scale);
+        renderSheath(sheathItem, poseStack, buffer, packedLight, entity);
+        poseStack.popPose();
+    }
+
+    private static <T extends GeoAnimatable> LivingEntity livingEntity(T animatable) {
+        if (animatable instanceof LivingEntity entity) {
+            return entity;
+        }
+        if (animatable instanceof PlayerTransformationAnimatable player) {
+            return player.getCurrentPlayer();
+        }
+        return null;
     }
 
     private static void renderSuperSeniorExtraSheaths(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
@@ -163,7 +256,7 @@ public class GeoSwordDisplayLayer<T extends LivingEntity & GeoAnimatable> extend
 
         float scale = resolveDisplayScale(swordStack, !isLeft, backPosition);
         poseStack.scale(scale, scale, scale);
-        SheathModelRenderer.renderSheath(sheathItem, poseStack, buffer, packedLight, entity.getId());
+        renderSheath(sheathItem, poseStack, buffer, packedLight, entity);
         poseStack.popPose();
     }
 
@@ -201,7 +294,7 @@ public class GeoSwordDisplayLayer<T extends LivingEntity & GeoAnimatable> extend
         if (SwordDisplayConfig.renderSheaths) {
             Item sheathItem = SwordSheathRegistry.getSheathItem(sword);
             if (sheathItem != null) {
-                SheathModelRenderer.renderSheath(sheathItem, poseStack, buffer, packedLight, entity.getId());
+                renderSheath(sheathItem, poseStack, buffer, packedLight, entity);
             }
         }
 
@@ -270,9 +363,21 @@ public class GeoSwordDisplayLayer<T extends LivingEntity & GeoAnimatable> extend
         float scale = resolveDisplayScale(sword, !isLeft, position == SwordDisplayConfig.SwordDisplayPosition.BACK);
         poseStack.scale(scale, scale, scale);
 
-        SheathModelRenderer.renderSheath(sheathItem, poseStack, buffer, packedLight, entity.getId());
+        renderSheath(sheathItem, poseStack, buffer, packedLight, entity);
 
         poseStack.popPose();
+    }
+
+    private static void renderSheath(Item sheathItem, PoseStack poseStack,
+                                     MultiBufferSource buffer, int packedLight,
+                                     LivingEntity entity) {
+        if (entity instanceof net.minecraft.client.player.AbstractClientPlayer player) {
+            SheathModelRenderer.renderSheath(
+                sheathItem, poseStack, buffer, packedLight, entity.getId(), player.getUUID());
+        } else {
+            SheathModelRenderer.renderSheath(
+                sheathItem, poseStack, buffer, packedLight, entity.getId());
+        }
     }
 
 

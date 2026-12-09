@@ -11,6 +11,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -31,12 +32,17 @@ public class CrowQuestMarkerHandlerClient {
      * Client-only: Set quest marker and play sound
      */
     public static void setQuestMarker(UUID playerId, Vec3 targetLocation, long currentTime, long durationTicks) {
+        setQuestMarker(playerId, targetLocation, currentTime, durationTicks, -1);
+    }
+
+    public static void setQuestMarker(UUID playerId, Vec3 targetLocation, long currentTime,
+                                      long durationTicks, int trackedEntityId) {
         if (!EntityConfig.crowEnhancementsEnabled) {
             return;
         }
 
         CrowQuestMarkerHandler.QuestMarker marker = new CrowQuestMarkerHandler.QuestMarker(
-            playerId, targetLocation, currentTime, durationTicks);
+            playerId, targetLocation, currentTime, durationTicks, trackedEntityId);
         CrowQuestMarkerHandler.addQuestMarker(playerId, marker);
 
         // Play random crow sound to indicate waypoint was set
@@ -109,6 +115,13 @@ public class CrowQuestMarkerHandlerClient {
 
         if (marker == null) {
             return;
+        }
+
+        if (marker.trackedEntityId >= 0) {
+            Entity trackedEntity = mc.level.getEntity(marker.trackedEntityId);
+            if (trackedEntity != null && trackedEntity.isAlive()) {
+                marker.updateTargetLocation(trackedEntity.position());
+            }
         }
 
         // Check if expired

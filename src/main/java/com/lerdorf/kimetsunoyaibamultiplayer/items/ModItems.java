@@ -8,6 +8,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.RuiBloodDemonArt;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.VindicatorsBane;
 import com.lerdorf.kimetsunoyaibamultiplayer.blocks.TrainingGourdDifficulty;
 import com.lerdorf.kimetsunoyaibamultiplayer.blocks.TrainingGourdSize;
+import com.lerdorf.kimetsunoyaibamultiplayer.blocks.FamiliarCageBlock;
+import com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks;
 import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -39,6 +41,10 @@ public class ModItems {
 
     public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
         DeferredRegister.create(Registries.CREATIVE_MODE_TAB, KimetsunoyaibaMultiplayer.MODID);
+
+    public static final RegistryObject<Item> FAMILIAR_CAGE = ITEMS.register("familiar_cage",
+        () -> new FamiliarCageItem((FamiliarCageBlock) ModBlocks.FAMILIAR_CAGE.get(),
+            new Item.Properties().stacksTo(1)));
 
     // Nichirin swords with breathing techniques
     public static final RegistryObject<Item> NICHIRINSWORD_MIST = ITEMS.register("nichirinsword_mist",
@@ -808,6 +814,7 @@ public class ModItems {
                 addSortedSwords(output);
 
                 addItems(output,
+                    FAMILIAR_CAGE.get(),
                     com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.HEMOLITH_ORE.get(),
                     com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.WISTERIA_LOG.get(),
                     com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.STRIPPED_WISTERIA_LOG.get(),

@@ -130,6 +130,19 @@ public final class Biokineses {
     private static final int CLAW_GUARD_TICKS = 10;
     private static final double CLAW_AOE_SIZE = 5.0D;
     private static final int MERCILESS_END_TICK = 21;
+    private static final int MERCILESS_EXPLOSION_TICKS = 20;
+    private static final int MERCILESS_EXPLOSION_VINE_COUNT = 6;
+    private static final int MERCILESS_EXPLOSION_VINE_POINTS = 32;
+    private static final int MERCILESS_EXPLOSION_VINE_HEIGHT_TICKS = 15;
+    private static final double MERCILESS_EXPLOSION_VINE_ROTATIONS_MIN = 2.25D;
+    private static final double MERCILESS_EXPLOSION_VINE_ROTATIONS_MAX = 3.0D;
+    private static final double MERCILESS_EXPLOSION_RADIUS = 20.0D;
+    private static final double MERCILESS_EXPLOSION_CONE_HEIGHT = 16.0D;
+    private static final double MERCILESS_EXPLOSION_CONE_TOP_RADIUS = 12.0D;
+    private static final double MERCILESS_EXPLOSION_VINE_DIAMETER = 0.32D;
+    private static final float MERCILESS_EXPLOSION_VINE_DAMAGE = 8.0F;
+    private static final double MERCILESS_EXPLOSION_LAUNCH_UPWARD = 1.15D;
+    private static final double MERCILESS_EXPLOSION_LAUNCH_TANGENTIAL = 1.0D;
     private static final int ULTIMATE_CHARGE_END_TICK = 15;
     private static final int ULTIMATE_SLAM_TICK = 17;
     private static final int ULTIMATE_CANCEL_TICK = 57;
@@ -285,6 +298,7 @@ public final class Biokineses {
     private static final double ABHORRENT_VINE_RADIUS = 25.0D;
     private static final double ABHORRENT_VINE_ROTATION_SPEED = 0.12D;
     private static final double ABHORRENT_VINE_DIAMETER = FleshVineEntity.DEFAULT_DIAMETER * 2.0D;
+    private static final double ABHORRENT_LEVITATION_MAX_HEIGHT = 10.0D;
     private static final int GENOCIDE_CHARGE_END_TICK = 10;
     private static final int GENOCIDE_TENTACLE_RELEASE_TICK = 11;
     // Titanic Globe remains active for twice the original rolling duration.
@@ -1830,6 +1844,16 @@ public final class Biokineses {
             UUID redAuraClockwiseId = UUID.randomUUID();
             UUID redAuraCounterClockwiseId = UUID.randomUUID();
             UUID coreAuraId = UUID.randomUUID();
+            Vec3 startPosition = entity.position();
+            Vec3 up = GravityDirectionHelper.localToWorld(entity,
+                new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+            Vec3 levitationGround = findAbhorrentLevitationGround(serverLevel, entity,
+                startPosition, up);
+            double initialHeight = Math.max(0.0D,
+                startPosition.subtract(levitationGround).dot(up));
+            double levitationRise = Math.max(0.0D,
+                ABHORRENT_LEVITATION_MAX_HEIGHT - Math.min(
+                    ABHORRENT_LEVITATION_MAX_HEIGHT, initialHeight));
             setModelVariant(entity, 1);
             BiokinesesArmController.claimAllForAbility(entity);
             GuardStateHelper.setGuardState(entity, ABHORRENT_DAMAGE, formId, true);
@@ -1861,9 +1885,9 @@ public final class Biokineses {
                         return;
                     }
 
+                    applyAbhorrentLevitation(entity, levitationGround, initialHeight,
+                        levitationRise, up, tick);
                     Vec3 center = shockwaveCenter(entity);
-                    Vec3 up = GravityDirectionHelper.localToWorld(entity,
-                        new Vec3(0.0D, 1.0D, 0.0D)).normalize();
                     Vec3 forward = gravityHorizontalForward(entity);
                     updateAbhorrentCore(serverLevel, entity, coreAuraId, tick, tick == 0,
                         ABHORRENT_CLEANUP_TICK + 2);
@@ -2494,6 +2518,18 @@ public final class Biokineses {
         ModNetworking.sendToNearby(new BiokinesesAuraSyncPacket(auraId, true, resetLifetime, texture,
             origin, owner.getId(), gravity, opacity, (float) radius, maxDepth, upOffset,
             rotation, rotationSpeed, lifetime), level, origin.x, origin.y, origin.z, 128.0D);
+    }
+
+    public static void updateExplosiveBloodTornadoAura(ServerLevel level,
+                                                       LivingEntity tornado, UUID auraId,
+                                                       int tick) {
+        updateAura(level, tornado, auraId, BiokinesesAuraTexture.DARK, 0.82F,
+            5.0D, 4.0D, 0.0D, tick * 0.06F, 0.06F, tick == 0, 8);
+    }
+
+    public static void clearExplosiveBloodTornadoAura(ServerLevel level,
+                                                      LivingEntity tornado, UUID auraId) {
+        clearAura(level, tornado, auraId);
     }
 
     /**
@@ -3379,7 +3415,7 @@ public final class Biokineses {
             setModelVariant(entity, 0);
             final Vec3 direction = CombatGravityFrame.world(CombatGravityFrame.look(entity)).normalize();
             final Vec3 position = CombatGravityFrame.world(CombatGravityFrame.position(entity));
-            final BloodTornadoEntity tornado = BloodTornadoSpawner.spawn(
+            final BloodTornadoEntity tornado = BloodTornadoSpawner.spawnExplosive(
                 serverLevel, position, direction, entity, MERCILESS_END_TICK);
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
@@ -3388,7 +3424,7 @@ public final class Biokineses {
                 public void run() {
                     if (!entity.isAlive()) {
                         if (tornado != null) {
-                            tornado.discard();
+                            tornado.triggerExplosion();
                         }
                         cleanupForm(entity);
                         return;
@@ -3401,7 +3437,7 @@ public final class Biokineses {
                         performClawSlash(entity, null, "left_arm_overhead", formId);
                     } else if (tick == MERCILESS_END_TICK) {
                         if (tornado != null) {
-                            tornado.discard();
+                            tornado.triggerExplosion();
                         }
                         cleanupForm(entity);
                     }
@@ -3410,6 +3446,276 @@ public final class Biokineses {
                 }
             }, 1, MERCILESS_END_TICK + 1);
         });
+    }
+
+    /**
+     * Starts the sustained detonation released by the explosive blood tornado variant.
+     * The method is public because the tornado entity owns the lifetime/hit threshold
+     * that decides when this effect begins.
+     */
+    public static void startExplosiveBloodTornadoExplosion(ServerLevel level, LivingEntity owner,
+                                                           Vec3 origin, Vec3 up) {
+        Vec3 explosionUp = up.lengthSqr() < 1.0E-8D
+            ? new Vec3(0.0D, 1.0D, 0.0D) : up.normalize();
+        playBiokinesesSound(level, origin, "entity.generic.explode", 1.35F, 0.65F);
+        playBiokinesesSound(level, origin, "entity.warden.attack_impact", 1.2F, 0.7F);
+        playBiokinesesSound(level, origin, "block.sculk_catalyst.bloom", 1.1F, 0.8F);
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, origin.x, origin.y, origin.z,
+            1, 0.0D, 0.0D, 0.0D, 0.0D);
+        level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), origin.x, origin.y, origin.z,
+            18, 0.8D, 0.8D, 0.8D, 0.04D);
+
+        List<FleshVineEntity> vines = new ArrayList<>(MERCILESS_EXPLOSION_VINE_COUNT);
+        RandomSource random = level.getRandom();
+        for (int index = 0; index < MERCILESS_EXPLOSION_VINE_COUNT; index++) {
+            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+            if (vine == null) {
+                continue;
+            }
+            vine.initializeTransition(origin, owner, random.nextInt(),
+                MERCILESS_EXPLOSION_VINE_DIAMETER,
+                MERCILESS_EXPLOSION_TICKS + FleshVineEntity.FADE_DURATION + 2);
+            List<Vec3> path = buildExplosiveBloodVinePath(origin, explosionUp, index,
+                vine.getSeed(), 0);
+            vine.updateTransition(origin, path.get(path.size() - 1), path);
+            level.addFreshEntity(vine);
+            vines.add(vine);
+        }
+
+        if (owner == null) {
+            return;
+        }
+
+        AbilityScheduler.scheduleRepeating(owner, new Runnable() {
+            private int tick;
+
+            @Override
+            public void run() {
+                if (!owner.isAlive()) {
+                    discardExplosiveBloodVines(vines);
+                    return;
+                }
+                if (tick >= MERCILESS_EXPLOSION_TICKS) {
+                    discardExplosiveBloodVines(vines);
+                    playBiokinesesSound(level, origin, "block.sculk_shrieker.shriek",
+                        1.0F, 0.6F);
+                    return;
+                }
+
+                List<List<Vec3>> paths = new ArrayList<>(vines.size());
+                for (FleshVineEntity vine : vines) {
+                    if (!vine.isAlive()) {
+                        paths.add(List.of());
+                        continue;
+                    }
+                    List<Vec3> path = buildExplosiveBloodVinePath(origin, explosionUp,
+                        paths.size(), vine.getSeed(), tick);
+                    vine.updateTransition(origin, path.get(path.size() - 1), path);
+                    paths.add(path);
+                }
+                damageExplosiveBloodVines(level, owner, origin, paths, explosionUp);
+
+                if (tick % 2 == 0) {
+                    level.sendParticles(ParticleTypes.EXPLOSION, origin.x, origin.y, origin.z,
+                        2, 1.0D, 1.0D, 1.0D, 0.02D);
+                }
+                for (List<Vec3> path : paths) {
+                    if (path.isEmpty()) {
+                        continue;
+                    }
+                    Vec3 endpoint = path.get(path.size() - 1);
+                    level.sendParticles(ModParticles.BLACKRED_SLASH.get(),
+                        endpoint.x, endpoint.y, endpoint.z, 1,
+                        0.0D, 0.0D, 0.0D, 0.0D);
+                    for (int pathIndex = 2; pathIndex < path.size(); pathIndex += 2) {
+                        Vec3 particlePoint = path.get(pathIndex);
+                        level.sendParticles(ParticleTypes.CRIMSON_SPORE,
+                            particlePoint.x, particlePoint.y, particlePoint.z, 1,
+                            0.08D, 0.08D, 0.08D, 0.0D);
+                        if (pathIndex % 8 == 4) {
+                            level.sendParticles(ModParticles.BLACKRED_SLASH.get(),
+                                particlePoint.x, particlePoint.y, particlePoint.z, 1,
+                                0.0D, 0.0D, 0.0D, 0.0D);
+                        }
+                    }
+                }
+                if (tick % 4 == 0) {
+                    playBiokinesesSound(level, origin, "entity.player.attack.sweep",
+                        1.0F, 0.8F + random.nextFloat() * 0.35F);
+                    playBiokinesesSound(level, origin, "block.weeping_vines.break",
+                        1.0F, 0.7F + random.nextFloat() * 0.25F);
+                }
+                if (tick % 5 == 0) {
+                    playBiokinesesSound(level, origin, "entity.warden.heartbeat",
+                        0.8F, 0.65F + random.nextFloat() * 0.2F);
+                }
+                tick++;
+            }
+        }, 1, MERCILESS_EXPLOSION_TICKS + 2);
+    }
+
+    private static List<Vec3> buildExplosiveBloodVinePath(Vec3 origin, Vec3 up, int vineIndex,
+                                                          int seed, int tick) {
+        Vec3 reference = Math.abs(up.y) < 0.9D
+            ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
+        Vec3 axisA = up.cross(reference);
+        if (axisA.lengthSqr() < 1.0E-8D) {
+            axisA = up.cross(new Vec3(0.0D, 0.0D, 1.0D));
+        }
+        axisA = axisA.normalize();
+        Vec3 axisB = up.cross(axisA).normalize();
+        double phase = vineIndex * Math.PI * 2.0D / MERCILESS_EXPLOSION_VINE_COUNT
+            + seed * 0.071D;
+        double rotationVariation = 0.5D + 0.5D * Math.sin(seed * 0.113D);
+        double rotations = MERCILESS_EXPLOSION_VINE_ROTATIONS_MIN
+            + rotationVariation * (MERCILESS_EXPLOSION_VINE_ROTATIONS_MAX
+                - MERCILESS_EXPLOSION_VINE_ROTATIONS_MIN);
+        double height = 15.5D + 2.0D * Math.sin(seed * 0.047D);
+        double heightProgress = Math.max(0.0D, Math.min(1.0D,
+            tick / (double) MERCILESS_EXPLOSION_VINE_HEIGHT_TICKS));
+        heightProgress = heightProgress * heightProgress
+            * (3.0D - 2.0D * heightProgress);
+        double growth = 0.04D + 0.96D * heightProgress;
+        double rotationProgress = Math.max(0.0D, Math.min(1.0D,
+            tick / (double) MERCILESS_EXPLOSION_TICKS));
+        rotationProgress = rotationProgress * rotationProgress
+            * (3.0D - 2.0D * rotationProgress);
+        double maximumRadius = Math.sqrt(Math.max(1.0D,
+            MERCILESS_EXPLOSION_RADIUS * MERCILESS_EXPLOSION_RADIUS - height * height));
+        List<Vec3> path = new ArrayList<>(MERCILESS_EXPLOSION_VINE_POINTS + 1);
+        path.add(origin);
+        for (int index = 1; index <= MERCILESS_EXPLOSION_VINE_POINTS; index++) {
+            double progress = index / (double) MERCILESS_EXPLOSION_VINE_POINTS;
+            double eased = progress * progress * (3.0D - 2.0D * progress);
+            double angle = phase + rotations * Math.PI * 2.0D * rotationProgress * eased;
+            double verticalSpin = Math.sin(seed * 0.19D + tick * 0.72D
+                + progress * Math.PI * 4.0D) * 0.45D * growth
+                * Math.sin(progress * Math.PI);
+            double radialSpin = Math.sin(seed * 0.13D + tick * 0.61D
+                + progress * Math.PI * 5.0D) * 0.32D * growth
+                * Math.sin(progress * Math.PI);
+            double radius = (0.35D + maximumRadius * Math.pow(eased, 1.12D) * growth)
+                + radialSpin;
+            Vec3 point = origin
+                .add(axisA.scale(Math.cos(angle) * radius))
+                .add(axisB.scale(Math.sin(angle) * radius))
+                .add(up.scale(height * eased * growth + verticalSpin));
+            path.add(point);
+        }
+        return path;
+    }
+
+    private static void damageExplosiveBloodVines(ServerLevel level, LivingEntity owner,
+                                                  Vec3 origin, List<List<Vec3>> paths,
+                                                  Vec3 up) {
+        if (paths.isEmpty()) {
+            return;
+        }
+        Set<UUID> damagedThisTick = new HashSet<>();
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
+            new AABB(origin, origin).inflate(MERCILESS_EXPLOSION_RADIUS),
+            candidate -> candidate != owner
+                && candidate.isAlive() && !candidate.isSpectator())) {
+            Vec3 targetPoint = target.getBoundingBox().getCenter();
+            boolean hit = false;
+            for (List<Vec3> path : paths) {
+                for (int index = 1; index < path.size(); index++) {
+                    double radius = 0.7D + target.getBbWidth() * 0.5D;
+                    if (distanceToSegmentSqr(targetPoint, path.get(index - 1), path.get(index))
+                        <= radius * radius) {
+                        hit = true;
+                        break;
+                    }
+                }
+                if (hit) {
+                    break;
+                }
+            }
+            boolean inCone = isInsideExplosiveCone(targetPoint, origin, up,
+                target.getBbWidth());
+            if ((hit || inCone) && damagedThisTick.add(target.getUUID())
+                && Damager.hurt(owner, target, MERCILESS_EXPLOSION_VINE_DAMAGE, true)) {
+                Vec3 tangent = nearestExplosiveVineTangent(targetPoint, origin, paths, up);
+                launchExplosiveVineTarget(target, tangent, up);
+                Vec3 impact = target.getBoundingBox().getCenter();
+                level.sendParticles(ModParticles.BLACKRED_IMPACT.get(),
+                    impact.x, impact.y, impact.z, 2,
+                    0.15D, 0.15D, 0.15D, 0.02D);
+            }
+        }
+    }
+
+    private static boolean isInsideExplosiveCone(Vec3 point, Vec3 coneOrigin, Vec3 up,
+                                                 double targetWidth) {
+        Vec3 offset = point.subtract(coneOrigin);
+        double sphereRadius = MERCILESS_EXPLOSION_RADIUS + targetWidth * 0.5D;
+        if (offset.lengthSqr() > sphereRadius * sphereRadius) {
+            return false;
+        }
+        double vertical = offset.dot(up);
+        if (vertical < -1.0D || vertical > MERCILESS_EXPLOSION_CONE_HEIGHT) {
+            return false;
+        }
+        double progress = Math.max(0.0D, Math.min(1.0D,
+            vertical / MERCILESS_EXPLOSION_CONE_HEIGHT));
+        double coneRadius = 0.5D + MERCILESS_EXPLOSION_CONE_TOP_RADIUS
+            * Math.pow(progress, 1.12D) + targetWidth * 0.5D;
+        Vec3 horizontal = offset.subtract(up.scale(vertical));
+        return horizontal.lengthSqr() <= coneRadius * coneRadius;
+    }
+
+    private static Vec3 nearestExplosiveVineTangent(Vec3 point, Vec3 origin,
+                                                    List<List<Vec3>> paths, Vec3 up) {
+        double closestDistance = Double.MAX_VALUE;
+        Vec3 tangent = Vec3.ZERO;
+        for (List<Vec3> path : paths) {
+            for (int index = 1; index < path.size(); index++) {
+                Vec3 first = path.get(index - 1);
+                Vec3 second = path.get(index);
+                double distance = distanceToSegmentSqr(point, first, second);
+                if (distance >= closestDistance) {
+                    continue;
+                }
+                Vec3 radial = first.add(second).scale(0.5D).subtract(origin);
+                Vec3 horizontalRadial = radial.subtract(up.scale(radial.dot(up)));
+                Vec3 spinTangent = up.cross(horizontalRadial);
+                if (spinTangent.lengthSqr() > 1.0E-8D) {
+                    closestDistance = distance;
+                    tangent = spinTangent.normalize();
+                }
+            }
+        }
+        if (tangent.lengthSqr() >= 1.0E-8D) {
+            return tangent;
+        }
+
+        Vec3 radial = point.subtract(origin);
+        if (radial.lengthSqr() < 1.0E-8D) {
+            radial = Math.abs(up.y) < 0.9D
+                ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
+        }
+        radial = radial.subtract(up.scale(radial.dot(up)));
+        if (radial.lengthSqr() < 1.0E-8D) {
+            radial = up.cross(new Vec3(0.0D, 0.0D, 1.0D));
+        }
+        return up.cross(radial).normalize();
+    }
+
+    private static void launchExplosiveVineTarget(LivingEntity target, Vec3 tangent, Vec3 up) {
+        Vec3 launch = tangent.scale(MERCILESS_EXPLOSION_LAUNCH_TANGENTIAL)
+            .add(up.scale(MERCILESS_EXPLOSION_LAUNCH_UPWARD));
+        Vec3 current = target.getDeltaMovement().scale(0.35D);
+        target.setDeltaMovement(current.add(launch));
+        target.hasImpulse = true;
+    }
+
+    private static void discardExplosiveBloodVines(List<FleshVineEntity> vines) {
+        for (FleshVineEntity vine : vines) {
+            if (vine.isAlive()) {
+                vine.discard();
+            }
+        }
+        vines.clear();
     }
 
     private static void executeUltimateAuthority(LivingEntity entity, Level level, int formId) {
@@ -3517,14 +3823,15 @@ public final class Biokineses {
             setModelVariant(entity, 0);
             Vec3 startPosition = entity.position();
             Vec3 up = CombatGravityFrame.world(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
-            Vec3 forward = CombatGravityFrame.world(CombatGravityFrame.look(entity)).normalize();
+            Vec3 hoverForward = CombatGravityFrame.world(CombatGravityFrame.look(entity)).normalize();
             Vec3 hoverTarget = startPosition.add(up.scale(DESCENDENCE_HOVER_HEIGHT))
-                .subtract(forward.scale(DESCENDENCE_BACKWARD_DISTANCE));
+                .subtract(hoverForward.scale(DESCENDENCE_BACKWARD_DISTANCE));
             GuardStateHelper.setGuardState(entity, DESCENDENCE_IMPACT_DAMAGE, formId, true);
 
             AbilityScheduler.scheduleRepeating(entity, new Runnable() {
                 private int tick;
                 private Vec3 targetPosition;
+                private Vec3 launchDirection;
                 private final List<DescendenceBramble> brambles = new ArrayList<>();
 
                 @Override
@@ -3561,7 +3868,12 @@ public final class Biokineses {
                     if (tick == 0) {
                         AnimationHelper.playAnimation(entity, "right_arm_chargeup", DESCENDENCE_CHARGE_END_TICK);
                     } else if (tick == DESCENDENCE_CHARGE_END_TICK) {
-                        targetPosition = findDescendenceTarget(serverLevel, entity);
+                        // Capture aim only after the full hover/charge phase so the
+                        // player can adjust their view while levitating.
+                        launchDirection = CombatGravityFrame.world(
+                            CombatGravityFrame.look(entity)).normalize();
+                        targetPosition = findDescendenceTarget(serverLevel, entity,
+                            launchDirection);
                         playBiokinesesSound(serverLevel, entity.position(),
                             "item.trident.throw", 1.0F, 1.0F);
                         AnimationHelper.playAnimation(entity, "heel_drop",
@@ -3594,10 +3906,10 @@ public final class Biokineses {
         });
     }
 
-    private static Vec3 findDescendenceTarget(ServerLevel level, LivingEntity entity) {
+    private static Vec3 findDescendenceTarget(ServerLevel level, LivingEntity entity,
+                                              Vec3 direction) {
         Vec3 start = CombatGravityFrame.world(CombatGravityFrame.eye(entity));
-        Vec3 forward = CombatGravityFrame.world(CombatGravityFrame.look(entity)).normalize();
-        Vec3 end = start.add(forward.scale(DESCENDENCE_TARGET_RANGE));
+        Vec3 end = start.add(direction.scale(DESCENDENCE_TARGET_RANGE));
         BlockHitResult forwardHit = level.clip(new ClipContext(start, end,
             ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
         Vec3 up = CombatGravityFrame.world(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
@@ -3873,6 +4185,7 @@ public final class Biokineses {
             List<UUID> radialSparks = new ArrayList<>();
             Map<UUID, UUID> targetSparks = new HashMap<>();
             Set<UUID> shockedTargets = new HashSet<>();
+            UUID shockwaveAuraId = UUID.randomUUID();
 
             AnimationHelper.playAnimation(entity, "shockwave", SHOCKWAVE_CLEANUP_TICK);
             playShockwaveSound(serverLevel, entity.position(), "entity.warden.sonic_charge",
@@ -3889,6 +4202,7 @@ public final class Biokineses {
                     if (!entity.isAlive()) {
                         discardShockwaveVines(chargeVines);
                         clearShockwaveSparks(serverLevel, radialSparks, targetSparks, entity);
+                        clearAura(serverLevel, entity, shockwaveAuraId);
                         cleanupForm(entity);
                         return;
                     }
@@ -3908,6 +4222,10 @@ public final class Biokineses {
                     }
 
                     Vec3 center = shockwaveCenter(entity);
+                    if (tick >= SHOCKWAVE_CHARGE_END_TICK + 1
+                        && tick <= SHOCKWAVE_CLEANUP_TICK) {
+                        updateShockwaveBlastAura(serverLevel, entity, shockwaveAuraId, tick);
+                    }
                     if (tick <= SHOCKWAVE_CHARGE_END_TICK) {
                         limitMovement(entity, 0.25D);
                         updateShockwaveChargeVines(serverLevel, entity, chargeVines, center, tick);
@@ -3940,6 +4258,7 @@ public final class Biokineses {
                         entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                             SHOCKWAVE_TARGET_EFFECT_TICKS, 9, false, true, true));
                         clearShockwaveSparks(serverLevel, radialSparks, targetSparks, entity);
+                        clearAura(serverLevel, entity, shockwaveAuraId);
                         cleanupForm(entity);
                     }
                     tick++;
@@ -4111,6 +4430,24 @@ public final class Biokineses {
             level.sendParticles(ParticleTypes.FLASH, point.x, point.y, point.z,
                 1, 0.0D, 0.0D, 0.0D, 0.0D);
         }
+    }
+
+    private static void updateShockwaveBlastAura(ServerLevel level, LivingEntity owner,
+                                                 UUID auraId, int tick) {
+        int blastStart = SHOCKWAVE_CHARGE_END_TICK + 1;
+        double blastProgress = (tick - blastStart)
+            / (double) (SHOCKWAVE_BLAST_END_TICK - blastStart);
+        blastProgress = Math.max(0.0D, Math.min(1.0D, blastProgress));
+        double radius = 2.0D + 18.0D * Math.pow(blastProgress, 0.55D);
+        float opacity = 0.9F;
+        if (tick > SHOCKWAVE_BLAST_END_TICK) {
+            double fadeProgress = (tick - SHOCKWAVE_BLAST_END_TICK)
+                / (double) (SHOCKWAVE_CLEANUP_TICK - SHOCKWAVE_BLAST_END_TICK + 1);
+            opacity *= (float) Math.max(0.0D, 1.0D - fadeProgress);
+        }
+        updateAura(level, owner, auraId, BiokinesesAuraTexture.WHITE, opacity, radius,
+            8.0D, 1.0D, tick * 0.08F, 0.08F,
+            tick == blastStart, SHOCKWAVE_CLEANUP_TICK + 2);
     }
 
     private static double shockwaveBlastRadius(int tick) {
@@ -4476,6 +4813,35 @@ public final class Biokineses {
         BlockHitResult hit = level.clip(new ClipContext(from, to,
             ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
         return hit.getType() == HitResult.Type.BLOCK ? hit : null;
+    }
+
+    private static Vec3 findAbhorrentLevitationGround(ServerLevel level, LivingEntity entity,
+                                                       Vec3 position, Vec3 up) {
+        Vec3 from = position.add(up.scale(0.25D));
+        Vec3 to = position.subtract(up.scale(64.0D));
+        BlockHitResult hit = level.clip(new ClipContext(from, to,
+            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            return hit.getLocation();
+        }
+        return position;
+    }
+
+    private static void applyAbhorrentLevitation(LivingEntity entity, Vec3 ground,
+                                                  double initialHeight, double rise,
+                                                  Vec3 up, int tick) {
+        double progress = Math.max(0.0D, Math.min(1.0D,
+            tick / (double) ABHORRENT_CLEANUP_TICK));
+        double targetHeight = initialHeight + rise * smoothStep(progress);
+        Vec3 position = entity.position();
+        double currentHeight = position.subtract(ground).dot(up);
+        double adjustment = targetHeight - currentHeight;
+        if (Math.abs(adjustment) > 1.0E-4D) {
+            Vec3 adjusted = position.add(up.scale(adjustment));
+            entity.teleportTo(adjusted.x, adjusted.y, adjusted.z);
+            entity.setDeltaMovement(entity.getDeltaMovement().subtract(
+                up.scale(entity.getDeltaMovement().dot(up))));
+        }
     }
 
     private static void discardVines(List<FleshVineEntity> vines) {

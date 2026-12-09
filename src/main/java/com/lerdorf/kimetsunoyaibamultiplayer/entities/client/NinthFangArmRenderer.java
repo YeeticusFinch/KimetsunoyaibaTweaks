@@ -5,6 +5,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedBreathingConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.BiokinesesArmRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -109,6 +110,20 @@ public final class NinthFangArmRenderer extends EntityRenderer<NinthFangArmEntit
             poseStack.pushPose();
             poseStack.translate(tip.x, tip.y, tip.z);
             poseStack.mulPose(rotationBetween(new Vec3(0, 0, 1), direction));
+            poseStack.translate(
+                EnhancedBreathingConfig.ninthFangItemTranslateX,
+                EnhancedBreathingConfig.ninthFangItemTranslateY,
+                EnhancedBreathingConfig.ninthFangItemTranslateZ);
+            poseStack.mulPose(Axis.XP.rotationDegrees(
+                (float) EnhancedBreathingConfig.ninthFangItemRotateX));
+            poseStack.mulPose(Axis.YP.rotationDegrees(
+                (float) EnhancedBreathingConfig.ninthFangItemRotateY));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(
+                (float) EnhancedBreathingConfig.ninthFangItemRotateZ));
+            poseStack.scale(
+                (float) EnhancedBreathingConfig.ninthFangItemScaleX,
+                (float) EnhancedBreathingConfig.ninthFangItemScaleY,
+                (float) EnhancedBreathingConfig.ninthFangItemScaleZ);
             Minecraft.getInstance().getItemRenderer().renderStatic(
                 entity.getHeldItem(), ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
                 LevelRenderer.getLightColor(entity.level(), BlockPos.containing(tip)),

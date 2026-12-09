@@ -339,26 +339,71 @@ public final class QuestGroupRegistry {
                     "Enter the rotating mansion, defeat the demons in every room, and defeat Kyogai.",
                     List.of(
                         QuestStepDefinition.builder(
-                                "enter_tsuzumi_mansion",
-                                "Reach Tsuzumi Mansion",
-                                "Find and enter the Tsuzumi Mansion.",
-                                QuestStepType.ENTER_STRUCTURE
+                                "meet_zenitsu",
+                                "Meet Zenitsu",
+                                "Find Zenitsu crying outside the Tsuzumi Mansion.",
+                                QuestStepType.CUSTOM
                             )
                             .targetId(ResourceLocation.fromNamespaceAndPath(
                                 KimetsunoyaibaMultiplayer.MODID, "tsuzumi_mansion"))
                             .onStart(TsuzumiMansionScenario::startStage)
+                            .onTick(TsuzumiMansionScenario::tickApproachMansion)
+                            .customCheck(TsuzumiMansionScenario::hasMetZenitsu)
+                            .markerResolver(TsuzumiMansionScenario::resolveZenitsuMarker)
+                            .build(),
+                        QuestStepDefinition.builder(
+                                "meet_tsuzumi_children",
+                                "Meet the Children",
+                                "Meet Teruko and Shoichi outside the mansion and learn what happened to Kiyoshi.",
+                                QuestStepType.CUSTOM
+                            )
+                            .onStart(TsuzumiMansionScenario::startChildrenScene)
+                            .customCheck(TsuzumiMansionScenario::hasReachedOutside)
                             .markerResolver(TsuzumiMansionScenario::resolveOutsideMarker)
                             .build(),
                         QuestStepDefinition.builder(
-                                "clear_tsuzumi_rooms",
-                                "Clear the Mansion",
-                                "Defeat the demon in each marked room. Natural demons already in a room are left alone.",
+                                "find_tsuzumi_demon",
+                                "Find the Demon",
+                                "Follow the mansion's shifting halls to find the demon.",
                                 QuestStepType.CUSTOM
                             )
-                            .onStart(TsuzumiMansionScenario::spawnRoomDemons)
-                            .onTick(TsuzumiMansionScenario::spawnRoomDemons)
-                            .customCheck(TsuzumiMansionScenario::areRoomDemonsDefeated)
-                            .markerResolver(TsuzumiMansionScenario::resolveRoomMarker)
+                            .onStart(TsuzumiMansionScenario::startFindDemon)
+                            .onTick(TsuzumiMansionScenario::tickFindDemon)
+                            .customCheck(TsuzumiMansionScenario::hasReachedKyogaiRoom)
+                            .markerResolver(TsuzumiMansionScenario::resolveFindDemonMarker)
+                            .build(),
+                        QuestStepDefinition.builder(
+                                "kyogai_first_encounter",
+                                "Confront Kyogai",
+                                "Confront Kyogai and survive the first battle.",
+                                QuestStepType.CUSTOM
+                            )
+                            .onStart(TsuzumiMansionScenario::spawnKyogai)
+                            .onTick(TsuzumiMansionScenario::tickKyogaiEncounter)
+                            .customCheck(TsuzumiMansionScenario::hasKyogaiReachedPhaseTwo)
+                            .markerResolver(TsuzumiMansionScenario::resolveKyogaiMarker)
+                            .build(),
+                        QuestStepDefinition.builder(
+                                "rescue_kiyoshi",
+                                "Rescue Kiyoshi",
+                                "Find Kiyoshi and Teruko after Kyogai changes the mansion.",
+                                QuestStepType.CUSTOM
+                            )
+                            .onStart(TsuzumiMansionScenario::startKiyoshiScene)
+                            .onTick(TsuzumiMansionScenario::tickKiyoshiScene)
+                            .customCheck(TsuzumiMansionScenario::hasFinishedKiyoshiScene)
+                            .markerResolver(TsuzumiMansionScenario::resolveKiyoshiMarker)
+                            .build(),
+                        QuestStepDefinition.builder(
+                                "return_to_kyogai",
+                                "Return to Kyogai",
+                                "Navigate through the upper halls and return to Kyogai.",
+                                QuestStepType.CUSTOM
+                            )
+                            .onStart(TsuzumiMansionScenario::startReturnToKyogai)
+                            .onTick(TsuzumiMansionScenario::tickReturnToKyogai)
+                            .customCheck(TsuzumiMansionScenario::hasReturnedToKyogai)
+                            .markerResolver(TsuzumiMansionScenario::resolveReturnToKyogaiMarker)
                             .build(),
                         QuestStepDefinition.builder(
                                 "defeat_kyogai",
@@ -369,6 +414,26 @@ public final class QuestGroupRegistry {
                             .onStart(TsuzumiMansionScenario::spawnKyogai)
                             .customCheck(TsuzumiMansionScenario::isKyogaiDefeated)
                             .markerResolver(TsuzumiMansionScenario::resolveKyogaiMarker)
+                            .build(),
+                        QuestStepDefinition.builder(
+                                "escape_tsuzumi_mansion",
+                                "Rescue the Children",
+                                "Leave the mansion with the children and meet Zenitsu and Inosuke outside.",
+                                QuestStepType.CUSTOM
+                            )
+                            .onStart(TsuzumiMansionScenario::startEscape)
+                            .onTick(TsuzumiMansionScenario::tickEscape)
+                            .customCheck(TsuzumiMansionScenario::hasReachedOutside)
+                            .markerResolver(TsuzumiMansionScenario::resolveEscapeMarker)
+                            .build(),
+                        QuestStepDefinition.builder(
+                                "travel_to_wisteria_house",
+                                "Travel to the Wisteria House",
+                                "Travel with Zenitsu and Inosuke to the nearest Wisteria House.",
+                                QuestStepType.ENTER_STRUCTURE
+                            )
+                            .targetId(ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_1"))
+                            .markerResolver(TsuzumiMansionScenario::resolveWisteriaHouseMarker)
                             .build()
                     ),
                     new QuestRewardDefinition().experiencePoints(100)

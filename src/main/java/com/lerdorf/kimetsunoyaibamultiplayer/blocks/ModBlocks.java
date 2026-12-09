@@ -1107,6 +1107,11 @@ public class ModBlocks {
             .strength(1.5f, 6.0f)
             .noOcclusion()));
 
+    public static final RegistryObject<Block> FAMILIAR_CAGE = registerBlockWithoutItem("familiar_cage",
+        () -> new FamiliarCageBlock(BlockBehaviour.Properties.copy(Blocks.SPAWNER)
+            .strength(5.0f, 6.0f)
+            .noOcclusion()));
+
     // Training gourds
     public static final RegistryObject<Block> TRAINING_GOURD_SMALL = registerBlockWithoutItem("training_gourd_small",
         () -> new TrainingGourdBlock(BlockBehaviour.Properties.copy(Blocks.CLAY)

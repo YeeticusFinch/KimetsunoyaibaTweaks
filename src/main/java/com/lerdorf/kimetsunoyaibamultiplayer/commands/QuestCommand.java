@@ -21,6 +21,8 @@ public final class QuestCommand {
                 .executes(context -> listStages(context.getSource().getPlayerOrException())))
             .then(Commands.literal("restart")
                 .executes(context -> restartCurrentStage(context.getSource().getPlayerOrException())))
+            .then(Commands.literal("advance")
+                .executes(context -> advanceCurrentStep(context.getSource().getPlayerOrException())))
             .then(Commands.literal("skip")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.argument("stage", IntegerArgumentType.integer(1))
@@ -119,5 +121,17 @@ public final class QuestCommand {
             player.sendSystemMessage(Component.literal("§cYou do not have an active quest stage to restart."));
         }
         return 0;
+    }
+
+    private static int advanceCurrentStep(ServerPlayer player) {
+        if (!QuestProgressionManager.advanceCurrentQuestStep(
+            player, MeditationMenuService.resolveRoleForProgression(player))) {
+            player.sendSystemMessage(Component.literal(
+                "§cNo active quest step could be advanced, or custom progression is disabled."));
+            return 0;
+        }
+
+        player.sendSystemMessage(Component.literal("§aAdvanced to the next quest part."));
+        return 1;
     }
 }

@@ -42,11 +42,79 @@ public class Config
                      "GEO_REPLACED_ENTITY_RENDERER uses GeckoLib on the real player entity.",
                      "MESH_REPLACEMENT temporarily swaps the native PlayerModel.",
                      "TEXTURE_REPLACEMENT changes only the player texture.")
-            .defineEnum("transformation-render-mode", TransformationRenderMode.MESH_REPLACEMENT);
+            .defineEnum("transformation-render-mode",
+                TransformationRenderMode.GEO_REPLACED_ENTITY_RENDERER);
 
     private static final ForgeConfigSpec.BooleanValue FULL_MESH_TRANSFORMATIONS = BUILDER
             .comment("Legacy compatibility setting; use transformation-render-mode instead.")
             .define("full-mesh-transformations", true);
+
+    static {
+        BUILDER.comment("Held-item alignment for the GeckoLib /transform renderer")
+                .push("transformation-left-hand-item");
+    }
+
+    static {
+        BUILDER.comment("Nichirin swords from this mod, the base mod, and API addons")
+                .push("nichirin");
+    }
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_NICHIRIN_LEFT_HAND_TRANSLATE_X =
+            BUILDER.defineInRange("translate-x", 0.0, -5.0, 5.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_NICHIRIN_LEFT_HAND_TRANSLATE_Y =
+            BUILDER.defineInRange("translate-y", 0.0, -5.0, 5.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_NICHIRIN_LEFT_HAND_TRANSLATE_Z =
+            BUILDER.defineInRange("translate-z", 0.0, -5.0, 5.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_NICHIRIN_LEFT_HAND_ROTATE_X =
+            BUILDER.defineInRange("rotate-x", 180.0, -360.0, 360.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_NICHIRIN_LEFT_HAND_ROTATE_Y =
+            BUILDER.defineInRange("rotate-y", 0.0, -360.0, 360.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_NICHIRIN_LEFT_HAND_ROTATE_Z =
+            BUILDER.defineInRange("rotate-z", 0.0, -360.0, 360.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_NICHIRIN_LEFT_HAND_SCALE =
+            BUILDER.defineInRange("scale", 1.0, 0.1, 5.0);
+    static {
+        BUILDER.pop(); // nichirin
+        BUILDER.comment("Biokineses held-item alignment")
+                .push("biokineses");
+    }
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_BIOKINESES_LEFT_HAND_TRANSLATE_X =
+            BUILDER.defineInRange("translate-x", -0.05, -5.0, 5.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_BIOKINESES_LEFT_HAND_TRANSLATE_Y =
+            BUILDER.defineInRange("translate-y", -0.1, -5.0, 5.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_BIOKINESES_LEFT_HAND_TRANSLATE_Z =
+            BUILDER.defineInRange("translate-z", 0.35, -5.0, 5.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_BIOKINESES_LEFT_HAND_ROTATE_X =
+            BUILDER.defineInRange("rotate-x", 0.0, -360.0, 360.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_BIOKINESES_LEFT_HAND_ROTATE_Y =
+            BUILDER.defineInRange("rotate-y", 0.0, -360.0, 360.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_BIOKINESES_LEFT_HAND_ROTATE_Z =
+            BUILDER.defineInRange("rotate-z", 180.0, -360.0, 360.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_BIOKINESES_LEFT_HAND_SCALE =
+            BUILDER.defineInRange("scale", 1.0, 0.1, 5.0);
+    static {
+        BUILDER.pop(); // biokineses
+        BUILDER.comment("All other held items")
+                .push("other");
+    }
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_OTHER_LEFT_HAND_TRANSLATE_X =
+            BUILDER.defineInRange("translate-x", 0.0, -5.0, 5.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_OTHER_LEFT_HAND_TRANSLATE_Y =
+            BUILDER.defineInRange("translate-y", 0.0, -5.0, 5.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_OTHER_LEFT_HAND_TRANSLATE_Z =
+            BUILDER.defineInRange("translate-z", 0.0, -5.0, 5.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_OTHER_LEFT_HAND_ROTATE_X =
+            BUILDER.defineInRange("rotate-x", 0.0, -360.0, 360.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_OTHER_LEFT_HAND_ROTATE_Y =
+            BUILDER.defineInRange("rotate-y", 0.0, -360.0, 360.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_OTHER_LEFT_HAND_ROTATE_Z =
+            BUILDER.defineInRange("rotate-z", 0.0, -360.0, 360.0);
+    private static final ForgeConfigSpec.DoubleValue TRANSFORMATION_OTHER_LEFT_HAND_SCALE =
+            BUILDER.defineInRange("scale", 1.0, 0.1, 5.0);
+
+    static {
+        BUILDER.pop(); // other
+        BUILDER.pop(); // transformation-left-hand-item
+    }
 
     private static final ForgeConfigSpec.BooleanValue ON_SCREEN_DEBUG = BUILDER
             .comment("Enable on-screen debug information display")
@@ -239,7 +307,28 @@ public class Config
     public static boolean logInfo;
     public static boolean logError;
     public static TransformationRenderMode transformationRenderMode =
-        TransformationRenderMode.MESH_REPLACEMENT;
+        TransformationRenderMode.GEO_REPLACED_ENTITY_RENDERER;
+    public static double transformationNichirinLeftHandTranslateX;
+    public static double transformationNichirinLeftHandTranslateY;
+    public static double transformationNichirinLeftHandTranslateZ;
+    public static double transformationNichirinLeftHandRotateX;
+    public static double transformationNichirinLeftHandRotateY;
+    public static double transformationNichirinLeftHandRotateZ;
+    public static double transformationNichirinLeftHandScale;
+    public static double transformationBiokinesesLeftHandTranslateX;
+    public static double transformationBiokinesesLeftHandTranslateY;
+    public static double transformationBiokinesesLeftHandTranslateZ;
+    public static double transformationBiokinesesLeftHandRotateX;
+    public static double transformationBiokinesesLeftHandRotateY;
+    public static double transformationBiokinesesLeftHandRotateZ;
+    public static double transformationBiokinesesLeftHandScale;
+    public static double transformationOtherLeftHandTranslateX;
+    public static double transformationOtherLeftHandTranslateY;
+    public static double transformationOtherLeftHandTranslateZ;
+    public static double transformationOtherLeftHandRotateX;
+    public static double transformationOtherLeftHandRotateY;
+    public static double transformationOtherLeftHandRotateZ;
+    public static double transformationOtherLeftHandScale;
     public static boolean onScreenDebug;
     public static boolean disableStartupAnimation;
     public static boolean showBreathesValue;
@@ -332,6 +421,27 @@ public class Config
                 && !FULL_MESH_TRANSFORMATIONS.get()) {
             transformationRenderMode = TransformationRenderMode.TEXTURE_REPLACEMENT;
         }
+        transformationNichirinLeftHandTranslateX = TRANSFORMATION_NICHIRIN_LEFT_HAND_TRANSLATE_X.get();
+        transformationNichirinLeftHandTranslateY = TRANSFORMATION_NICHIRIN_LEFT_HAND_TRANSLATE_Y.get();
+        transformationNichirinLeftHandTranslateZ = TRANSFORMATION_NICHIRIN_LEFT_HAND_TRANSLATE_Z.get();
+        transformationNichirinLeftHandRotateX = TRANSFORMATION_NICHIRIN_LEFT_HAND_ROTATE_X.get();
+        transformationNichirinLeftHandRotateY = TRANSFORMATION_NICHIRIN_LEFT_HAND_ROTATE_Y.get();
+        transformationNichirinLeftHandRotateZ = TRANSFORMATION_NICHIRIN_LEFT_HAND_ROTATE_Z.get();
+        transformationNichirinLeftHandScale = TRANSFORMATION_NICHIRIN_LEFT_HAND_SCALE.get();
+        transformationBiokinesesLeftHandTranslateX = TRANSFORMATION_BIOKINESES_LEFT_HAND_TRANSLATE_X.get();
+        transformationBiokinesesLeftHandTranslateY = TRANSFORMATION_BIOKINESES_LEFT_HAND_TRANSLATE_Y.get();
+        transformationBiokinesesLeftHandTranslateZ = TRANSFORMATION_BIOKINESES_LEFT_HAND_TRANSLATE_Z.get();
+        transformationBiokinesesLeftHandRotateX = TRANSFORMATION_BIOKINESES_LEFT_HAND_ROTATE_X.get();
+        transformationBiokinesesLeftHandRotateY = TRANSFORMATION_BIOKINESES_LEFT_HAND_ROTATE_Y.get();
+        transformationBiokinesesLeftHandRotateZ = TRANSFORMATION_BIOKINESES_LEFT_HAND_ROTATE_Z.get();
+        transformationBiokinesesLeftHandScale = TRANSFORMATION_BIOKINESES_LEFT_HAND_SCALE.get();
+        transformationOtherLeftHandTranslateX = TRANSFORMATION_OTHER_LEFT_HAND_TRANSLATE_X.get();
+        transformationOtherLeftHandTranslateY = TRANSFORMATION_OTHER_LEFT_HAND_TRANSLATE_Y.get();
+        transformationOtherLeftHandTranslateZ = TRANSFORMATION_OTHER_LEFT_HAND_TRANSLATE_Z.get();
+        transformationOtherLeftHandRotateX = TRANSFORMATION_OTHER_LEFT_HAND_ROTATE_X.get();
+        transformationOtherLeftHandRotateY = TRANSFORMATION_OTHER_LEFT_HAND_ROTATE_Y.get();
+        transformationOtherLeftHandRotateZ = TRANSFORMATION_OTHER_LEFT_HAND_ROTATE_Z.get();
+        transformationOtherLeftHandScale = TRANSFORMATION_OTHER_LEFT_HAND_SCALE.get();
         Log.startupProbe("Config.onLoad");
         onScreenDebug = ON_SCREEN_DEBUG.get();
         disableStartupAnimation = DISABLE_STARTUP_ANIMATION.get();

@@ -106,14 +106,17 @@ public final class CrowQuestMarkerRenderer {
 
     private static void renderQuestArrow(VertexConsumer buffer, Matrix4f matrix, Matrix3f normal,
                                          Vec3 camera, Player player, Vec3 target) {
-        Vec3 eye = player.getEyePosition(MINECRAFT.getFrameTime());
-        Vec3 toTarget = target.subtract(eye);
+        // Start at the player's vertical midpoint rather than eye level so the
+        // arrow originates halfway between the player's feet and head.
+        Vec3 midpoint = player.getPosition(MINECRAFT.getFrameTime())
+            .add(0.0D, player.getBbHeight() * 0.5D, 0.0D);
+        Vec3 toTarget = target.subtract(midpoint);
         if (toTarget.lengthSqr() < 1.0E-8D) {
             return;
         }
 
         Vec3 direction = toTarget.normalize();
-        Vec3 start = eye.add(direction.scale(0.5D));
+        Vec3 start = midpoint.add(direction.scale(0.5D));
         double length = EntityConfig.crowArrowLength;
         WorldLineRenderUtil.drawArrow(buffer, matrix, normal, camera, start, direction, length,
             WorldLineRenderUtil.WHITE, 0.22F, 0.09F, 0.28D, 0.2D);

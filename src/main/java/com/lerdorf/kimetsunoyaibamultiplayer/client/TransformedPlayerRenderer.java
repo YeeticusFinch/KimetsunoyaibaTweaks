@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.GeoEquipmentLayer;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.GeoSwordDisplayLayer;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
 
@@ -32,6 +33,7 @@ public final class TransformedPlayerRenderer
         this.shadowRadius = 0.5F;
         this.addRenderLayer(new PlayerTransformationArmorLayer(this));
         this.addRenderLayer(new GeoEquipmentLayer<>(this));
+        this.addRenderLayer(new GeoSwordDisplayLayer<>(this));
         this.addRenderLayer(
             new com.lerdorf.kimetsunoyaibamultiplayer.entities.client.SkinLayersGeoLayer<>(
                 this));
@@ -64,8 +66,8 @@ public final class TransformedPlayerRenderer
             PlayerTransformationRenderer.getAppearanceId(player));
         return appearance == null
             ? super.getTextureLocation(player)
-            : appearance.textureForSkin(
-                PlayerTransformationRenderer.getSkinIndex(player));
+            : PlayerTransformationRenderer.getTransformationTexture(
+                player, appearance, PlayerTransformationRenderer.getSkinIndex(player));
     }
 
     @Override

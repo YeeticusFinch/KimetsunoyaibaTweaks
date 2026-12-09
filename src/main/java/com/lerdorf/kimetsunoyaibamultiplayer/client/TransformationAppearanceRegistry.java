@@ -65,6 +65,8 @@ public final class TransformationAppearanceRegistry {
             "textures/entity/mother.png");
         register("rui_father", "geo/rui_father.geo.json", 1.30F,
             "textures/entity/rui_father.png", "textures/entity/rui_father_molted.png");
+        register("nezuko", "geo/nezuko.geo.json", 0.85F,
+            "textures/entity/nezuko.png");
 
         // The named demon variants share the native biped mesh and differ only
         // by skin in the source entity renderers.
@@ -90,16 +92,19 @@ public final class TransformationAppearanceRegistry {
             "textures/entity/demon_pillager.png");
 
         // Base-mod transformations use the same resource locations as the
-        // base renderer.  Keeping these registrations data-only means this
-        // mod still loads when the optional base mod is absent.
-        for (String path : List.of("inosuke", "muzan", "muzan_2", "akaza", "doma",
-            "kokushibo", "gyutaro", "tanjiro", "tanjiro_demon")) {
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", path);
-            register(new TransformationAppearance(id,
-                ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "geo/biped.geo.json"),
-                List.of(ResourceLocation.fromNamespaceAndPath(
-                    "kimetsunoyaiba", "textures/entities/" + path + ".png")), 1.0F));
-        }
+        // base renderer.  The entity IDs do not always match their dynamic
+        // texture names (for example, the Akaza entity uses oni_akaza2.png).
+        // Keeping these registrations data-only means this mod still loads
+        // when the optional base mod is absent.
+        registerBase("inosuke", "inosuke");
+        registerBase("muzan", "oni_muzan");
+        registerBase("muzan_2", "oni_muzan2");
+        registerBase("akaza", "oni_akaza2");
+        registerBase("doma", "oni_doma");
+        registerBase("kokushibo", "oni_kokushibo");
+        registerBase("gyutaro", "oni_gyutaro");
+        registerBase("tanjiro", "tanjiro");
+        registerBase("tanjiro_demon", "oni_tanjiro");
     }
 
     private static void register(String path, String model, float scale, String... textures) {
@@ -136,5 +141,15 @@ public final class TransformationAppearanceRegistry {
     private static void register(String path, String model, float scale,
                                  ResourceLocation... textures) {
         register(path, model, scale, List.of(textures));
+    }
+
+    private static void registerBase(String path, String textureName) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(
+            "kimetsunoyaiba", path);
+        ResourceLocation model = ResourceLocation.fromNamespaceAndPath(
+            "kimetsunoyaiba", "geo/biped.geo.json");
+        ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(
+            "kimetsunoyaiba", "textures/entities/" + textureName + ".png");
+        register(new TransformationAppearance(id, model, List.of(texture), 1.0F));
     }
 }

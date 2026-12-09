@@ -206,6 +206,7 @@ public class EnhancedBeastForms {
         projectile.setSwordStack(thrownStack);
         projectile.setDualWield(dualWield);
         projectile.shoot(direction.x, direction.y, direction.z, 1.7F, 0.0F);
+        projectile.initializeRotationAxis(direction, owner);
         level.addFreshEntity(projectile);
         level.playSound(null, owner.blockPosition(), SoundEvents.TRIDENT_THROW,
             SoundSource.PLAYERS, 0.8F, 1.25F);
@@ -311,102 +312,107 @@ public class EnhancedBeastForms {
             "The user unleashes a double slash with two blades in an X-shaped cut.",
             2, // 2 second cooldown
             (entity, level, formId) -> {
-            	boolean twoSwords = hasTwoSwords(entity);
+             	boolean twoSwords = hasTwoSwords(entity);
                 float damage = (twoSwords ? 24.0F : 12.0F);
                 GuardStateHelper.setGuardState(entity, twoSwords ? 16.0F : 8F, formId);
-                if (twoSwords)
-                	playEntityAnimation(entity, "breath_beast2");
-                else
-                	playEntityAnimation(entity, "sword_to_left");
-                //setCancelAttackSwing(entity, true);
-                setCancelAttackSwing(entity, false); // we want the sword slaashes to happen
                 ServerLevel serverLevel = level instanceof ServerLevel ? (ServerLevel)level : null;
-                
-                int formDuration = 10;
-                
-                final float[] yawRad = {(float) Math.toRadians(-entity.getYRot())};
-                Vec3 forward = new Vec3(Math.sin(yawRad[0]), 0, Math.cos(yawRad[0])).normalize();
-                Vec3 right = new Vec3(-forward.z, 0, forward.x);
-                
-                if (twoSwords) {
-	                level.playSound(null, entity.blockPosition(), SWORD_SWEEP_SOUND,
-		                    SoundSource.PLAYERS, 1.0F, 1.2F);
-					level.playSound(null, entity.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG,
-		                    SoundSource.PLAYERS, 1.0F, 1.2F);
+                setCancelAttackSwing(entity, false); // allow the form's sword swings
+
+                // Tick 0: summon pose and the initial forward/upward leap.
+                playEntityAnimation(entity, "summon");
+                Vec3 initialLook = entity.getLookAngle();
+                Vec3 forward = new Vec3(initialLook.x, 0.0D, initialLook.z);
+                if (forward.lengthSqr() < 1.0E-6D) {
+                    double yaw = Math.toRadians(-entity.getYRot());
+                    forward = new Vec3(Math.sin(yaw), 0.0D, Math.cos(yaw));
+                } else {
+                    forward = forward.normalize();
                 }
-                
-                // One shot ability
+                MovementHelper.setVelocity(entity, forward.scale(0.75D).add(0.0D, 0.8D, 0.0D));
+                entity.fallDistance = 0.0F;
+
+                final int formDuration = 10;
+                final Vec3 initialForward = forward;
+                final int[] currentTick = {0};
+
+                AbilityScheduler.scheduleRepeating(entity, () -> {
+                    int tick = currentTick[0]++;
+                    if (tick != 8 || !entity.isAlive()) {
+                        return;
+                    }
+
+                    // Tick 8: perform the overhead strike and launch forward/downward.
+                    String swingAnimation = twoSwords
+                        ? "double_sword_overhead" : "sword_overhead";
+                    playEntityAnimation(entity, swingAnimation);
+                    entity.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+                    if (twoSwords) {
+                        entity.swing(net.minecraft.world.InteractionHand.OFF_HAND, true);
+                    }
+
+                    Vec3 strikeLook = entity.getLookAngle();
+                    Vec3 strikeForward = new Vec3(strikeLook.x, 0.0D, strikeLook.z);
+                    if (strikeForward.lengthSqr() < 1.0E-6D) {
+                        strikeForward = initialForward;
+                    } else {
+                        strikeForward = strikeForward.normalize();
+                    }
+                    MovementHelper.setVelocity(entity,
+                        strikeForward.scale(1.35D).add(0.0D, -0.85D, 0.0D));
+                    entity.fallDistance = 0.0F;
+
+                    if (serverLevel != null) {
+                        int arcLength = 160;
+                        int duration = Math.max(20, (int)(arcLength / 1.2F));
+                        // Raw BonePositionTracker slashes are evaluated from the
+                        // tracked entity every render frame, so this visual follows
+                        // the user as the strike launches them forward. Keep it
+                        // one additional block ahead of the user, plus the overhead
+                        // height offset.
+                        Vec3 slashOffset = strikeForward.add(0.0D, 0.5D, 0.0D);
+
+                        BonePositionTracker.sendRawVerticalSlashToClients(
+                            level, slashOffset, modelKey,
+                            0.0F, false, arcLength, duration,
+                            0.0F, 0.0F, twoSwords ? -20.0F : 0.0F,
+                            1.0F, 2.0F, twoSwords ? -15.0F : 0.0F,
+                            entity.getUUID(), "sword_overhead");
+
+                        if (twoSwords) {
+                            BonePositionTracker.sendRawVerticalSlashToClients(
+                                level, slashOffset, modelKey,
+                                0.0F, false, arcLength, duration,
+                                0.0F, 0.0F, 20.0F,
+                                1.0F, 2.0F, 15.0F,
+                                entity.getUUID(), "left_sword_overhead");
+                        }
+                    }
+
+                    level.playSound(null, entity.blockPosition(), SWORD_SWEEP_SOUND,
+                        SoundSource.PLAYERS, 1.0F, 1.2F);
+                    level.playSound(null, entity.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG,
+                        SoundSource.PLAYERS, 1.0F, 1.2F);
+
+                    Vec3 hitCenter = entity.getEyePosition().add(strikeForward.scale(3.0D));
+                    AABB hitBox = new AABB(hitCenter.add(0, -1, 0), hitCenter.add(0, 1, 0)).inflate(3);
+                    List<LivingEntity> targets = level.getEntitiesOfClass(
+                        LivingEntity.class, hitBox, target -> target != entity && target.isAlive());
+                    for (LivingEntity target : targets) {
+                        if (hurtWithBeastBleeding(entity, target, damage, twoSwords)) {
+                            MovementHelper.addVelocity(target,
+                                strikeForward.multiply(1, 1, 1).add(0, 0.1, 0)
+                                    .scale(twoSwords ? 0.2 : 0.1));
+                        }
+                    }
+                }, 1, formDuration);
+
+                // ===== CLEANUP =====
                 AbilityScheduler.scheduleOnce(entity, () -> {
-
-                	if (serverLevel != null) {
-                		//ParticleHelper.spawnParticleLine(serverLevel, entity.getEyePosition().add(right), entity.getEyePosition().subtract(right.scale(0.5)).add(forward.scale(3)), ParticleTypes.SWEEP_ATTACK, 20);
-                		//if (twoSwords)
-                		//	ParticleHelper.spawnParticleLine(serverLevel, entity.getEyePosition().subtract(right), entity.getEyePosition().add(right.scale(0.5)).add(forward.scale(3)), ParticleTypes.SWEEP_ATTACK, 20);
-                	
-                		yawRad[0] = (float)Math.toRadians(entity.getYRot());
-						double pitchRad = 0;
-						Vec3 posOffset = new Vec3(0, 1.5f, 0);
-						Vec3 pos = entity.position().add(posOffset);
-
-						int arcLength = 160;
-                		
-						//renderHorizontalSlashModel(level, entityPos, yawRad, entityHeight, progress, modelKey, false, false, entityId, animationName, entity);
-                		
-                		if (!twoSwords) {
-                			BonePositionTracker.sendRawHorizontalSlashToClients(
-                				level,
-                				new Vec3(0, 0.5, 0),
-                				modelKey,
-                				-2.0f,
-                				true,
-                				arcLength,
-                				Math.max(20, (int)(arcLength / 1.2f)),
-                				0,
-                				0,
-                				-20,
-                				1.0f,
-                				1.1f,
-                				-15,
-                				entity.getUUID(),
-                				"sword_to_left"
-                			);
-                		}
-                		
-                	}
-                	
-                	level.playSound(null, entity.blockPosition(), SWORD_SWEEP_SOUND,
-		                    SoundSource.PLAYERS, 1.0F, 1.2F);
-					level.playSound(null, entity.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG,
-		                    SoundSource.PLAYERS, 1.0F, 1.2F);
-					
-					List<LivingEntity> targets = new ArrayList<LivingEntity>();
-	                
-	                Vec3 pos = entity.getEyePosition().add(forward.scale(3));
-                	AABB hitBox = new AABB(pos.add(0, -1, 0), pos.add(0, 1, 0)).inflate(3);
-                	targets.addAll(level.getEntitiesOfClass(LivingEntity.class, hitBox, e -> e != entity && e.isAlive()));
-                	for (LivingEntity target : targets) {
-                		if (hurtWithBeastBleeding(entity, target, damage, twoSwords)) MovementHelper.addVelocity(target, forward.multiply(1, forward.y < 0 ? 0 : 1, 1).add(0, 0.1, 0).scale(twoSwords ? 0.2 : 0.1));
-                	}
-
-                }, 2);
-                
-                if (twoSwords) {
-                AbilityScheduler.scheduleOnce(entity, () -> {
-                	level.playSound(null, entity.blockPosition(), SWORD_SWEEP_SOUND,
-		                    SoundSource.PLAYERS, 1.0F, 1.2F);
-					level.playSound(null, entity.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG,
-		                    SoundSource.PLAYERS, 1.0F, 1.2F);
-                }, 6);
-                }
-                
-             // ===== CLEANUP =====
-                AbilityScheduler.scheduleOnce(entity, () -> {
-
-                    // Clear guard state (only touches Damage, guard, attack - not skill/breathes/cnt1)
                     GuardStateHelper.clearGuardState(entity);
-                    //setCancelAttackSwing(entity, false);
-                    stopEntityAnimation(entity, "breath_beast2");
-                    
+                    setCancelAttackSwing(entity, false);
+                    stopEntityAnimation(entity, "summon");
+                    stopEntityAnimation(entity, twoSwords
+                        ? "double_sword_overhead" : "sword_overhead");
                 }, formDuration + 1);
             }
                 
@@ -569,7 +575,7 @@ public class EnhancedBeastForms {
                 		List<LivingEntity> targets = new ArrayList<LivingEntity>();
     	                
     	                Vec3 tpos = entity.getEyePosition().add(forward.scale(5));
-                    	AABB hitBox = new AABB(tpos.add(0, -1, 0), tpos.add(0, 1, 0)).inflate(5);
+                     AABB hitBox = new AABB(tpos.add(0, -1, 0), tpos.add(0, 1, 0)).inflate(7.5D);
                     	targets.addAll(level.getEntitiesOfClass(LivingEntity.class, hitBox, e -> e != entity && e.isAlive()));
                     	for (LivingEntity target : targets) {
                     		if (hurtWithBeastBleeding(entity, target, damage, twoSwords)) MovementHelper.addVelocity(target, forward.multiply(1, forward.y < 0 ? 0 : 1, 1).add(0, 0.1, 0).scale(twoSwords ? 2 : 1));
@@ -708,12 +714,42 @@ public class EnhancedBeastForms {
                     
                     List<Projectile> nearbyProjectiles = level.getEntitiesOfClass(Projectile.class, deflectBox);
 
-                    if ((twoSwords ? (currentTick[0] % 3) : (currentTick[0] % 6)) == 0)
+                    int attackInterval = twoSwords ? 2 : 4;
+                    if (currentTick[0] % attackInterval == 0)
                     {
-                    	playEntityAnimationOnLayer(entity, animations[(int)(index[0]%animations.length)], 10, 2.0f, 4000);
+                        String attackAnimation = animations[(int)(index[0] % animations.length)];
+                    	playEntityAnimationOnLayer(entity, attackAnimation, 10, 4.0f, 4000);
                         index[0]++;
                         level.playSound(null, entity.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP,
                                 SoundSource.PLAYERS, 0.8F, 1.3F);
+
+                        if (serverLevel != null) {
+                            float randomYaw = (float) (Math.random() * 360.0D - 180.0D);
+                            float randomPitch = (float) (Math.random() * 140.0D - 70.0D);
+                            float randomRoll = (float) (Math.random() * 360.0D - 180.0D);
+                            Vec3 slashOffset = new Vec3(
+                                Math.random() * 2.0D - 1.0D,
+                                Math.random() * 2.0D + 0.25D,
+                                Math.random() * 2.0D - 1.0D);
+                            int arcLength = 100 + (int) (Math.random() * 70.0D);
+
+                            BonePositionTracker.sendRawHorizontalSlashToClients(
+                                level,
+                                slashOffset,
+                                modelKey,
+                                (float) (Math.random() * 20.0D - 10.0D),
+                                Math.random() > 0.5D,
+                                arcLength,
+                                100,
+                                randomYaw,
+                                randomPitch,
+                                randomRoll,
+                                1.5F,
+                                2.1F,
+                                (float) (Math.random() * 360.0D - 180.0D),
+                                entity.getUUID(),
+                                attackAnimation);
+                        }
                     	
                     	for (LivingEntity target : nearbyTargets) {
                             // Push enemies away with rotating slashes
@@ -838,52 +874,6 @@ public class EnhancedBeastForms {
                         	
                         circleCounter[0]++;
                         if (circleCounter[0] > maxCircleCount) circleCounter[0] = 0;
-                        
-                        double pitchRad = Math.toRadians((Math.random()-0.3) * 5);
-						Vec3 posOffset = new Vec3(Math.random() - 0.5, (Math.random() + 0.5) * 2,
-								Math.random() - 0.5);
-						Vec3 pos = entity.position().add(posOffset);
-
-						int arcLength = (int) (100 + Math.random() * 70);
-						double angle = (Math.random() - 0.5) * 10;
-						boolean particle = false;
-						float yawOffset = (float)(Math.PI * 2 * Math.random());
-						
-							BonePositionTracker.sendRawHorizontalSlashToClients(
-									level, // level
-									posOffset.add(0, -1, 0),
-									modelKey, // model key
-									(float)angle, // vert
-									Math.random() > 0.5, // reverse
-									arcLength, // arc range
-									100, // duration
-									yawOffset, // yaw offset
-									0, // pitch offset
-									(float)angle*10, // roll offset 
-									1.5f, // radius scalar
-									2.1f, // size scalar
-									15, // angle offset
-									entity.getUUID(), // entity id
-									Math.random() > 0.5 ? "sword_to_left" : "sword_to_right"); // animation name
-
-
-							BonePositionTracker.sendRawVerticalSlashToClients(
-									level, // level
-									posOffset.add(0, -1, 0) ,
-									modelKey, // model key
-									(float)angle, // angle
-									false, // reverse
-									arcLength, // arc range
-									100, // duration
-									yawOffset, // yaw offset
-									0, // pitch offset
-									(float)angle*10, // roll offset 
-									1.5f, // radius scalar
-									2.1f, // size scalar
-									0, // angle offset
-									entity.getUUID(), // entity id
-									"sword_overhead"); // animation name
-                        
                     }
 
                     //entity.getPersistentData().putDouble("flower_form2_tick", tick + 1);
@@ -897,7 +887,7 @@ public class EnhancedBeastForms {
                     // Clear guard state (only touches Damage, guard, attack - not skill/breathes/cnt1)
                     GuardStateHelper.clearGuardState(entity);
                     entity.setNoGravity(false);
-                    //setCancelAttackSwing(entity, false);
+                    setCancelAttackSwing(entity, false);
                     
                 }, formDuration + 1);
             }
@@ -1399,10 +1389,13 @@ public class EnhancedBeastForms {
                 final int[] tick = {0};
                  final double[] curveRadii = {0.5D, 0.7D, 0.9D, 1.1D};
                  final double curveRotationSpeed = 1.92D;
-                final List<BeastBezierCurveEntity> curves = new ArrayList<>();
+                 final List<BeastBezierCurveEntity> curves = new ArrayList<>();
 
-                if (level instanceof ServerLevel serverLevel) {
-                    Vec3 initialAxis = entity.getLookAngle().normalize();
+                 if (level instanceof ServerLevel serverLevel) {
+                     com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking.sendToTrackingAndSelf(
+                         new com.lerdorf.kimetsunoyaibamultiplayer.network.packets.TenthFangSmokeClearPacket(
+                             entity.getUUID(), true), entity);
+                     Vec3 initialAxis = entity.getLookAngle().normalize();
                     if (initialAxis.lengthSqr() < 1.0E-6D) {
                         initialAxis = new Vec3(0, 0, 1);
                     }
@@ -1511,10 +1504,15 @@ public class EnhancedBeastForms {
                 }, 1, formDuration);
 
                 // ===== CLEANUP =====
-                 AbilityScheduler.scheduleOnce(entity, () -> {
-                     GuardStateHelper.clearGuardState(entity);
-                     setCancelAttackSwing(entity, false);
-                     stopEntityAnimation(entity, "kimetsunoyaibamultiplayer:beast10");
+                  AbilityScheduler.scheduleOnce(entity, () -> {
+                      GuardStateHelper.clearGuardState(entity);
+                      setCancelAttackSwing(entity, false);
+                      if (level instanceof ServerLevel) {
+                               com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking.sendToTrackingAndSelf(
+                                  new com.lerdorf.kimetsunoyaibamultiplayer.network.packets.TenthFangSmokeClearPacket(
+                                  entity.getUUID(), false), entity);
+                      }
+                      stopEntityAnimation(entity, "kimetsunoyaibamultiplayer:beast10");
                      for (BeastBezierCurveEntity curve : curves) {
                          if (curve.isAlive()) {
                              curve.discard();

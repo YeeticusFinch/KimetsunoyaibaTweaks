@@ -57,6 +57,7 @@ public final class TransformCommand {
         "kimetsunoyaibamultiplayer:rui",
         "kimetsunoyaibamultiplayer:mother",
         "kimetsunoyaibamultiplayer:rui_father",
+        "kimetsunoyaibamultiplayer:nezuko",
         "inosuke",
         "kimetsunoyaiba:inosuke",
         "kimetsunoyaiba:muzan",

@@ -36,15 +36,22 @@ public class CrowQuestMarkerHandler {
 
     public static class QuestMarker {
         public final UUID playerId;
-        public final Vec3 targetLocation;
+        public Vec3 targetLocation;
         public final long expirationTime; // Game time when this quest marker expires
+        public final int trackedEntityId;
         public int tickCounter;
         public boolean completed;
 
         public QuestMarker(UUID playerId, Vec3 targetLocation, long currentTime, long durationTicks) {
+            this(playerId, targetLocation, currentTime, durationTicks, -1);
+        }
+
+        public QuestMarker(UUID playerId, Vec3 targetLocation, long currentTime, long durationTicks,
+                           int trackedEntityId) {
             this.playerId = playerId;
             this.targetLocation = targetLocation;
             this.expirationTime = currentTime + durationTicks;
+            this.trackedEntityId = trackedEntityId;
             this.tickCounter = 0;
             this.completed = false;
         }
@@ -59,6 +66,10 @@ public class CrowQuestMarkerHandler {
             double dz = playerPos.z - targetLocation.z;
             double distanceXZ = Math.sqrt(dx * dx + dz * dz);
             return distanceXZ <= EntityConfig.crowWaypointCompleteDistance;
+        }
+
+        public void updateTargetLocation(Vec3 targetLocation) {
+            this.targetLocation = targetLocation;
         }
     }
 

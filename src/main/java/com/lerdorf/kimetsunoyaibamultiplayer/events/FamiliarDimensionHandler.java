@@ -86,7 +86,17 @@ public class FamiliarDimensionHandler {
         BlockPos max = new BlockPos(chunkPos.getMaxBlockX() + 1, level.getMaxBuildHeight() + 1, chunkPos.getMaxBlockZ() + 1);
         var searchBox = new net.minecraft.world.phys.AABB(min, max);
 
-        List<Entity> familiars = new ArrayList<>(level.getEntities((Entity) null, searchBox, FamiliarEntityHelper::isOwnedQuestFamiliar));
+        // During chunk unload the spatial index may already stop returning
+        // entities from the unloading chunk. Use the level entity list as a
+        // fallback so owned familiars cannot be left behind in an unloaded
+        // chunk.
+        List<Entity> familiars = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity.getBoundingBox().intersects(searchBox)
+                && FamiliarEntityHelper.isOwnedQuestFamiliar(entity)) {
+                familiars.add(entity);
+            }
+        }
         for (Entity familiar : familiars) {
             if (!(familiar instanceof TamableAnimal tamable) || tamable.getOwnerUUID() == null) {
                 continue;

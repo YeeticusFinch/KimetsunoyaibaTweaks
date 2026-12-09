@@ -1,6 +1,7 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.mixin;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.client.AbilityParticleRenderThrottle;
+import com.lerdorf.kimetsunoyaibamultiplayer.client.TenthFangSmokeClearance;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.particles.ParticleOptions;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,7 +19,8 @@ public class ClientLevelParticleThrottleMixin {
     )
     private void throttleRegularParticle(ParticleOptions particle, double x, double y, double z,
             double xSpeed, double ySpeed, double zSpeed, CallbackInfo ci) {
-        if (!AbilityParticleRenderThrottle.shouldRender(particle)) {
+        if (TenthFangSmokeClearance.shouldSuppress(particle, x, y, z)
+                || !AbilityParticleRenderThrottle.shouldRender(particle)) {
             ci.cancel();
         }
     }
@@ -31,7 +33,8 @@ public class ClientLevelParticleThrottleMixin {
     )
     private void throttleOverrideLimiterParticle(ParticleOptions particle, boolean overrideLimiter,
             double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, CallbackInfo ci) {
-        if (!AbilityParticleRenderThrottle.shouldRender(particle)) {
+        if (TenthFangSmokeClearance.shouldSuppress(particle, x, y, z)
+                || !AbilityParticleRenderThrottle.shouldRender(particle)) {
             ci.cancel();
         }
     }
@@ -44,7 +47,8 @@ public class ClientLevelParticleThrottleMixin {
     )
     private void throttleAlwaysVisibleParticle(ParticleOptions particle, double x, double y, double z,
             double xSpeed, double ySpeed, double zSpeed, CallbackInfo ci) {
-        if (!AbilityParticleRenderThrottle.shouldRender(particle)) {
+        if (TenthFangSmokeClearance.shouldSuppress(particle, x, y, z)
+                || !AbilityParticleRenderThrottle.shouldRender(particle)) {
             ci.cancel();
         }
     }
@@ -57,7 +61,8 @@ public class ClientLevelParticleThrottleMixin {
     )
     private void throttleAlwaysVisibleOverrideLimiterParticle(ParticleOptions particle, boolean overrideLimiter,
             double x, double y, double z, double xSpeed, double ySpeed, double zSpeed, CallbackInfo ci) {
-        if (!AbilityParticleRenderThrottle.shouldRender(particle)) {
+        if (TenthFangSmokeClearance.shouldSuppress(particle, x, y, z)
+                || !AbilityParticleRenderThrottle.shouldRender(particle)) {
             ci.cancel();
         }
     }

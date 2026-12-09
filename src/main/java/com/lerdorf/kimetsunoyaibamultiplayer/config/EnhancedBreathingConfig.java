@@ -169,6 +169,42 @@ public class EnhancedBreathingConfig {
             .comment("Ticks the arm remains dragging after the swing", "Default: 120")
             .defineInRange("recoveryTicks", 120, 20, 400);
 
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_TRANSLATE_X = BUILDER
+            .comment("Tip mainhand item local X translation in blocks", "Default: 0.0")
+            .defineInRange("tipItemTranslateX", 0.0, -4.0, 4.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_TRANSLATE_Y = BUILDER
+            .comment("Tip mainhand item local Y translation in blocks", "Default: 0.0")
+            .defineInRange("tipItemTranslateY", 0.0, -4.0, 4.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_TRANSLATE_Z = BUILDER
+            .comment("Tip mainhand item local Z translation in blocks", "Default: 0.0")
+            .defineInRange("tipItemTranslateZ", 0.0, -4.0, 4.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_ROTATE_X = BUILDER
+            .comment("Tip mainhand item local X rotation in degrees", "Default: 180.0 flips the item")
+            .defineInRange("tipItemRotateX", 180.0, -360.0, 360.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_ROTATE_Y = BUILDER
+            .comment("Tip mainhand item local Y rotation in degrees", "Default: 0.0")
+            .defineInRange("tipItemRotateY", 0.0, -360.0, 360.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_ROTATE_Z = BUILDER
+            .comment("Tip mainhand item local Z rotation in degrees", "Default: 0.0")
+            .defineInRange("tipItemRotateZ", 0.0, -360.0, 360.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_SCALE_X = BUILDER
+            .comment("Tip mainhand item local X scale", "Default: 1.0")
+            .defineInRange("tipItemScaleX", 1.0, 0.01, 8.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_SCALE_Y = BUILDER
+            .comment("Tip mainhand item local Y scale", "Default: 1.0")
+            .defineInRange("tipItemScaleY", 1.0, 0.01, 8.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_SCALE_Z = BUILDER
+            .comment("Tip mainhand item local Z scale", "Default: 1.0")
+            .defineInRange("tipItemScaleZ", 1.0, 0.01, 8.0);
+
     static {
         BUILDER.pop(); // ninth_fang_arm
 
@@ -292,6 +328,15 @@ public class EnhancedBreathingConfig {
     public static double ninthFangOffsetZ;
     public static double ninthFangBend;
     public static int ninthFangRecoveryTicks;
+    public static double ninthFangItemTranslateX;
+    public static double ninthFangItemTranslateY;
+    public static double ninthFangItemTranslateZ;
+    public static double ninthFangItemRotateX;
+    public static double ninthFangItemRotateY;
+    public static double ninthFangItemRotateZ;
+    public static double ninthFangItemScaleX;
+    public static double ninthFangItemScaleY;
+    public static double ninthFangItemScaleZ;
 
     // Whip Physics Settings
     public static int whipSegmentCount;
@@ -342,6 +387,15 @@ public class EnhancedBreathingConfig {
         ninthFangOffsetZ = NINTH_FANG_OFFSET_Z.get();
         ninthFangBend = NINTH_FANG_BEND.get();
         ninthFangRecoveryTicks = NINTH_FANG_RECOVERY_TICKS.get();
+        ninthFangItemTranslateX = NINTH_FANG_ITEM_TRANSLATE_X.get();
+        ninthFangItemTranslateY = NINTH_FANG_ITEM_TRANSLATE_Y.get();
+        ninthFangItemTranslateZ = NINTH_FANG_ITEM_TRANSLATE_Z.get();
+        ninthFangItemRotateX = NINTH_FANG_ITEM_ROTATE_X.get();
+        ninthFangItemRotateY = NINTH_FANG_ITEM_ROTATE_Y.get();
+        ninthFangItemRotateZ = NINTH_FANG_ITEM_ROTATE_Z.get();
+        ninthFangItemScaleX = NINTH_FANG_ITEM_SCALE_X.get();
+        ninthFangItemScaleY = NINTH_FANG_ITEM_SCALE_Y.get();
+        ninthFangItemScaleZ = NINTH_FANG_ITEM_SCALE_Z.get();
 
         // Load whip physics settings
         whipSegmentCount = WHIP_SEGMENT_COUNT.get();
@@ -378,6 +432,8 @@ public class EnhancedBreathingConfig {
         Log.debug("  - Ninth Fang arm segments: " + ninthFangSegmentCount);
         Log.debug("  - Ninth Fang arm width: " + ninthFangWidth);
         Log.debug("  - Ninth Fang attack range: " + ninthFangAttackRange);
+        Log.debug("  - Ninth Fang tip item rotation: "
+            + ninthFangItemRotateX + ", " + ninthFangItemRotateY + ", " + ninthFangItemRotateZ);
         Log.debug("  - Whip Segments: " + whipSegmentCount);
         Log.debug("  - Whip Extended Length: " + whipExtendedLength);
     }

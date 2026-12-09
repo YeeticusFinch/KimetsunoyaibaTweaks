@@ -44,6 +44,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.TrainingGourdAction
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.UpdateStructureMarkerPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.DeleteStructureMarkerPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.PlayerTransformationSyncPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.TenthFangSmokeClearPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkDirection;
@@ -638,6 +639,13 @@ public class ModNetworking {
                 .decoder(PlayerTransformationSyncPacket::new)
                 .encoder(PlayerTransformationSyncPacket::toBytes)
                 .consumerMainThread(PlayerTransformationSyncPacket::handle)
+                .add();
+
+        int tenthFangSmokeClearPacketId = id();
+        net.messageBuilder(TenthFangSmokeClearPacket.class, tenthFangSmokeClearPacketId)
+                .decoder(TenthFangSmokeClearPacket::new)
+                .encoder(TenthFangSmokeClearPacket::encode)
+                .consumerMainThread(TenthFangSmokeClearPacket::handle)
                 .add();
     }
 

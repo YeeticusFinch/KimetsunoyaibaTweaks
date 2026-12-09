@@ -20,6 +20,25 @@ public final class BloodTornadoSpawner {
         return spawn(level, position, direction, owner, lifetime, true);
     }
 
+    public static BloodTornadoEntity spawnExplosive(ServerLevel level, Vec3 position,
+                                                     Vec3 direction, LivingEntity owner,
+                                                     int lifetime) {
+        BloodTornadoEntity tornado = ModEntities.BLOOD_TORNADO.get().create(level);
+        if (tornado == null) {
+            return null;
+        }
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(tornado);
+        tornado.initializeExplosive(position, direction, owner, lifetime);
+        level.addFreshEntity(tornado);
+        if (owner != null) {
+            Biokineses.playBiokinesesSound(level, owner.position(),
+                "entity.warden.sonic_boom", 1.0F, 0.7F);
+            Biokineses.playBiokinesesSound(level, owner.position(),
+                "item.trident.riptide_3", 1.0F, 0.6F);
+        }
+        return tornado;
+    }
+
     private static BloodTornadoEntity spawn(ServerLevel level, Vec3 position, Vec3 direction,
                                             LivingEntity owner, int lifetime, boolean noGravity) {
         BloodTornadoEntity tornado = ModEntities.BLOOD_TORNADO.get().create(level);
