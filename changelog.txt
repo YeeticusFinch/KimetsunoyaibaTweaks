@@ -4,6 +4,16 @@
 - Improved the sounds for Biokineses Ultimate Authority
 - Upgraded Biokineses Abhorrent Galaxy
 - Fixed the `/transform` command (still WIP) 
+- Improved visuals for beast breathing sudden throwing strike 
+- improved breast breathing 2nd form
+- fixed animation glitch with beast breathing explosive rush
+- began implementing injury system (WIP)
+- biokineses 2nd form now has a more powerful explosive ability
+- added a new way of entering the meditation menu
+- improved the quest waypoints
+- fixed the glitch where right clicking on the crow repeatedly for swordsmith village would alarm many kakushi
+- added waypoint button to the navigation tab
+- began implementing familiar cages (to carry your crow in your inventory)
 
 1.6.5708
 - Finished Biokineses forms 1-13
