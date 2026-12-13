@@ -248,7 +248,7 @@ Zenitsu: It was our pleasure!
 
 Step 6: Travel with Zenitsu and Inosuke to the Wisteria House to meet the old lady, quests here will be temporarily paused, you can continue the quests whenever you're ready and whenever you have obtained enough resources again, when you’re ready, talk to your crow again
 
-The waypoint will point to the nearest `kimetsunoyaiba:house_1` structure. Once you arrive at this structure, Zenitsu and Inosuke will stop following the player, and the quest will be complete
+The waypoint will point to the nearest `kimetsunoyaibamultiplayer:wisteria_house` structure. Once you arrive at this structure, Zenitsu and Inosuke will stop following the player, and the quest will be complete
 
 ### Mission No.4 - Mount Natagumo
 

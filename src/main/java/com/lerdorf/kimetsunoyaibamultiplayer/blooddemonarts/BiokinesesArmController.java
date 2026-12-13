@@ -8,6 +8,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.capability.IBiokinesesArmData;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.EnhancedLoveForms;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.MovementHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.BiokinesesArmsSyncPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
@@ -142,11 +144,14 @@ public final class BiokinesesArmController {
         if (!entity.onGround()) {
             return;
         }
-        AABB liftedBox = entity.getBoundingBox().move(0.0D, 1.0D, 0.0D);
+        Vec3 worldUp = CombatGravityFrame.world(new Vec3(0.0D, 1.0D, 0.0D));
+        AABB liftedBox = entity.getBoundingBox().move(worldUp);
         if (entity.level().noCollision(entity, liftedBox)) {
-            entity.setPos(entity.getX(), entity.getY() + 1.0D, entity.getZ());
+            Vec3 lifted = entity.position().add(worldUp);
+            entity.setPos(lifted.x, lifted.y, lifted.z);
             entity.setOnGround(false);
-            entity.setDeltaMovement(entity.getDeltaMovement().x, 0.0D, entity.getDeltaMovement().z);
+            Vec3 velocity = CombatGravityFrame.velocity(entity);
+            MovementHelper.setVelocity(entity, new Vec3(velocity.x, 0.0D, velocity.z));
         }
     }
 
@@ -310,6 +315,35 @@ public final class BiokinesesArmController {
         sync(entity, true);
     }
 
+    /** Immediately disables all tentacle rendering for an emergency body-shedding state. */
+    public static void suppressForEmergency(LivingEntity entity) {
+        if (entity.level().isClientSide()) {
+            return;
+        }
+        IBiokinesesArmData data = data(entity);
+        if (data == null) {
+            return;
+        }
+        stopLocomotion(entity, data);
+        releaseHeldEntities(entity, data);
+        data.setActive(false);
+        data.setClimbing(false);
+        data.setRetracting(false);
+        data.setExpiresAt(0L);
+        data.setAllocationMode(IBiokinesesArmData.ALLOCATION_NORMAL);
+        data.clearTraversalInput();
+        for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
+            data.setMode(arm, IBiokinesesArmData.MODE_IDLE);
+            data.setTarget(arm, entity.position());
+            data.setHeldEntityId(arm, -1);
+            data.setTargetEntityId(arm, -1);
+            data.setAttackUntil(arm, 0L);
+            data.setAttackCooldownUntil(arm, 0L);
+            data.clearAnchor(arm);
+        }
+        sync(entity, true);
+    }
+
     /** Starts one synchronized tentacle strike while preserving the vanilla hand attack. */
     public static void startCombatWhip(LivingEntity attacker, Entity clickedTarget) {
         if (attacker.level().isClientSide() || !isActive(attacker)) {
@@ -369,7 +403,7 @@ public final class BiokinesesArmController {
         if (data.isRetracting()) {
             return;
         }
-        data.setTarget(arm, target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D));
+        data.setTarget(arm, bodyPoint(target, target.getBbHeight() * 0.5D));
         data.setHeldEntityId(arm, target.getId());
         data.setTargetEntityId(arm, -1);
         data.setAttackCooldownUntil(arm, 0L);
@@ -597,10 +631,12 @@ public final class BiokinesesArmController {
                 data.setHeldEntityId(arm, -1);
                 continue;
             }
-            Vec3 target = living.position().add(0.0D, living.getBbHeight() * 0.5D, 0.0D);
+            Vec3 target = bodyPoint(living, living.getBbHeight() * 0.5D);
             data.setTarget(arm, target);
-            living.teleportTo(target.x, target.y - living.getBbHeight() * 0.5D, target.z);
-            living.setDeltaMovement(Vec3.ZERO);
+            Vec3 feet = target.add(GravityDirectionHelper.localToWorld(living,
+                new Vec3(0.0D, -living.getBbHeight() * 0.5D, 0.0D)));
+            living.teleportTo(feet.x, feet.y, feet.z);
+            MovementHelper.setVelocity(living, Vec3.ZERO);
             living.fallDistance = 0.0F;
         }
     }
@@ -750,7 +786,7 @@ public final class BiokinesesArmController {
             if (targetId >= 0 && level.getEntity(targetId) instanceof LivingEntity living
                 && living.isAlive() && EnhancedLoveForms.isTargetable(attacker, living)) {
                 target = living;
-                end = living.position().add(0.0D, living.getBbHeight() * 0.5D, 0.0D);
+                end = bodyPoint(living, living.getBbHeight() * 0.5D);
             }
             if (target != null) {
                 Damager.hurt(attacker, target, COMBAT_DAMAGE, true, true);
@@ -785,7 +821,7 @@ public final class BiokinesesArmController {
         if (clickedTarget instanceof LivingEntity living && living != attacker && living.isAlive()
             && EnhancedLoveForms.isTargetable(attacker, living)
             && attacker.distanceTo(living) <= TENTACLE_REACH) {
-            return new AttackTarget(living.position().add(0.0D, living.getBbHeight() * 0.5D, 0.0D), living.getId());
+            return new AttackTarget(bodyPoint(living, living.getBbHeight() * 0.5D), living.getId());
         }
 
         BlockHitResult blockHit = attacker.level().clip(new ClipContext(start, maximum,
@@ -796,7 +832,7 @@ public final class BiokinesesArmController {
         for (LivingEntity candidate : attacker.level().getEntitiesOfClass(LivingEntity.class,
             new AABB(start, end).inflate(0.8D), living -> living != attacker && living.isAlive()
                 && !living.isSpectator() && EnhancedLoveForms.isTargetable(attacker, living))) {
-            Vec3 candidatePosition = candidate.position().add(0.0D, candidate.getBbHeight() * 0.5D, 0.0D);
+            Vec3 candidatePosition = bodyPoint(candidate, candidate.getBbHeight() * 0.5D);
             double alongRay = candidatePosition.subtract(start).dot(direction);
             if (alongRay < 0.0D || alongRay > start.distanceTo(end)) {
                 continue;
@@ -811,7 +847,7 @@ public final class BiokinesesArmController {
             }
         }
         if (closest != null) {
-            return new AttackTarget(closest.position().add(0.0D, closest.getBbHeight() * 0.5D, 0.0D), closest.getId());
+            return new AttackTarget(bodyPoint(closest, closest.getBbHeight() * 0.5D), closest.getId());
         }
         return new AttackTarget(end, -1);
     }
@@ -902,7 +938,7 @@ public final class BiokinesesArmController {
     }
 
     private static Vec3 climbingVelocityDirection(LivingEntity entity) {
-        Vec3 movement = CombatGravityFrame.local(CombatGravityFrame.velocity(entity));
+        Vec3 movement = CombatGravityFrame.velocity(entity);
         return movement.lengthSqr() < 1.0E-4D ? Vec3.ZERO : movement.normalize();
     }
 
@@ -1052,13 +1088,22 @@ public final class BiokinesesArmController {
             ? new Vec3(0.0D, 0.0D, 1.0D) : forward.normalize();
     }
 
+    private static Vec3 bodyPoint(Entity entity, double height) {
+        return entity.position().add(GravityDirectionHelper.localToWorld(entity,
+            new Vec3(0.0D, height, 0.0D)));
+    }
+
     private static void releaseHeldEntities(LivingEntity owner, IBiokinesesArmData data) {
         for (int arm = 0; arm < IBiokinesesArmData.ARM_COUNT; arm++) {
             int entityId = data.getHeldEntityId(arm);
             if (entityId >= 0 && owner.level() instanceof ServerLevel level) {
                 Entity held = level.getEntity(entityId);
                 if (held != null) {
-                    held.setDeltaMovement(Vec3.ZERO);
+                    if (held instanceof LivingEntity living) {
+                        MovementHelper.setVelocity(living, Vec3.ZERO);
+                    } else {
+                        KNYGravity.setWorldVelocity(held, Vec3.ZERO);
+                    }
                 }
             }
             data.setHeldEntityId(arm, -1);

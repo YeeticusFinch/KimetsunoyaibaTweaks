@@ -94,11 +94,16 @@ public class BloodDemonArtAxeItem extends AxeItem {
         if (form == null) {
             return InteractionResultHolder.pass(stack);
         }
+        if (!level.isClientSide && !form.canUse(player)) {
+            return InteractionResultHolder.fail(stack);
+        }
 
         if (!level.isClientSide) {
             SwampDemonArt.markAbilityUse(player);
             SwampDemonArt.handleAbilityItemUse(player, stack, form.getFormId());
-            form.execute(player, level);
+            if (!form.execute(player, level)) {
+                return InteractionResultHolder.fail(stack);
+            }
             PlayerAbilityCooldowns.addCooldown(player, this, Math.max(20, form.getCooldownSeconds() * 20));
         }
 

@@ -1048,7 +1048,7 @@ public class FinalSelectionProcedure {
         }
 
         player.openMenu(new SimpleMenuProvider(
-            (containerId, inventory, menuPlayer) -> ChestMenu.threeRows(containerId, inventory, container),
+            (containerId, inventory, menuPlayer) -> new OreSelectionMenu(containerId, inventory, container),
             Component.literal("Select Scarlet Ore")
         ));
     }
@@ -1071,6 +1071,13 @@ public class FinalSelectionProcedure {
         if (styleId != null && !styleId.isEmpty()) {
             player.getPersistentData().putString(FINAL_SELECTION_ORE_STYLE_TAG, styleId);
         }
+
+        // The menu stack represents the two ores awarded for this selection.
+        // Give it explicitly because shift-click and right-click selection
+        // bypass the normal slot-to-inventory transfer path.
+        ItemStack oreReward = selectedStack.copy();
+        oreReward.setCount(2);
+        givePlayerItemOrDropStatic(player, oreReward);
 
         player.sendSystemMessage(Component.translatable("message.kimetsunoyaibamultiplayer.final_selection.ore_selected", selectedStack.getHoverName())
             .withStyle(ChatFormatting.GREEN));

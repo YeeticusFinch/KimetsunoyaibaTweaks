@@ -47,6 +47,7 @@ final class ConfigPresetManager {
                     "enhanced_breathing", "enhancedFlowerBreathing", "false",
                     "enhanced_breathing", "enhancedBeastBreathing", "false",
                     "enhanced_breathing", "enhancedLoveBreathing", "false",
+                    "enhanced_breathing", "enhancedThunderBreathing", "false",
                     "customnpcs", "enableCustomNPCCompat", "false",
                     "enhanced_blocks", "enhancedChestOfDrawers", "false",
                     "enhanced_blocks", "enhancedVialRack", "false",

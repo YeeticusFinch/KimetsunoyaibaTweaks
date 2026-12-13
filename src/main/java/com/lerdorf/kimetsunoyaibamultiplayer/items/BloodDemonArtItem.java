@@ -100,6 +100,9 @@ public class BloodDemonArtItem extends Item {
         if (form == null) {
             return InteractionResultHolder.pass(stack);
         }
+        if (!level.isClientSide && !form.canUse(player)) {
+            return InteractionResultHolder.fail(stack);
+        }
 
         if (!level.isClientSide) {
             SwampDemonArt.markAbilityUse(player);
@@ -107,7 +110,9 @@ public class BloodDemonArtItem extends Item {
                 RuiBloodDemonArt.markRightClickFormUse(player, form.getFormId());
             }
             SwampDemonArt.handleAbilityItemUse(player, stack, form.getFormId());
-            form.execute(player, level);
+            if (!form.execute(player, level)) {
+                return InteractionResultHolder.fail(stack);
+            }
             PlayerAbilityCooldowns.addCooldown(player, this, Math.max(20, form.getCooldownSeconds() * 20));
         }
 

@@ -2,6 +2,8 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.SoundHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -152,6 +154,8 @@ public class DissolutionCocoonEntity extends Mob implements GeoEntity {
         victim.getPersistentData().putUUID(VICTIM_COCCON_ID_TAG, cocoon.getUUID());
 
         if (level instanceof ServerLevel serverLevel) {
+            SoundHelper.playAt(serverLevel, cocoon, ModSounds.DISSOLUTION_COCOON_WRAP.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
             serverLevel.sendParticles(ParticleTypes.CLOUD,
                 victim.getX(), victim.getY(0.5D), victim.getZ(), 20, 0.4D, 0.8D, 0.4D, 0.02D);
         }
@@ -399,6 +403,10 @@ public class DissolutionCocoonEntity extends Mob implements GeoEntity {
         this.setInvulnerable(true);
         this.setHealth(Math.max(1.0F, this.getHealth()));
         this.getNavigation().stop();
+        if (level() instanceof ServerLevel serverLevel) {
+            SoundHelper.playAt(serverLevel, this, ModSounds.DISSOLUTION_COCOON_BREAK.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
+        }
     }
 
     private void clearVictimState(@Nullable LivingEntity victim) {

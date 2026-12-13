@@ -8,7 +8,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.EnhancedBeastFor
  * Uses custom EnhancedBeastForms with placeholder effects for future implementation.
  */
 public class NichirinSwordBeast extends BreathingSwordItem {
-    private static final BreathingTechnique BEAST_BREATHING = EnhancedBeastForms.createBeastBreathing();
+    private static final BreathingTechnique BEAST_BREATHING = EnhancedBeastForms.createGenericBeastBreathing();
 
     public NichirinSwordBeast(Properties properties) {
         super(properties);

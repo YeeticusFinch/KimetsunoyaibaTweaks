@@ -1,0 +1,19 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"explode": {
+			"loop": true,
+			"bones": {
+				"right_arm_bb_main_005": {
+					"position": [-5, 0, 0]
+				},
+				"right_arm_bb_main_010": {
+					"position": [-9, 0, 0]
+				},
+				"right_arm_bb_main_019": {
+					"position": [-8, 0, 0]
+				}
+			}
+		}
+	}
+}

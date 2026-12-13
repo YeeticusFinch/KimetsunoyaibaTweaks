@@ -3,6 +3,8 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -23,9 +25,11 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -80,6 +84,7 @@ public final class BloodLanceEntity extends Projectile {
                                           Vec3 velocity, float damage) {
         BloodLanceEntity lance = new BloodLanceEntity(ModEntities.BLOOD_LANCE.get(), level);
         lance.setOwner(owner);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(lance, owner);
         lance.setPos(position.x, position.y, position.z);
         lance.setDamage(damage);
         lance.setVelocity(velocity);
@@ -139,13 +144,17 @@ public final class BloodLanceEntity extends Projectile {
         entityData.set(DATA_ORBIT_SPEED, (float) angularSpeed);
         entityData.set(DATA_ORBIT_ANGLE, 0.0F);
         entityData.set(DATA_ORBITING, true);
-        setDeltaMovement(normalizedAxis.cross(radial).scale(radius * angularSpeed));
+        setWorldVelocity(normalizedAxis.cross(radial).scale(radius * angularSpeed));
     }
 
     public void setVelocity(Vec3 velocity) {
         Vec3 fasterVelocity = velocity.scale(SPEED_MULTIPLIER);
-        setDeltaMovement(fasterVelocity);
+        setWorldVelocity(fasterVelocity);
         alignToVelocity(fasterVelocity);
+    }
+
+    private void setWorldVelocity(Vec3 velocity) {
+        KNYGravity.setWorldVelocity(this, velocity);
     }
 
     public void setDamage(float damage) {
@@ -169,13 +178,13 @@ public final class BloodLanceEntity extends Projectile {
         if (entityData.get(DATA_ORBITING)) {
             velocity = advanceOrbit();
         } else {
-            velocity = getDeltaMovement();
+            velocity = KNYGravity.getWorldVelocity(this);
         }
         if (velocity.lengthSqr() > 1.0E-8D) {
             alignToVelocity(velocity);
         }
 
-        HitResult hit = ProjectileUtil.getHitResultOnMoveVector(this, this::canHitEntity);
+        HitResult hit = getWorldHitResult(velocity);
         if (hit.getType() != HitResult.Type.MISS && !ForgeEventFactory.onProjectileImpact(this, hit)) {
             onHit(hit);
         }
@@ -196,6 +205,26 @@ public final class BloodLanceEntity extends Projectile {
         }
     }
 
+    private HitResult getWorldHitResult(Vec3 velocity) {
+        Vec3 start = position();
+        Vec3 end = start.add(velocity);
+        BlockHitResult blockHit = level().clip(new ClipContext(start, end,
+            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        Vec3 rayEnd = blockHit.getType() == HitResult.Type.MISS
+            ? end : blockHit.getLocation();
+        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(level(), this, start, rayEnd,
+            new AABB(start, rayEnd).inflate(1.0D), this::canHitEntity);
+        if (entityHit == null) {
+            return blockHit;
+        }
+        if (blockHit.getType() == HitResult.Type.MISS
+            || start.distanceToSqr(entityHit.getLocation())
+                < start.distanceToSqr(blockHit.getLocation())) {
+            return entityHit;
+        }
+        return blockHit;
+    }
+
     private Vec3 advanceOrbit() {
         Vec3 center = new Vec3(entityData.get(DATA_ORBIT_CENTER_X),
             entityData.get(DATA_ORBIT_CENTER_Y), entityData.get(DATA_ORBIT_CENTER_Z));
@@ -209,7 +238,7 @@ public final class BloodLanceEntity extends Projectile {
         Vec3 radial = basis.scale(Math.cos(angle)).add(perpendicular.scale(Math.sin(angle)));
         Vec3 next = center.add(radial.scale(entityData.get(DATA_ORBIT_RADIUS)));
         Vec3 velocity = next.subtract(position());
-        setDeltaMovement(velocity);
+        setWorldVelocity(velocity);
         return velocity;
     }
 
@@ -285,13 +314,16 @@ public final class BloodLanceEntity extends Projectile {
     }
 
     private boolean tryStepOver(VoxelShape collisionShape) {
-        Vec3 velocity = getDeltaMovement();
-        if (velocity.x * velocity.x + velocity.z * velocity.z < 1.0E-8D) {
+        Vec3 velocity = KNYGravity.getWorldVelocity(this);
+        Vec3 up = GravityDirectionHelper.localToWorld(this, new Vec3(0.0D, 1.0D, 0.0D));
+        Vec3 horizontalVelocity = velocity.subtract(up.scale(velocity.dot(up)));
+        if (horizontalVelocity.lengthSqr() < 1.0E-8D) {
             return false;
         }
 
-        double collisionHeight = collisionShape.max(Direction.Axis.Y)
-            - collisionShape.min(Direction.Axis.Y);
+        Direction.Axis gravityAxis = Direction.getNearest(up.x, up.y, up.z).getAxis();
+        double collisionHeight = collisionShape.max(gravityAxis)
+            - collisionShape.min(gravityAxis);
         if (collisionHeight > 1.0D + 1.0E-6D) {
             return false;
         }
@@ -299,9 +331,10 @@ public final class BloodLanceEntity extends Projectile {
         AABB currentBox = getBoundingBox();
         for (double lift = STEP_INCREMENT; lift <= STEP_HEIGHT + 1.0E-6D;
              lift += STEP_INCREMENT) {
-            AABB steppedBox = currentBox.move(getDeltaMovement()).move(0.0D, lift, 0.0D);
+            AABB steppedBox = currentBox.move(velocity).move(up.scale(lift));
             if (level().noCollision(this, steppedBox)) {
-                setPos(getX(), getY() + lift, getZ());
+                Vec3 stepped = position().add(up.scale(lift));
+                setPos(stepped.x, stepped.y, stepped.z);
                 return true;
             }
         }
@@ -330,13 +363,15 @@ public final class BloodLanceEntity extends Projectile {
     }
 
     private void alignToVelocity(Vec3 velocity) {
-        double horizontal = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z);
-        if (horizontal < 1.0E-6D && Math.abs(velocity.y) < 1.0E-6D) {
+        Vec3 localVelocity = GravityDirectionHelper.worldToLocal(this, velocity);
+        double horizontal = Math.sqrt(localVelocity.x * localVelocity.x
+            + localVelocity.z * localVelocity.z);
+        if (horizontal < 1.0E-6D && Math.abs(localVelocity.y) < 1.0E-6D) {
             return;
         }
 
-        float yaw = (float) (Mth.atan2(velocity.x, velocity.z) * (180.0D / Math.PI));
-        float pitch = (float) (Mth.atan2(velocity.y, horizontal) * (180.0D / Math.PI));
+        float yaw = (float) (Mth.atan2(localVelocity.x, localVelocity.z) * (180.0D / Math.PI));
+        float pitch = (float) (Mth.atan2(localVelocity.y, horizontal) * (180.0D / Math.PI));
         setYRot(yaw);
         setXRot(pitch);
         yRotO = yaw;

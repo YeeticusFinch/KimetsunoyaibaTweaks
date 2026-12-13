@@ -194,7 +194,10 @@ public class BaseModVariationHandler {
         }
 
         try {
-            variation.getEffect().execute(player, player.level(), formId);
+            if (!variation.execute(player, player.level(), formId)) {
+                event.setCanceled(true);
+                return;
+            }
 
             clearEnhancedSwingFallback(player);
 

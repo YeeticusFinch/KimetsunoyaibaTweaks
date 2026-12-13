@@ -4,6 +4,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
 import com.lerdorf.kimetsunoyaibamultiplayer.BiokinesesTentacleConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.BiokinesesArmController;
 import com.lerdorf.kimetsunoyaibamultiplayer.capability.IBiokinesesArmData;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
@@ -137,7 +138,8 @@ public final class BiokinesesArmRenderer {
             if (data.getHeldEntityId(arm) >= 0) {
                 Entity held = entity.level().getEntity(data.getHeldEntityId(arm));
                 if (held != null) {
-                    target = held.position().add(0.0D, held.getBbHeight() * 0.5D, 0.0D);
+                    target = held.position().add(GravityDirectionHelper.localToWorld(held,
+                        new Vec3(0.0D, held.getBbHeight() * 0.5D, 0.0D)));
                 }
             }
             Vec3 tip = source.lerp(target, Mth.clamp(progress, 0.0D, 1.0D));
@@ -338,13 +340,25 @@ public final class BiokinesesArmRenderer {
             return geoTransform;
         }
         double x = Mth.lerp(partialTick, entity.xOld, entity.getX());
-        double y = Mth.lerp(partialTick, entity.yOld, entity.getY()) + entity.getBbHeight() * 0.58D;
+        double y = Mth.lerp(partialTick, entity.yOld, entity.getY());
         double z = Mth.lerp(partialTick, entity.zOld, entity.getZ());
-        float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
-        Vec3 forward = Vec3.directionFromRotation(0.0F, bodyYaw).normalize();
-        Vec3 up = new Vec3(0.0D, 1.0D, 0.0D);
-        Vec3 left = forward.cross(up).normalize();
-        return new TorsoTransform(new Vec3(x, y, z).subtract(forward.scale(0.24D)),
+        Vec3 forward = GravityDirectionHelper.getLookDirection(entity);
+        if (forward.lengthSqr() < 1.0E-8D) {
+            forward = new Vec3(0.0D, 0.0D, 1.0D);
+        } else {
+            forward = forward.normalize();
+        }
+        Vec3 up = GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 1.0D, 0.0D));
+        Vec3 origin = new Vec3(x, y, z).add(up.scale(entity.getBbHeight() * 0.58D));
+        Vec3 left = forward.cross(up);
+        if (left.lengthSqr() < 1.0E-8D) {
+            Vec3 reference = Math.abs(up.x) < 0.9D
+                ? new Vec3(1.0D, 0.0D, 0.0D)
+                : new Vec3(0.0D, 0.0D, 1.0D);
+            left = forward.cross(reference);
+        }
+        left = left.normalize();
+        return new TorsoTransform(origin.subtract(forward.scale(0.24D)),
             forward.scale(-1.0D), up, left);
     }
 
@@ -373,7 +387,8 @@ public final class BiokinesesArmRenderer {
         }
         Direction face = Direction.from3DDataValue(data.getAnchorFace(arm));
         Vec3 intoFace = new Vec3(-face.getStepX(), -face.getStepY(), -face.getStepZ()).normalize();
-        Vec3 towardUser = entity.position().add(0.0D, entity.getBbHeight() * 0.5D, 0.0D)
+        Vec3 towardUser = entity.position().add(GravityDirectionHelper.localToWorld(entity,
+                new Vec3(0.0D, entity.getBbHeight() * 0.5D, 0.0D)))
             .subtract(anchor);
         if (towardUser.lengthSqr() < 1.0E-6D) {
             return intoFace;

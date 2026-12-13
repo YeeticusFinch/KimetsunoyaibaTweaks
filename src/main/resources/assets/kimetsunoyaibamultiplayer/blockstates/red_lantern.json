@@ -1,0 +1,29 @@
+{
+  "variants": {
+    "down_direction=down": {
+      "model": "kimetsunoyaibamultiplayer:block/red_lantern"
+    },
+    "down_direction=up": {
+      "model": "kimetsunoyaibamultiplayer:block/red_lantern",
+      "x": 180
+    },
+    "down_direction=north": {
+      "model": "kimetsunoyaibamultiplayer:block/red_lantern",
+      "x": 90
+    },
+    "down_direction=south": {
+      "model": "kimetsunoyaibamultiplayer:block/red_lantern",
+      "x": 270
+    },
+    "down_direction=east": {
+      "model": "kimetsunoyaibamultiplayer:block/red_lantern",
+      "x": 90,
+      "y": 90
+    },
+    "down_direction=west": {
+      "model": "kimetsunoyaibamultiplayer:block/red_lantern",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

@@ -362,13 +362,18 @@ public class ClientRenderEvents {
         boolean isDoubleHandAnimation = currentAnimation.equals("double_sword_overhead")
                 || currentAnimation.equals("beast10")
                 || currentAnimation.equals("brambles")
-                || currentAnimation.equals("beast2");
+                || currentAnimation.equals("beast2")
+                || currentAnimation.equals("beast4")
+                || currentAnimation.equals("summon")
+                || currentAnimation.equals("breath_beast1");
 
         // Determine the animation used for this hand.
         // During offhand-only swings, main hand plays sword_none to stay visible and stable.
         String animationForThisHand = currentAnimation;
         if (shouldRenderOffhandOnly && event.getHand() == InteractionHand.MAIN_HAND) {
             animationForThisHand = "sword_none";
+        } else if (currentAnimation.equals("breath_beast1")) {
+            animationForThisHand = "speed_attack_sword";
         } else if (currentAnimation.equals("beast10") && event.getHand() == InteractionHand.OFF_HAND) {
             animationForThisHand = "beast10left";
         } else if (currentAnimation.equals("brambles") && event.getHand() == InteractionHand.OFF_HAND) {

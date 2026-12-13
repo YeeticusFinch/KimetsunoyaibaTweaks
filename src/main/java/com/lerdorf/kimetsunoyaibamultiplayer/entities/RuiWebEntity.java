@@ -1,6 +1,8 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.SoundHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.progression.DemonSlayerRank;
 import com.lerdorf.kimetsunoyaibamultiplayer.progression.DemonSlayerRankManager;
 import net.minecraft.nbt.CompoundTag;
@@ -109,6 +111,11 @@ public class RuiWebEntity extends Entity {
             web.setYRot(owner.getYRot());
             web.yRotO = owner.getYRot();
         }
+        if (level instanceof ServerLevel serverLevel) {
+            net.minecraft.sounds.SoundEvent sound = pattern == Pattern.ROTATION
+                ? ModSounds.CUTTING_THREAD_ROTATION.get() : ModSounds.DICING_WEB_WALL.get();
+            SoundHelper.playAt(serverLevel, web, sound, net.minecraft.sounds.SoundSource.PLAYERS, 32.0D);
+        }
         web.setVisualScale(pattern == Pattern.DICING_WALL || pattern == Pattern.ROTATION ? 1.0F : 0.15F);
         return web;
     }
@@ -142,6 +149,10 @@ public class RuiWebEntity extends Entity {
         web.yRotO = owner.getYRot();
         web.setCageWidth(15.0F);
         web.updateCageBoundingBox();
+        if (level instanceof ServerLevel serverLevel) {
+            SoundHelper.playAt(serverLevel, web, ModSounds.CUTTING_THREAD_CAGE.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
+        }
         return web;
     }
 

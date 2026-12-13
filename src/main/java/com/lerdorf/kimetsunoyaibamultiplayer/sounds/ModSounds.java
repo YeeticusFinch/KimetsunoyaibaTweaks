@@ -52,6 +52,7 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> THUNDER_GODSPEED = registerSoundEvent("thunder_godspeed");
     public static final RegistryObject<SoundEvent> KAIGAKU_EFFECT = registerSoundEvent("kaigaku_effect");
     public static final RegistryObject<SoundEvent> RICE_SPIRIT_DASH = registerSoundEvent("rice_spirit_dash");
+    public static final RegistryObject<SoundEvent> RICE_SPIRIT_SLASH = registerSoundEvent("rice_spirit_slash");
     public static final RegistryObject<SoundEvent> RICE_SPIRIT_ELECTRIC_DAMAGE =
         registerSoundEvent("rice_spirit_electric_damage");
     public static final RegistryObject<SoundEvent> RICE_SPIRIT_KNOCKBACK =
@@ -66,26 +67,137 @@ public class ModSounds {
         registerSoundEvent("distant_thunder_dash");
     public static final RegistryObject<SoundEvent> DISTANT_THUNDER_SLASH =
         registerSoundEvent("distant_thunder_slash");
+    public static final RegistryObject<SoundEvent> DISTANT_THUNDER_SLASH_MISS =
+        registerSoundEvent("distant_thunder_slash_miss");
+    public static final RegistryObject<SoundEvent> DISTANT_THUNDER_SLASH_HIT =
+        registerSoundEvent("distant_thunder_slash_hit");
     public static final RegistryObject<SoundEvent> HEAT_LIGHTNING_CHARGING =
         registerSoundEvent("heat_lightning_charging");
     public static final RegistryObject<SoundEvent> HEAT_LIGHTNING_TAKEOFF =
         registerSoundEvent("heat_lightning_takeoff");
     public static final RegistryObject<SoundEvent> HEAT_LIGHTNING_HEAT_SLASH =
         registerSoundEvent("heat_lightning_heat_slash");
+    public static final RegistryObject<SoundEvent> HEAT_LIGHTNING_BURNING_PAIN =
+        registerSoundEvent("heat_lightning_burning_pain");
     public static final RegistryObject<SoundEvent> HEAT_LIGHTNING_PARALYZING_DAMAGE =
         registerSoundEvent("heat_lightning_paralyzing_damage");
     public static final RegistryObject<SoundEvent> RUMBLE_AND_FLASH_CHARGING =
         registerSoundEvent("rumble_and_flash_charging");
     public static final RegistryObject<SoundEvent> RUMBLE_AND_FLASH_TAKEOFF =
         registerSoundEvent("rumble_and_flash_takeoff");
+    public static final RegistryObject<SoundEvent> RUMBLE_AND_FLASH_DARK_CLOUD =
+        registerSoundEvent("rumble_and_flash_dark_cloud");
+    public static final RegistryObject<SoundEvent> RUMBLE_AND_FLASH_DASH =
+        registerSoundEvent("rumble_and_flash_dash");
     public static final RegistryObject<SoundEvent> RUMBLE_AND_FLASH_STRONG_SLASH =
         registerSoundEvent("rumble_and_flash_strong_slash");
+    public static final RegistryObject<SoundEvent> RUMBLE_AND_FLASH_SLASH_MISS =
+        registerSoundEvent("rumble_and_flash_slash_miss");
+    public static final RegistryObject<SoundEvent> RUMBLE_AND_FLASH_SLASH_HIT =
+        registerSoundEvent("rumble_and_flash_slash_hit");
     public static final RegistryObject<SoundEvent> RUMBLE_AND_FLASH_LEFTOVER_LIGHTNING =
         registerSoundEvent("rumble_and_flash_leftover_lightning");
     public static final RegistryObject<SoundEvent> THUNDER_GOD_CHARGING =
         registerSoundEvent("thunder_god_charging");
     public static final RegistryObject<SoundEvent> THUNDER_GOD_ULTIMATE_SLASH =
         registerSoundEvent("thunder_god_ultimate_slash");
+    public static final RegistryObject<SoundEvent> FLAMING_THUNDER_GOD_CHARGEUP =
+        registerSoundEvent("flaming_thunder_god_chargeup");
+    public static final RegistryObject<SoundEvent> FLAMING_THUNDER_GOD_DRAGON_SLASH =
+        registerSoundEvent("flaming_thunder_god_dragon_slash");
+
+    // Spider family Blood Demon Art effects
+    public static final RegistryObject<SoundEvent> CONTORTING_THREADS = registerSoundEvent("contorting_threads");
+    public static final RegistryObject<SoundEvent> SILK_BARRAGE = registerSoundEvent("silk_barrage");
+    public static final RegistryObject<SoundEvent> WEB_SNATCH = registerSoundEvent("web_snatch");
+    public static final RegistryObject<SoundEvent> WEB_SNATCH_HIT = registerSoundEvent("web_snatch_hit");
+    public static final RegistryObject<SoundEvent> CUTTING_THREAD_CAGE = registerSoundEvent("cutting_thread_cage");
+    public static final RegistryObject<SoundEvent> CUTTING_THREAD_ROTATION = registerSoundEvent("cutting_thread_rotation");
+    public static final RegistryObject<SoundEvent> DICING_WEB_WALL = registerSoundEvent("dicing_web_wall");
+    public static final RegistryObject<SoundEvent> THWIP = registerSoundEvent("thwip");
+    public static final RegistryObject<SoundEvent> THREAD_HIT = registerSoundEvent("thread_hit");
+    public static final RegistryObject<SoundEvent> HEAVY_THREAD_HIT = registerSoundEvent("heavy_thread_hit");
+    public static final RegistryObject<SoundEvent> MURDEROUS_EYE_BASKET = registerSoundEvent("murderous_eye_basket");
+    public static final RegistryObject<SoundEvent> RUI_DECAPITATE_SELF = registerSoundEvent("rui_decapitate_self");
+    public static final RegistryObject<SoundEvent> HEAD_LAND = registerSoundEvent("head_land");
+    public static final RegistryObject<SoundEvent> SILK_SPRAY = registerSoundEvent("silk_spray");
+    public static final RegistryObject<SoundEvent> DISSOLUTION_COCOON_LAUNCH =
+        registerSoundEvent("dissolution_cocoon_launch");
+    public static final RegistryObject<SoundEvent> DISSOLUTION_COCOON_WRAP =
+        registerSoundEvent("dissolution_cocoon_wrap");
+    public static final RegistryObject<SoundEvent> DISSOLUTION_COCOON_BREAK =
+        registerSoundEvent("dissolution_cocoon_break");
+    public static final RegistryObject<SoundEvent> SILK_ACID_SPRAY = registerSoundEvent("silk_acid_spray");
+    public static final RegistryObject<SoundEvent> SPIDER_PUPPET = registerSoundEvent("spider_puppet");
+    public static final RegistryObject<SoundEvent> WEB_TRAVERSAL = registerSoundEvent("web_traversal");
+
+    // Enhanced Beast Breathing form effects
+    public static final RegistryObject<SoundEvent> BEAST_PIERCE_MISS =
+        registerSoundEvent("beast_pierce_miss");
+    public static final RegistryObject<SoundEvent> BEAST_PIERCE_DUAL_MISS =
+        registerSoundEvent("beast_pierce_dual_miss");
+    public static final RegistryObject<SoundEvent> BEAST_PIERCE_HIT =
+        registerSoundEvent("beast_pierce_hit");
+    public static final RegistryObject<SoundEvent> BEAST_PIERCE_DUAL_HIT =
+        registerSoundEvent("beast_pierce_dual_hit");
+    public static final RegistryObject<SoundEvent> BEAST_DASH =
+        registerSoundEvent("beast_dash");
+    public static final RegistryObject<SoundEvent> BEAST_SLICE_MISS =
+        registerSoundEvent("beast_slice_miss");
+    public static final RegistryObject<SoundEvent> BEAST_SLICE_DUAL_MISS =
+        registerSoundEvent("beast_slice_dual_miss");
+    public static final RegistryObject<SoundEvent> BEAST_SLICE_HIT =
+        registerSoundEvent("beast_slice_hit");
+    public static final RegistryObject<SoundEvent> BEAST_SLICE_DUAL_HIT =
+        registerSoundEvent("beast_slice_dual_hit");
+    public static final RegistryObject<SoundEvent> BEAST_DEVOUR_MISS =
+        registerSoundEvent("beast_devour_miss");
+    public static final RegistryObject<SoundEvent> BEAST_DEVOUR_DUAL_MISS =
+        registerSoundEvent("beast_devour_dual_miss");
+    public static final RegistryObject<SoundEvent> BEAST_DEVOUR_HIT =
+        registerSoundEvent("beast_devour_hit");
+    public static final RegistryObject<SoundEvent> BEAST_DEVOUR_DUAL_HIT =
+        registerSoundEvent("beast_devour_dual_hit");
+    public static final RegistryObject<SoundEvent> BEAST_DICE_MISS =
+        registerSoundEvent("beast_dice_miss");
+    public static final RegistryObject<SoundEvent> BEAST_DICE_DUAL_MISS =
+        registerSoundEvent("beast_dice_dual_miss");
+    public static final RegistryObject<SoundEvent> BEAST_DICE_HIT =
+        registerSoundEvent("beast_dice_hit");
+    public static final RegistryObject<SoundEvent> BEAST_DICE_DUAL_HIT =
+        registerSoundEvent("beast_dice_dual_hit");
+    public static final RegistryObject<SoundEvent> BEAST_CRAZY_CUTTING =
+        registerSoundEvent("beast_crazy_cutting");
+    public static final RegistryObject<SoundEvent> BEAST_CUT_HIT =
+        registerSoundEvent("beast_cut_hit");
+    public static final RegistryObject<SoundEvent> PALISADE_STRIKE =
+        registerSoundEvent("palisade_strike");
+    public static final RegistryObject<SoundEvent> PALISADE_STRIKE_HIT =
+        registerSoundEvent("palisade_strike_hit");
+    public static final RegistryObject<SoundEvent> PALISADE_SAWING =
+        registerSoundEvent("palisade_sawing");
+    public static final RegistryObject<SoundEvent> PALISADE_FINAL_SLASH =
+        registerSoundEvent("palisade_final_slash");
+    public static final RegistryObject<SoundEvent> SPATIAL_AWARENESS =
+        registerSoundEvent("spatial_awareness");
+    public static final RegistryObject<SoundEvent> BEAST_TAKE_OFF =
+        registerSoundEvent("beast_take_off");
+    public static final RegistryObject<SoundEvent> BEAST_DISLOCATING =
+        registerSoundEvent("beast_dislocating");
+    public static final RegistryObject<SoundEvent> BEAST_NINE_HIT =
+        registerSoundEvent("beast_nine_hit");
+    public static final RegistryObject<SoundEvent> BEAST_NINE_MISS =
+        registerSoundEvent("beast_nine_miss");
+    public static final RegistryObject<SoundEvent> BEAST_WHIRLING_BLADE_SINGLE =
+        registerSoundEvent("beast_whirling_blade_single");
+    public static final RegistryObject<SoundEvent> BEAST_WHIRLING_BLADE_DOUBLE =
+        registerSoundEvent("beast_whirling_blade_double");
+    public static final RegistryObject<SoundEvent> BEAST_WHIRLING_HIT =
+        registerSoundEvent("beast_whirling_hit");
+    public static final RegistryObject<SoundEvent> BEAST_BLADE_CATCH =
+        registerSoundEvent("beast_blade_catch");
+    public static final RegistryObject<SoundEvent> BLADE_FLYING =
+        registerSoundEvent("blade_flying");
 
     private static RegistryObject<SoundEvent> registerSoundEvent(String name) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID, name);

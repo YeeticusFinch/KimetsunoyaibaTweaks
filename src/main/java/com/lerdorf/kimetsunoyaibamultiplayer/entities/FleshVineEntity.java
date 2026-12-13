@@ -4,6 +4,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.EnhancedLoveForms;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -132,6 +133,10 @@ public class FleshVineEntity extends Entity {
         setWidth((float) diameter);
         setMouthCount(0);
         setLifetime(lifetime);
+        if (owner != null) {
+            setUp(GravityDirectionHelper.localToWorld(owner,
+                new Vec3(0.0D, 1.0D, 0.0D)));
+        }
         setStart(start);
         setEnd(end);
         setProgress(0.0F);
@@ -164,6 +169,10 @@ public class FleshVineEntity extends Entity {
         setWidth((float) diameter);
         setMouthCount(0);
         setLifetime(lifetime);
+        if (owner != null) {
+            setUp(GravityDirectionHelper.localToWorld(owner,
+                new Vec3(0.0D, 1.0D, 0.0D)));
+        }
         setStart(start);
         setEnd(start);
         setTrajectory(List.of(start));
@@ -286,10 +295,11 @@ public class FleshVineEntity extends Entity {
 
         Vec3 next = trajectoryEndpoint;
         if (target != null) {
-            if (previous.distanceToSqr(target.position()) > 225.0D) {
+            Vec3 targetPoint = target.position().add(GravityDirectionHelper.localToWorld(target,
+                new Vec3(0.0D, target.getBbHeight() * 0.5D, 0.0D)));
+            if (previous.distanceToSqr(targetPoint) > 225.0D) {
                 clearHomingTarget();
             } else {
-                Vec3 targetPoint = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
                 Vec3 toTarget = targetPoint.subtract(previous);
                 double distance = toTarget.length();
                 next = distance <= SURGE_SPEED ? targetPoint
@@ -319,7 +329,8 @@ public class FleshVineEntity extends Entity {
             candidate -> candidate.isAlive() && !candidate.isSpectator() && candidate != owner)) {
             if (Damager.hurt(owner, target, SURGE_DAMAGE, true)) {
                 damaged = true;
-                Vec3 impact = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+                Vec3 impact = target.position().add(GravityDirectionHelper.localToWorld(target,
+                    new Vec3(0.0D, target.getBbHeight() * 0.5D, 0.0D)));
                 Biokineses.playBiokinesesSound(level, impact,
                     "entity.evoker_fangs.attack", 1.0F,
                     1.3F + level.random.nextFloat() * 0.3F);
@@ -336,9 +347,12 @@ public class FleshVineEntity extends Entity {
         double closestDistance = Double.MAX_VALUE;
         for (LivingEntity candidate : level.getEntitiesOfClass(LivingEntity.class, searchBox,
             entity -> entity != owner && entity.isAlive() && !entity.isSpectator()
-                && endpoint.distanceToSqr(entity.position()) <= 225.0D
+                && endpoint.distanceToSqr(entity.position().add(GravityDirectionHelper.localToWorld(
+                    entity, new Vec3(0.0D, entity.getBbHeight() * 0.5D, 0.0D)))) <= 225.0D
                 && EnhancedLoveForms.isTargetable(owner, entity))) {
-            double distance = endpoint.distanceToSqr(candidate.position());
+            double distance = endpoint.distanceToSqr(candidate.position().add(
+                GravityDirectionHelper.localToWorld(candidate,
+                    new Vec3(0.0D, candidate.getBbHeight() * 0.5D, 0.0D))));
             if (distance < closestDistance) {
                 closest = candidate;
                 closestDistance = distance;
@@ -713,8 +727,10 @@ public class FleshVineEntity extends Entity {
             Vec3 point = anchor.add(offset.scale(remaining));
             if (offset.lengthSqr() > 1.0E-8D && remaining > 0.0D) {
                 Vec3 direction = offset.normalize();
-                Vec3 reference = Math.abs(direction.y) < 0.9D
-                    ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
+                Vec3 reference = retractionBasisUp;
+                if (Math.abs(direction.dot(reference)) >= 0.9D) {
+                    reference = retractionBasisSide;
+                }
                 Vec3 side = direction.cross(reference);
                 if (side.lengthSqr() > 1.0E-8D) {
                     double ratio = index / (double) (retractionPath.size() - 1);
@@ -759,7 +775,18 @@ public class FleshVineEntity extends Entity {
 
     private record OwnerFrame(Vec3 center, Vec3 forward, Vec3 up, Vec3 side) {
         private OwnerFrame(Vec3 center, Vec3 forward, Vec3 up) {
-            this(center, forward, up, up.cross(forward).normalize());
+            this(center, forward, up, sideFor(up, forward));
+        }
+
+        private static Vec3 sideFor(Vec3 up, Vec3 forward) {
+            Vec3 side = up.cross(forward);
+            if (side.lengthSqr() < 1.0E-8D) {
+                Vec3 reference = Math.abs(up.x) < 0.9D
+                    ? new Vec3(1.0D, 0.0D, 0.0D)
+                    : new Vec3(0.0D, 0.0D, 1.0D);
+                side = up.cross(reference);
+            }
+            return side.normalize();
         }
     }
 

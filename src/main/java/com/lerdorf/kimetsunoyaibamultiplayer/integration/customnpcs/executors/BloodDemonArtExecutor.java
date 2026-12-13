@@ -247,7 +247,9 @@ public class BloodDemonArtExecutor {
             Log.debug("  Using: Registered BloodDemonArtTechnique");
         }
 
-        form.execute(npc, npc.level());
+        if (!form.execute(npc, npc.level())) {
+            return false;
+        }
 
         int cooldownTicks = Math.max(20, form.getCooldownSeconds() * 20);
         NPCCooldownManager.setCooldown(npc, cooldownKey, cooldownTicks);

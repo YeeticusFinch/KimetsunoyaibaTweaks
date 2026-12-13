@@ -32,6 +32,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.AnimationSyncPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.BrambleSyncPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.BiokinesesAuraSyncPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.BiokinesesEmergencySyncPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.MobSwordSlashPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.ThunderLightningSparkSyncPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.EnhancedLoveForms;
@@ -57,6 +58,7 @@ import net.minecraft.world.entity.monster.Vindicator;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffects;
@@ -66,14 +68,17 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.joml.Vector3f;
@@ -299,6 +304,29 @@ public final class Biokineses {
     private static final double ABHORRENT_VINE_ROTATION_SPEED = 0.12D;
     private static final double ABHORRENT_VINE_DIAMETER = FleshVineEntity.DEFAULT_DIAMETER * 2.0D;
     private static final double ABHORRENT_LEVITATION_MAX_HEIGHT = 10.0D;
+    private static final int BIOKINESES_EMERGENCY_EXPLODE_TICKS = 30;
+    private static final int BIOKINESES_EMERGENCY_EXPLODED_TICKS = 160;
+    private static final int BIOKINESES_EMERGENCY_REFORM_TICKS = 30;
+    private static final int BIOKINESES_EMERGENCY_REFORM_START =
+        BIOKINESES_EMERGENCY_EXPLODE_TICKS + BIOKINESES_EMERGENCY_EXPLODED_TICKS;
+    private static final int BIOKINESES_EMERGENCY_END_TICK =
+        BIOKINESES_EMERGENCY_REFORM_START + BIOKINESES_EMERGENCY_REFORM_TICKS - 1;
+    private static final String BIOKINESES_EMERGENCY_ACTIVE_TAG =
+        "BiokinesesEmergencyActive";
+    private static final String BIOKINESES_EMERGENCY_START_TAG =
+        "BiokinesesEmergencyStartTick";
+    private static final String BIOKINESES_EMERGENCY_PREVIOUS_NO_GRAVITY_TAG =
+        "BiokinesesEmergencyPreviousNoGravity";
+    /*
+     * These counts mirror the currently shipped biped_shredded.geo.json:
+     * head/torso have 136 fragments and each limb has 112.
+     */
+    private static final int BIOKINESES_EMERGENCY_FRAGMENT_COUNT =
+        136 + 136 + 112 + 112 + 112 + 112;
+    private static final int BIOKINESES_EMERGENCY_FRAGMENT_LONG_COUNT =
+        (BIOKINESES_EMERGENCY_FRAGMENT_COUNT + Long.SIZE - 1) / Long.SIZE;
+    private static final String BIOKINESES_EMERGENCY_DESTROYED_FRAGMENTS_TAG =
+        "BiokinesesEmergencyDestroyedFragments";
     private static final int GENOCIDE_CHARGE_END_TICK = 10;
     private static final int GENOCIDE_TENTACLE_RELEASE_TICK = 11;
     // Titanic Globe remains active for twice the original rolling duration.
@@ -466,11 +494,28 @@ public final class Biokineses {
         if (whip == null) {
             return null;
         }
+        CombatGravityFrame.inheritVisual(whip, owner);
         whip.initializeCharge(start, end, owner, owner.getRandom().nextInt(),
             diameter, lifetime);
         whip.updateChargePath(start, end, path);
         level.addFreshEntity(whip);
         return whip;
+    }
+
+    private static FleshVineEntity createFleshVine(ServerLevel level) {
+        FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+        if (vine != null) {
+            CombatGravityFrame.inheritVisual(vine);
+        }
+        return vine;
+    }
+
+    private static FleshVineEntity createFleshVine(ServerLevel level, LivingEntity owner) {
+        FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+        if (vine != null) {
+            CombatGravityFrame.inheritVisual(vine, owner);
+        }
+        return vine;
     }
 
     private static void updateBoneWhip(BoneWhipEntity whip, Vec3 start, Vec3 end,
@@ -487,8 +532,13 @@ public final class Biokineses {
         int points = 16;
         List<Vec3> path = new ArrayList<>(points + 1);
         Vec3 tangent = end.subtract(start);
-        Vec3 reference = Math.abs(tangent.y) < 0.9D
-            ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
+        Vec3 reference = CombatGravityFrame.world(new Vec3(0.0D, 1.0D, 0.0D));
+        if (Math.abs(tangent.dot(reference)) >= 0.9D) {
+            reference = CombatGravityFrame.world(new Vec3(1.0D, 0.0D, 0.0D));
+            if (Math.abs(tangent.dot(reference)) >= 0.9D) {
+                reference = CombatGravityFrame.world(new Vec3(0.0D, 0.0D, 1.0D));
+            }
+        }
         Vec3 side = tangent.cross(reference);
         if (side.lengthSqr() < 1.0E-8D) {
             side = tangent.cross(new Vec3(0.0D, 0.0D, 1.0D));
@@ -565,8 +615,13 @@ public final class Biokineses {
         Vec3 delta = end.subtract(start);
         Vec3 tangent = delta.lengthSqr() < 1.0E-8D
             ? new Vec3(0.0D, 0.0D, 1.0D) : delta.normalize();
-        Vec3 reference = Math.abs(tangent.y) < 0.9D
-            ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
+        Vec3 reference = CombatGravityFrame.world(new Vec3(0.0D, 1.0D, 0.0D));
+        if (Math.abs(tangent.dot(reference)) >= 0.9D) {
+            reference = CombatGravityFrame.world(new Vec3(1.0D, 0.0D, 0.0D));
+            if (Math.abs(tangent.dot(reference)) >= 0.9D) {
+                reference = CombatGravityFrame.world(new Vec3(0.0D, 0.0D, 1.0D));
+            }
+        }
         Vec3 side = tangent.cross(reference).normalize();
         Vec3 otherSide = tangent.cross(side).normalize();
         Vec3 arc = randomUnitVector(random).scale(6.5D);
@@ -716,13 +771,16 @@ public final class Biokineses {
     }
 
     private static Vec3 horizontalDirection(Vec3 forward, Vec3 up, double angle) {
-        Vec3 side = up.cross(forward);
-        if (side.lengthSqr() < 1.0E-8D) {
-            side = new Vec3(1.0D, 0.0D, 0.0D);
-        } else {
-            side = side.normalize();
+        Vec3 horizontal = forward.subtract(up.scale(forward.dot(up)));
+        if (horizontal.lengthSqr() < 1.0E-8D) {
+            Vec3 reference = Math.abs(up.y) < 0.9D
+                ? new Vec3(0.0D, 1.0D, 0.0D)
+                : new Vec3(1.0D, 0.0D, 0.0D);
+            horizontal = reference.subtract(up.scale(reference.dot(up)));
         }
-        return forward.scale(Math.cos(angle)).add(side.scale(Math.sin(angle))).normalize();
+        horizontal = horizontal.normalize();
+        Vec3 side = up.cross(horizontal).normalize();
+        return horizontal.scale(Math.cos(angle)).add(side.scale(Math.sin(angle))).normalize();
     }
 
     /**
@@ -782,7 +840,7 @@ public final class Biokineses {
     }
 
     private static void maintainBladesMovementSpeed(LivingEntity entity) {
-        Vec3 up = GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 up = new Vec3(0.0D, 1.0D, 0.0D);
         Vec3 velocity = CombatGravityFrame.velocity(entity);
         double verticalSpeed = velocity.dot(up);
         Vec3 horizontalVelocity = velocity.subtract(up.scale(verticalSpeed));
@@ -807,7 +865,7 @@ public final class Biokineses {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
             new AABB(min, max).inflate(radius), candidate -> candidate != owner
                 && candidate.isAlive() && !candidate.isSpectator())) {
-            Vec3 targetPoint = target.getBoundingBox().getCenter();
+            Vec3 targetPoint = bodyPoint(target, target.getBbHeight() * 0.5D);
             boolean hit = false;
             for (int index = 1; index < path.size(); index++) {
                 if (distanceToSegmentSqr(targetPoint, path.get(index - 1), path.get(index))
@@ -816,8 +874,8 @@ public final class Biokineses {
                     break;
                 }
             }
-            if (hit && Damager.hurt(owner, target, damage, true)) {
-                Vec3 impact = target.getBoundingBox().getCenter();
+            if (hit && Damager.hurt(owner, target, damage, true, false, false, true)) {
+                Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
                 level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y, impact.z,
                     2, 0.15D, 0.15D, 0.15D, 0.02D);
             }
@@ -871,13 +929,15 @@ public final class Biokineses {
         AABB area = new AABB(center, center).inflate(radius);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area,
             candidate -> candidate != owner && candidate.isAlive() && !candidate.isSpectator())) {
-            if (target.getRandom().nextBoolean() && Damager.hurt(owner, target, damage, true)) {
+            if (target.getRandom().nextBoolean()
+                && Damager.hurt(owner, target, damage, true, false, false, true)) {
                 target.addEffect(new MobEffectInstance(MobEffects.WITHER, 200, 4, false, true, true));
-                Vec3 pull = center.subtract(target.position());
+                Vec3 pull = center.subtract(bodyPoint(target, target.getBbHeight() * 0.5D));
                 if (pull.lengthSqr() > 1.0E-8D) {
-                    MovementHelper.addVelocity(target, pull.normalize().scale(0.3D));
+                    MovementHelper.addVelocity(target,
+                        CombatGravityFrame.local(pull.normalize().scale(0.3D)));
                 }
-                Vec3 impact = target.getBoundingBox().getCenter();
+                Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
                 level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y, impact.z,
                     2, 0.15D, 0.15D, 0.15D, 0.02D);
             }
@@ -890,15 +950,17 @@ public final class Biokineses {
         AABB area = new AABB(center, center).inflate(radius);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area,
             candidate -> candidate != owner && candidate.isAlive() && !candidate.isSpectator())) {
-            if (target.position().distanceToSqr(center) > radiusSquared
+            if (bodyPoint(target, target.getBbHeight() * 0.5D).distanceToSqr(center)
+                > radiusSquared
                 || !target.getRandom().nextBoolean()) {
                 continue;
             }
-            if (Damager.hurt(owner, target, damage, true)) {
+            if (Damager.hurt(owner, target, damage, true, false, false, true)) {
                 target.addEffect(new MobEffectInstance(MobEffects.WITHER, 200, 4, false, true, true));
-                MovementHelper.addVelocity(target, randomUnitVector(owner.getRandom())
-                    .scale(0.45D + owner.getRandom().nextDouble() * 0.4D));
-                Vec3 impact = target.getBoundingBox().getCenter();
+                MovementHelper.addVelocity(target,
+                    randomUnitVector(owner.getRandom())
+                        .scale(0.45D + owner.getRandom().nextDouble() * 0.4D));
+                Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
                 level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y, impact.z,
                     2, 0.15D, 0.15D, 0.15D, 0.02D);
             }
@@ -908,19 +970,19 @@ public final class Biokineses {
     private static void updateMassacreTethers(ServerLevel level, LivingEntity owner,
                                                Map<UUID, FleshVineEntity> tethers) {
         Set<UUID> activeTargets = new HashSet<>();
-        Vec3 center = CombatGravityFrame.world(CombatGravityFrame.position(owner))
-            .add(0.0D, owner.getBbHeight() * 0.5D, 0.0D);
+        Vec3 center = bodyPoint(owner, owner.getBbHeight() * 0.5D);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
             new AABB(center, center).inflate(10.0D), candidate -> candidate != owner
                 && candidate.isAlive() && !candidate.isSpectator())) {
             activeTargets.add(target.getUUID());
-            Vec3 end = target.getBoundingBox().getCenter();
+            Vec3 end = bodyPoint(target, target.getBbHeight() * 0.5D);
             Vec3 start = center;
-            List<Vec3> path = buildWhipPath(start, end, new Vec3(0.0D, 1.0D, 0.0D), 0.3D,
+            List<Vec3> path = buildWhipPath(start, end,
+                GravityDirectionHelper.localToWorld(owner, new Vec3(0.0D, 1.0D, 0.0D)), 0.3D,
                 owner.getId() + target.getId());
             FleshVineEntity vine = tethers.get(target.getUUID());
             if (vine == null || !vine.isAlive()) {
-                vine = ModEntities.FLESH_VINE.get().create(level);
+                vine = createFleshVine(level, owner);
                 if (vine == null) {
                     continue;
                 }
@@ -1116,7 +1178,7 @@ public final class Biokineses {
             GuardStateHelper.setGuardState(entity, FISSURE_DAMAGE, formId, true);
             playBiokinesesAnimation(entity, "right_arm_forward", FISSURE_CLEANUP_TICK);
 
-            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(serverLevel);
+            FleshVineEntity vine = createFleshVine(serverLevel, entity);
             if (vine != null) {
                 vine.initializeTransition(fissureArmAnchor(entity), entity, entity.getRandom().nextInt(),
                     FleshVineEntity.DEFAULT_DIAMETER, FISSURE_RETRACTION_END_TICK + 2);
@@ -1231,8 +1293,8 @@ public final class Biokineses {
     }
 
     private static Vec3 fissureTargetLocation(LivingEntity entity) {
-        return CombatGravityFrame.eye(entity).add(
-            GravityDirectionHelper.getLookDirection(entity).normalize().scale(FISSURE_RANGE));
+        return CombatGravityFrame.world(CombatGravityFrame.eye(entity).add(
+            CombatGravityFrame.lookDirection(entity).normalize().scale(FISSURE_RANGE)));
     }
 
     private static Vec3 fissureArmAnchor(LivingEntity entity) {
@@ -1405,16 +1467,17 @@ public final class Biokineses {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
             new AABB(min, max).inflate(FISSURE_MOUTH_RADIUS), candidate -> candidate != owner
                 && candidate.isAlive() && !candidate.isSpectator())) {
-            Vec3 nearest = nearestPoint(mouths, target.getBoundingBox().getCenter());
-            Vec3 pull = nearest.subtract(target.getBoundingBox().getCenter());
+            Vec3 targetPoint = bodyPoint(target, target.getBbHeight() * 0.5D);
+            Vec3 nearest = nearestPoint(mouths, targetPoint);
+            Vec3 pull = nearest.subtract(targetPoint);
             double distanceSqr = pull.lengthSqr();
             if (distanceSqr > FISSURE_MOUTH_RADIUS * FISSURE_MOUTH_RADIUS
                 || distanceSqr < 1.0E-8D) {
                 continue;
             }
             double distance = Math.sqrt(distanceSqr);
-            MovementHelper.addVelocity(target, pull.scale((0.025D + (1.0D - distance
-                / FISSURE_MOUTH_RADIUS) * 0.16D) / distance));
+            MovementHelper.addVelocity(target, CombatGravityFrame.local(pull.scale(
+                (0.025D + (1.0D - distance / FISSURE_MOUTH_RADIUS) * 0.16D) / distance)));
         }
     }
 
@@ -1489,7 +1552,7 @@ public final class Biokineses {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
             new AABB(min, max).inflate(FISSURE_PATH_RADIUS + 1.0D), candidate -> candidate != owner
                 && candidate.isAlive() && !candidate.isSpectator())) {
-            Vec3 targetPoint = target.getBoundingBox().getCenter();
+            Vec3 targetPoint = bodyPoint(target, target.getBbHeight() * 0.5D);
             boolean nearPath = false;
             for (int index = 1; index < path.size(); index++) {
                 if (distanceToSegmentSqr(targetPoint, path.get(index - 1), path.get(index))
@@ -1664,7 +1727,8 @@ public final class Biokineses {
                             updateBoneWhip(whips.get(index), start, targetPoint,
                                 GravityDirectionHelper.localToWorld(entity,
                                     new Vec3(0.0D, 1.0D, 0.0D)), path);
-                            if (targetPoint.distanceTo(target.getBoundingBox().getCenter()) <= 1.75D) {
+                            if (targetPoint.distanceTo(bodyPoint(target, target.getBbHeight() * 0.5D))
+                                <= 1.75D) {
                                 whipAttached.set(index, true);
                             } else if (tick == BLOOD_DANCE_TARGET_TICK) {
                                 whipTargets.set(index, null);
@@ -1757,7 +1821,8 @@ public final class Biokineses {
             }
             Vec3 endpoint = bloodDanceAcquisitionPoint(owner, target, arm, tick);
             BiokinesesArmController.setAbilityTarget(owner, arm, endpoint);
-            if (endpoint.distanceTo(target.getBoundingBox().getCenter()) <= 1.75D) {
+            if (endpoint.distanceTo(bodyPoint(target, target.getBbHeight() * 0.5D))
+                <= 1.75D) {
                 attached[arm] = true;
             } else if (tick == BLOOD_DANCE_TARGET_TICK && !attached[arm]) {
                 targets.set(arm, null);
@@ -1786,7 +1851,7 @@ public final class Biokineses {
     private static Vec3 bloodDanceAcquisitionPoint(LivingEntity owner, LivingEntity target,
                                                    int index, int tick) {
         Vec3 start = shockwaveCenter(owner);
-        Vec3 targetPoint = target.getBoundingBox().getCenter();
+        Vec3 targetPoint = bodyPoint(target, target.getBbHeight() * 0.5D);
         Vec3 delta = targetPoint.subtract(start);
         double distance = delta.length();
         if (distance < 1.0E-6D) {
@@ -1814,10 +1879,13 @@ public final class Biokineses {
 
     private static void spinDanceTarget(LivingEntity target, int tick, int index) {
         float yawDelta = 24.0F + (float) Math.sin(tick * 0.73D + index * 1.9D) * 28.0F;
+        Vec2 current = CombatGravityFrame.rotation(target);
         float pitch = (float) Math.sin(tick * 0.91D + index * 1.37D) * 65.0F;
-        target.setYRot(target.getYRot() + yawDelta);
-        target.setYHeadRot(target.getYRot());
-        target.setXRot(pitch);
+        Vec2 nativeRotation = CombatGravityFrame.nativeRotation(target,
+            current.y + yawDelta, pitch);
+        target.setYRot(nativeRotation.y);
+        target.setYHeadRot(nativeRotation.y);
+        target.setXRot(nativeRotation.x);
     }
 
     private static void retractBloodDanceWhips(List<BoneWhipEntity> whips, LivingEntity owner) {
@@ -2255,7 +2323,7 @@ public final class Biokineses {
             if (target == null || !target.isAlive()) {
                 continue;
             }
-            Vec3 impact = target.getBoundingBox().getCenter();
+            Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
             level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y,
                 impact.z, 4, 0.22D, 0.22D, 0.22D, 0.03D);
             Vec3 appendagePoint = bloodDanceFormationPoint(owner, index, tick);
@@ -2302,8 +2370,10 @@ public final class Biokineses {
     }
 
     private static void moveDanceTarget(LivingEntity target, Vec3 center) {
-        target.teleportTo(center.x, center.y - target.getBbHeight() * 0.5D, center.z);
-        target.setDeltaMovement(Vec3.ZERO);
+        Vec3 feet = center.add(GravityDirectionHelper.localToWorld(target,
+            new Vec3(0.0D, -target.getBbHeight() * 0.5D, 0.0D)));
+        target.teleportTo(feet.x, feet.y, feet.z);
+        MovementHelper.setVelocity(target, Vec3.ZERO);
         target.fallDistance = 0.0F;
     }
 
@@ -2313,10 +2383,10 @@ public final class Biokineses {
             if (target == null || !target.isAlive()) {
                 continue;
             }
-            if (Damager.hurt(owner, target, BLOOD_DANCE_DAMAGE, true)) {
+            if (Damager.hurt(owner, target, BLOOD_DANCE_DAMAGE, true, false, false, true)) {
                 target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 9, false, false, false));
                 BleedingHandler.applyOrRefreshBleeding(target, 300, 4);
-                Vec3 impact = target.getBoundingBox().getCenter();
+                Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
                 level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y, impact.z,
                     2, 0.15D, 0.15D, 0.15D, 0.02D);
             }
@@ -2672,7 +2742,7 @@ public final class Biokineses {
             Vec3 start = galaxyArmStart(owner, index, up, forward);
             Vec3 end = abhorrentGalaxyVineEnd(center, forward, up, index,
                 ABHORRENT_CHARGE_END_TICK, ABHORRENT_VINE_RADIUS);
-            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+            FleshVineEntity vine = createFleshVine(level, owner);
             if (vine == null) {
                 continue;
             }
@@ -2851,12 +2921,13 @@ public final class Biokineses {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
             new AABB(center, center).inflate(35.0D), candidate -> candidate != owner
                 && candidate.isAlive() && !candidate.isSpectator())) {
-            Vec3 delta = center.subtract(target.position());
+            Vec3 delta = center.subtract(bodyPoint(target, target.getBbHeight() * 0.5D));
             double vertical = delta.dot(up);
             Vec3 horizontal = delta.subtract(up.scale(vertical));
             double distance = horizontal.length();
             if (distance > 5.0D && (Math.abs(vertical) > 3.0D || distance > 20.0D)) {
-                MovementHelper.addVelocity(target, delta.normalize().scale(0.12D));
+                MovementHelper.addVelocity(target,
+                    CombatGravityFrame.local(delta.normalize().scale(0.12D)));
             }
         }
     }
@@ -2876,12 +2947,13 @@ public final class Biokineses {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
             new AABB(center, center).inflate(25.0D), candidate -> candidate != owner
                 && candidate.isAlive() && !candidate.isSpectator())) {
-            Vec3 delta = target.position().subtract(center);
+            Vec3 delta = bodyPoint(target, target.getBbHeight() * 0.5D).subtract(center);
             double vertical = delta.dot(up);
             double horizontal = delta.subtract(up.scale(vertical)).length();
             if (horizontal <= 25.0D && Math.abs(vertical) <= 4.0D
-                && target.getRandom().nextBoolean() && Damager.hurt(owner, target, ABHORRENT_DAMAGE, true)) {
-                Vec3 impact = target.getBoundingBox().getCenter();
+                && target.getRandom().nextBoolean()
+                && Damager.hurt(owner, target, ABHORRENT_DAMAGE, true, false, false, true)) {
+                Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
                 level.sendParticles(ModParticles.BLACKRED_IMPACT.get(), impact.x, impact.y, impact.z,
                     2, 0.15D, 0.15D, 0.15D, 0.02D);
             }
@@ -2889,7 +2961,9 @@ public final class Biokineses {
     }
 
     private static Vec3 randomDiskPoint(Vec3 center, Vec3 up, RandomSource random) {
-        Vec3 side = up.cross(new Vec3(0.0D, 1.0D, 0.0D));
+        Vec3 reference = Math.abs(up.y) < 0.9D
+            ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
+        Vec3 side = up.cross(reference);
         if (side.lengthSqr() < 1.0E-8D) {
             side = new Vec3(1.0D, 0.0D, 0.0D);
         } else {
@@ -3261,10 +3335,12 @@ public final class Biokineses {
                         for (int index = 0; index < 4; index++) {
                             boolean left = index < 2;
                             Vec3 start = armAnchor(entity, left);
-                            Vec3 end = center.add(randomUnitVector(entity.getRandom()).scale(WRATH_RADIUS));
+                            Vec3 end = center.add(CombatGravityFrame.world(
+                                randomUnitVector(entity.getRandom())).scale(WRATH_RADIUS));
                             BoneWhipEntity whip = createBoneWhip(serverLevel, entity, start, end,
                                 buildWhipPath(start, end,
-                                    randomUnitVector(entity.getRandom()).scale(6.0D), 1.0D,
+                                    CombatGravityFrame.world(
+                                        randomUnitVector(entity.getRandom())).scale(6.0D), 1.0D,
                                     entity.getId() + index * 17),
                                 WRATH_CLEANUP_TICK + FleshVineEntity.FADE_DURATION + 2);
                             if (whip != null) {
@@ -3284,9 +3360,11 @@ public final class Biokineses {
                         }
                         for (int index = 0; index < whips.size(); index++) {
                             Vec3 start = armAnchor(entity, index < 2);
-                            Vec3 end = center.add(randomUnitVector(entity.getRandom()).scale(WRATH_RADIUS));
+                            Vec3 end = center.add(CombatGravityFrame.world(
+                                randomUnitVector(entity.getRandom())).scale(WRATH_RADIUS));
                             List<Vec3> path = buildWhipPath(start, end,
-                                randomUnitVector(entity.getRandom()).scale(6.0D), 1.0D,
+                                CombatGravityFrame.world(
+                                    randomUnitVector(entity.getRandom())).scale(6.0D), 1.0D,
                                 tick + index * 19);
                             updateBoneWhip(whips.get(index), start, end, up, path);
                             serverLevel.sendParticles(ModParticles.BLACKRED_SLASH.get(), end.x, end.y, end.z,
@@ -3413,7 +3491,7 @@ public final class Biokineses {
 
         CombatGravityFrame.run(entity, () -> {
             setModelVariant(entity, 0);
-            final Vec3 direction = CombatGravityFrame.world(CombatGravityFrame.look(entity)).normalize();
+            final Vec3 direction = CombatGravityFrame.world(CombatGravityFrame.lookDirection(entity)).normalize();
             final Vec3 position = CombatGravityFrame.world(CombatGravityFrame.position(entity));
             final BloodTornadoEntity tornado = BloodTornadoSpawner.spawnExplosive(
                 serverLevel, position, direction, entity, MERCILESS_END_TICK);
@@ -3454,7 +3532,18 @@ public final class Biokineses {
      * that decides when this effect begins.
      */
     public static void startExplosiveBloodTornadoExplosion(ServerLevel level, LivingEntity owner,
-                                                           Vec3 origin, Vec3 up) {
+                                                            Vec3 origin, Vec3 up) {
+        if (owner != null) {
+            CombatGravityFrame.run(owner,
+                () -> startExplosiveBloodTornadoExplosionInFrame(level, owner, origin, up));
+            return;
+        }
+        startExplosiveBloodTornadoExplosionInFrame(level, null, origin, up);
+    }
+
+    private static void startExplosiveBloodTornadoExplosionInFrame(ServerLevel level,
+                                                                   LivingEntity owner,
+                                                                   Vec3 origin, Vec3 up) {
         Vec3 explosionUp = up.lengthSqr() < 1.0E-8D
             ? new Vec3(0.0D, 1.0D, 0.0D) : up.normalize();
         playBiokinesesSound(level, origin, "entity.generic.explode", 1.35F, 0.65F);
@@ -3468,13 +3557,14 @@ public final class Biokineses {
         List<FleshVineEntity> vines = new ArrayList<>(MERCILESS_EXPLOSION_VINE_COUNT);
         RandomSource random = level.getRandom();
         for (int index = 0; index < MERCILESS_EXPLOSION_VINE_COUNT; index++) {
-            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+            FleshVineEntity vine = createFleshVine(level, owner);
             if (vine == null) {
                 continue;
             }
             vine.initializeTransition(origin, owner, random.nextInt(),
                 MERCILESS_EXPLOSION_VINE_DIAMETER,
                 MERCILESS_EXPLOSION_TICKS + FleshVineEntity.FADE_DURATION + 2);
+            vine.setUp(explosionUp);
             List<Vec3> path = buildExplosiveBloodVinePath(origin, explosionUp, index,
                 vine.getSeed(), 0);
             vine.updateTransition(origin, path.get(path.size() - 1), path);
@@ -3616,7 +3706,7 @@ public final class Biokineses {
             new AABB(origin, origin).inflate(MERCILESS_EXPLOSION_RADIUS),
             candidate -> candidate != owner
                 && candidate.isAlive() && !candidate.isSpectator())) {
-            Vec3 targetPoint = target.getBoundingBox().getCenter();
+            Vec3 targetPoint = bodyPoint(target, target.getBbHeight() * 0.5D);
             boolean hit = false;
             for (List<Vec3> path : paths) {
                 for (int index = 1; index < path.size(); index++) {
@@ -3634,10 +3724,11 @@ public final class Biokineses {
             boolean inCone = isInsideExplosiveCone(targetPoint, origin, up,
                 target.getBbWidth());
             if ((hit || inCone) && damagedThisTick.add(target.getUUID())
-                && Damager.hurt(owner, target, MERCILESS_EXPLOSION_VINE_DAMAGE, true)) {
+                && Damager.hurt(owner, target, MERCILESS_EXPLOSION_VINE_DAMAGE,
+                    true, false, false, true)) {
                 Vec3 tangent = nearestExplosiveVineTangent(targetPoint, origin, paths, up);
                 launchExplosiveVineTarget(target, tangent, up);
-                Vec3 impact = target.getBoundingBox().getCenter();
+                Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
                 level.sendParticles(ModParticles.BLACKRED_IMPACT.get(),
                     impact.x, impact.y, impact.z, 2,
                     0.15D, 0.15D, 0.15D, 0.02D);
@@ -3696,7 +3787,10 @@ public final class Biokineses {
         }
         radial = radial.subtract(up.scale(radial.dot(up)));
         if (radial.lengthSqr() < 1.0E-8D) {
-            radial = up.cross(new Vec3(0.0D, 0.0D, 1.0D));
+            Vec3 reference = Math.abs(up.x) < 0.9D
+                ? new Vec3(1.0D, 0.0D, 0.0D)
+                : new Vec3(0.0D, 0.0D, 1.0D);
+            radial = reference.subtract(up.scale(reference.dot(up)));
         }
         return up.cross(radial).normalize();
     }
@@ -3704,9 +3798,9 @@ public final class Biokineses {
     private static void launchExplosiveVineTarget(LivingEntity target, Vec3 tangent, Vec3 up) {
         Vec3 launch = tangent.scale(MERCILESS_EXPLOSION_LAUNCH_TANGENTIAL)
             .add(up.scale(MERCILESS_EXPLOSION_LAUNCH_UPWARD));
-        Vec3 current = target.getDeltaMovement().scale(0.35D);
-        target.setDeltaMovement(current.add(launch));
-        target.hasImpulse = true;
+        Vec3 current = CombatGravityFrame.velocity(target).scale(0.35D);
+        Vec3 localLaunch = CombatGravityFrame.local(launch);
+        MovementHelper.setVelocity(target, current.add(localLaunch));
     }
 
     private static void discardExplosiveBloodVines(List<FleshVineEntity> vines) {
@@ -3770,7 +3864,7 @@ public final class Biokineses {
                         playBiokinesesSound(serverLevel, entity.position(),
                             "item.trident.throw", 1.0F, 0.8F);
                         MovementHelper.setVelocity(entity,
-                            GravityDirectionHelper.localToWorld(entity, new Vec3(0.0D, -1.1D, 0.0D)));
+                            new Vec3(0.0D, -1.1D, 0.0D));
                     } else if (slamming && !impacted && findGroundHit(serverLevel, entity) != null) {
                         impacted = true;
                         impactTick = tick;
@@ -3823,7 +3917,7 @@ public final class Biokineses {
             setModelVariant(entity, 0);
             Vec3 startPosition = entity.position();
             Vec3 up = CombatGravityFrame.world(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
-            Vec3 hoverForward = CombatGravityFrame.world(CombatGravityFrame.look(entity)).normalize();
+            Vec3 hoverForward = CombatGravityFrame.world(CombatGravityFrame.lookDirection(entity)).normalize();
             Vec3 hoverTarget = startPosition.add(up.scale(DESCENDENCE_HOVER_HEIGHT))
                 .subtract(hoverForward.scale(DESCENDENCE_BACKWARD_DISTANCE));
             GuardStateHelper.setGuardState(entity, DESCENDENCE_IMPACT_DAMAGE, formId, true);
@@ -3871,7 +3965,7 @@ public final class Biokineses {
                         // Capture aim only after the full hover/charge phase so the
                         // player can adjust their view while levitating.
                         launchDirection = CombatGravityFrame.world(
-                            CombatGravityFrame.look(entity)).normalize();
+                            CombatGravityFrame.lookDirection(entity)).normalize();
                         targetPosition = findDescendenceTarget(serverLevel, entity,
                             launchDirection);
                         playBiokinesesSound(serverLevel, entity.position(),
@@ -3933,11 +4027,14 @@ public final class Biokineses {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, area,
             candidate -> candidate != attacker && candidate.isAlive() && !candidate.isSpectator())) {
             if (!EnhancedLoveForms.isTargetable(attacker, target)
-                || target.distanceToSqr(impact) > DESCENDENCE_IMPACT_RADIUS * DESCENDENCE_IMPACT_RADIUS) {
+                || bodyPoint(target, target.getBbHeight() * 0.5D).distanceToSqr(impact)
+                    > DESCENDENCE_IMPACT_RADIUS * DESCENDENCE_IMPACT_RADIUS) {
                 continue;
             }
-            if (Damager.hurt(attacker, target, DESCENDENCE_IMPACT_DAMAGE, true)) {
-                Vec3 localOffset = CombatGravityFrame.local(target.position().subtract(impact));
+            if (Damager.hurt(attacker, target, DESCENDENCE_IMPACT_DAMAGE,
+                true, false, false, true)) {
+                Vec3 localOffset = CombatGravityFrame.local(
+                    bodyPoint(target, target.getBbHeight() * 0.5D).subtract(impact));
                 if (localOffset.lengthSqr() < 1.0E-8D) {
                     localOffset = new Vec3(0.0D, 0.0D, 1.0D);
                 }
@@ -3996,8 +4093,9 @@ public final class Biokineses {
                 || !isNearDescendenceBramble(target, bramble)) {
                 continue;
             }
-            if (Damager.hurt(attacker, target, DESCENDENCE_BRAMBLE_DAMAGE, true)) {
-                Vec3 impact = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+            if (Damager.hurt(attacker, target, DESCENDENCE_BRAMBLE_DAMAGE,
+                true, false, false, true)) {
+                Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
                 playBlackBloodBrambleDamageSound(level, impact);
                 CombatGravityFrame.sendWorldParticles(level, ModParticles.BLACKRED_SLASH.get(),
                     impact.x, impact.y, impact.z, 2, 0.15D, 0.15D, 0.15D, 0.02D);
@@ -4006,7 +4104,7 @@ public final class Biokineses {
     }
 
     private static boolean isNearDescendenceBramble(LivingEntity target, DescendenceBramble bramble) {
-        Vec3 targetPoint = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+        Vec3 targetPoint = bodyPoint(target, target.getBbHeight() * 0.5D);
         Vec3 previous = bramble.start;
         for (int segment = 1; segment <= 8; segment++) {
             double progress = segment / 8.0D;
@@ -4067,7 +4165,7 @@ public final class Biokineses {
             setModelVariant(entity, 1);
             TransitionTarget selectedTarget = selectForcedTransitionTarget(serverLevel, entity);
             List<FleshVineEntity> vines = new ArrayList<>();
-            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(serverLevel);
+            FleshVineEntity vine = createFleshVine(serverLevel, entity);
             if (vine != null) {
                 Vec3 start = forcedTransitionArmPosition(entity);
                 vine.initializeTransition(start, entity, entity.getRandom().nextInt(),
@@ -4138,7 +4236,7 @@ public final class Biokineses {
                             if (hit != null) {
                                 latchedTarget = hit;
                                 latchTick = tick;
-                                Vec3 latchPoint = hit.position().add(0.0D, hit.getBbHeight() * 0.5D, 0.0D);
+                                Vec3 latchPoint = bodyPoint(hit, hit.getBbHeight() * 0.5D);
                                 playBiokinesesSound(serverLevel, latchPoint,
                                     "entity.evoker_fangs.attack", 1.0F, 1.2F);
                                 playBiokinesesSound(serverLevel, latchPoint,
@@ -4147,8 +4245,8 @@ public final class Biokineses {
                                     "entity.warden.attack_impact", 1.0F, 0.7F);
                             }
                         } else {
-                             Vec3 attachedPoint = latchedTarget.position()
-                                 .add(0.0D, latchedTarget.getBbHeight() * 0.5D, 0.0D);
+                              Vec3 attachedPoint = bodyPoint(latchedTarget,
+                                  latchedTarget.getBbHeight() * 0.5D);
                               if (!vines.isEmpty() && vines.get(0).isAlive()) {
                                   vines.get(0).updateTransition(start, attachedPoint,
                                       forcedTransitionPath(start, attachedPoint, entity, tick));
@@ -4270,7 +4368,7 @@ public final class Biokineses {
     private static void updateShockwaveChargeVines(ServerLevel level, LivingEntity owner,
                                                    List<FleshVineEntity> vines, Vec3 center, int tick) {
         while (vines.size() < SHOCKWAVE_CHARGE_VINE_COUNT) {
-            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+            FleshVineEntity vine = createFleshVine(level, owner);
             if (vine == null) {
                 break;
             }
@@ -4285,10 +4383,12 @@ public final class Biokineses {
         for (int index = 0; index < vines.size(); index++) {
             FleshVineEntity vine = vines.get(index);
             net.minecraft.util.RandomSource random = owner.getRandom();
-            Vec3 axis = randomUnitVector(random);
-            Vec3 reference = Math.abs(axis.y) < 0.9D
-                ? new Vec3(0.0D, 1.0D, 0.0D)
-                : new Vec3(1.0D, 0.0D, 0.0D);
+            Vec3 axis = CombatGravityFrame.world(randomUnitVector(random)).normalize();
+            Vec3 reference = Math.abs(axis.dot(up)) < 0.9D
+                ? up : up.cross(new Vec3(1.0D, 0.0D, 0.0D));
+            if (reference.lengthSqr() < 1.0E-8D) {
+                reference = up.cross(new Vec3(0.0D, 0.0D, 1.0D));
+            }
             Vec3 baseRadial = reference.cross(axis).normalize();
             Vec3 baseTangent = axis.cross(baseRadial).normalize();
             double spin = orientation + index * Math.PI * 2.0D / SHOCKWAVE_CHARGE_VINE_COUNT
@@ -4334,11 +4434,12 @@ public final class Biokineses {
         AABB searchArea = new AABB(center, center).inflate(radius);
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, searchArea,
             candidate -> candidate != owner && candidate.isAlive() && !candidate.isSpectator())) {
-            if (target.getBoundingBox().getCenter().distanceToSqr(center) > radiusSquared) {
+            if (bodyPoint(target, target.getBbHeight() * 0.5D).distanceToSqr(center)
+                > radiusSquared) {
                 continue;
             }
 
-            Vec3 targetCenter = target.getBoundingBox().getCenter();
+            Vec3 targetCenter = bodyPoint(target, target.getBbHeight() * 0.5D);
             UUID sparkId = targetSparks.computeIfAbsent(target.getUUID(), ignored -> {
                 UUID created = UUID.randomUUID();
                 sendShockwaveSpark(level, created, center, targetCenter, true,
@@ -4350,7 +4451,8 @@ public final class Biokineses {
 
             if (shockedTargets.add(target.getUUID())) {
                 MovementHelper.setVelocity(target, Vec3.ZERO);
-                if (Damager.hurt(owner, target, SHOCKWAVE_DAMAGE, true)) {
+                if (Damager.hurt(owner, target, SHOCKWAVE_DAMAGE,
+                    true, false, false, true)) {
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
                         SHOCKWAVE_TARGET_EFFECT_TICKS, 19, false, false, true));
                     MobEffect suffocation = KnYEffects.getSuffocationEffect();
@@ -4372,7 +4474,7 @@ public final class Biokineses {
             }
             var particle = ForgeRegistries.PARTICLE_TYPES.getValue(KNY_LIGHTNING_PARTICLE);
             if (particle instanceof SimpleParticleType simpleParticle) {
-                Vec3 point = target.getBoundingBox().getCenter();
+                Vec3 point = bodyPoint(target, target.getBbHeight() * 0.5D);
                 level.sendParticles(simpleParticle, point.x, point.y, point.z,
                     3, 0.25D, 0.4D, 0.25D, 0.0D);
             }
@@ -4463,6 +4565,11 @@ public final class Biokineses {
         return CombatGravityFrame.world(localFeet.lerp(localHead, 0.5D));
     }
 
+    private static Vec3 bodyPoint(Entity entity, double height) {
+        return entity.position().add(GravityDirectionHelper.localToWorld(entity,
+            new Vec3(0.0D, height, 0.0D)));
+    }
+
     private static Vec3 randomSpherePoint(Vec3 center, double radius, LivingEntity owner) {
         Vec3 direction;
         do {
@@ -4504,7 +4611,7 @@ public final class Biokineses {
 
     private static TransitionTarget selectForcedTransitionTarget(ServerLevel level, LivingEntity owner) {
         Vec3 start = CombatGravityFrame.world(CombatGravityFrame.eye(owner));
-        Vec3 direction = CombatGravityFrame.world(CombatGravityFrame.look(owner)).normalize();
+        Vec3 direction = CombatGravityFrame.world(CombatGravityFrame.lookDirection(owner)).normalize();
         Vec3 maxEnd = start.add(direction.scale(FORCED_TRANSITION_RANGE));
         BlockHitResult blockHit = level.clip(new ClipContext(start, maxEnd,
             ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, owner));
@@ -4531,18 +4638,26 @@ public final class Biokineses {
         // PlayerAnimator's arm bone is client-only. Use the same head-relative
         // right-arm anchor on the server, recalculated while the user moves.
          Vec3 head = CombatGravityFrame.eye(entity);
-         Vec3 forward = CombatGravityFrame.look(entity).normalize();
+         Vec3 forward = CombatGravityFrame.lookDirection(entity).normalize();
          // In the local combat frame, forward x up is the user's right side.
          // Using up x forward mirrored the flesh vine onto the left arm.
-         Vec3 right = forward.cross(new Vec3(0.0D, 1.0D, 0.0D)).normalize();
-        Vec3 localArm = head.add(0.0D, -0.4D, 0.0D)
-            .add(right.scale(0.3D)).add(forward.scale(0.2D));
-        return CombatGravityFrame.world(localArm);
+         Vec3 localUp = new Vec3(0.0D, 1.0D, 0.0D);
+         Vec3 right = forward.cross(localUp);
+         if (right.lengthSqr() < 1.0E-8D) {
+             Vec3 reference = Math.abs(forward.x) < 0.9D
+                 ? new Vec3(1.0D, 0.0D, 0.0D)
+                 : new Vec3(0.0D, 0.0D, 1.0D);
+             right = forward.cross(reference);
+         }
+         right = right.normalize();
+         Vec3 localArm = head.add(0.0D, -0.4D, 0.0D)
+             .add(right.scale(0.3D)).add(forward.scale(0.2D));
+         return CombatGravityFrame.world(localArm);
     }
 
     private static List<Vec3> forcedTransitionPath(Vec3 start, Vec3 endpoint,
                                                     LivingEntity owner, int tick) {
-        Vec3 forward = CombatGravityFrame.world(CombatGravityFrame.look(owner)).normalize();
+        Vec3 forward = CombatGravityFrame.world(CombatGravityFrame.lookDirection(owner)).normalize();
         if (forward.lengthSqr() < 1.0E-8D) {
             forward = new Vec3(0.0D, 0.0D, 1.0D);
         }
@@ -4585,7 +4700,7 @@ public final class Biokineses {
 
     private static Vec3 forcedTransitionTargetPoint(TransitionTarget target) {
         if (target.entity != null && target.entity.isAlive()) {
-            return target.entity.position().add(0.0D, target.entity.getBbHeight() * 0.5D, 0.0D);
+            return bodyPoint(target.entity, target.entity.getBbHeight() * 0.5D);
         }
         return target.location;
     }
@@ -4646,9 +4761,10 @@ public final class Biokineses {
             }
             return true;
         }
-        if (Damager.hurt(owner, target, FORCED_TRANSITION_DAMAGE, true)
+        if (Damager.hurt(owner, target, FORCED_TRANSITION_DAMAGE,
+            true, false, false, true)
             && owner.level() instanceof ServerLevel level) {
-            Vec3 impact = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+            Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
             playBiokinesesSound(level, impact, "entity.evoker_fangs.attack", 1.0F,
                 1.3F + level.random.nextFloat() * 0.3F);
         }
@@ -4657,7 +4773,7 @@ public final class Biokineses {
 
     private static void playForcedTransitionTransformationSounds(ServerLevel level,
                                                                   LivingEntity target) {
-        Vec3 origin = target.position();
+        Vec3 origin = bodyPoint(target, target.getBbHeight() * 0.5D);
         playBiokinesesSound(level, origin, "entity.warden.emerge", 1.0F, 0.55F);
         playBiokinesesSound(level, origin, "entity.wither.spawn", 1.0F, 0.7F);
         playBiokinesesSound(level, origin, "entity.ender_dragon.growl", 1.0F, 0.6F);
@@ -4716,6 +4832,7 @@ public final class Biokineses {
         if (replacement == null) {
             return null;
         }
+        CombatGravityFrame.inheritVisual(replacement, source);
         replacement.moveTo(source.getX(), source.getY(), source.getZ(), source.getYRot(), source.getXRot());
         replacement.setCustomName(source.getCustomName());
         replacement.setCustomNameVisible(source.isCustomNameVisible());
@@ -4728,7 +4845,7 @@ public final class Biokineses {
                                           List<FleshVineEntity> vines, Vec3 center, int tick) {
         Vec3 up = GravityDirectionHelper.localToWorld(owner, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
         for (int index = 0; index < 3; index++) {
-            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+            FleshVineEntity vine = createFleshVine(level, owner);
             if (vine == null) {
                 continue;
             }
@@ -4789,7 +4906,7 @@ public final class Biokineses {
             BlockHitResult ground = findGroundBelow(level, owner, point, up);
             Vec3 surface = ground == null ? point : ground.getLocation();
             Vec3 start = surface.subtract(up.scale(ULTIMATE_SURGE_START_BELOW_GROUND));
-            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+            FleshVineEntity vine = createFleshVine(level, owner);
             if (vine == null) {
                 continue;
             }
@@ -4839,8 +4956,8 @@ public final class Biokineses {
         if (Math.abs(adjustment) > 1.0E-4D) {
             Vec3 adjusted = position.add(up.scale(adjustment));
             entity.teleportTo(adjusted.x, adjusted.y, adjusted.z);
-            entity.setDeltaMovement(entity.getDeltaMovement().subtract(
-                up.scale(entity.getDeltaMovement().dot(up))));
+            Vec3 velocity = CombatGravityFrame.velocity(entity);
+            MovementHelper.setVelocity(entity, new Vec3(velocity.x, 0.0D, velocity.z));
         }
     }
 
@@ -4893,6 +5010,12 @@ public final class Biokineses {
             return;
         }
 
+        CombatGravityFrame.run(entity,
+            () -> executeTitanicGlobeInFrame(entity, serverLevel, formId));
+    }
+
+    private static void executeTitanicGlobeInFrame(LivingEntity entity, ServerLevel serverLevel,
+                                                   int formId) {
         MovementHelper.setStepHeight(entity, 2.0F);
         setModelVariant(entity, 1);
         playBiokinesesAnimation(entity, "summon", GENOCIDE_END_TICK);
@@ -4971,9 +5094,9 @@ public final class Biokineses {
     }
 
     private static void spawnGenocideChargeVines(ServerLevel level, LivingEntity owner,
-                                                  List<FleshVineEntity> vines, int tick) {
+                                                   List<FleshVineEntity> vines, int tick) {
         for (int index = 0; index < 4; index++) {
-            FleshVineEntity vine = ModEntities.FLESH_VINE.get().create(level);
+            FleshVineEntity vine = createFleshVine(level, owner);
             if (vine == null) {
                 continue;
             }
@@ -5160,7 +5283,7 @@ public final class Biokineses {
 
     private static Vec3 blackBloodBrambleFrontSoundOrigin(LivingEntity owner) {
         return CombatGravityFrame.world(CombatGravityFrame.eye(owner).add(
-            CombatGravityFrame.look(owner).normalize().scale(10.0D)));
+            CombatGravityFrame.lookDirection(owner).normalize().scale(10.0D)));
     }
 
     private static void playBlackBloodBrambleDamageSound(ServerLevel level, Vec3 origin) {
@@ -5182,13 +5305,14 @@ public final class Biokineses {
             return;
         }
 
-        setModelVariant(entity, 0);
-        if (entity instanceof Player player) {
-            KnYAPI.playAnimation(player, "brambles", BRAMBLE_END_TICK);
-        }
-        GuardStateHelper.setGuardState(entity, BRAMBLE_DAMAGE, formId, true);
+        CombatGravityFrame.run(entity, () -> {
+            setModelVariant(entity, 0);
+            if (entity instanceof Player player) {
+                KnYAPI.playAnimation(player, "brambles", BRAMBLE_END_TICK);
+            }
+            GuardStateHelper.setGuardState(entity, BRAMBLE_DAMAGE, formId, true);
 
-        AbilityScheduler.scheduleRepeating(entity, new Runnable() {
+            AbilityScheduler.scheduleRepeating(entity, new Runnable() {
             private int tick;
             private final List<Bramble> brambles = new ArrayList<>();
 
@@ -5210,7 +5334,7 @@ public final class Biokineses {
                     playBlackBloodBrambleLaunchSounds(serverLevel, entity, launchElapsed);
                     Vec3 swingOrigin = CombatGravityFrame.world(
                         CombatGravityFrame.eye(entity).add(
-                            CombatGravityFrame.look(entity).normalize().scale(15.0D)));
+                            CombatGravityFrame.lookDirection(entity).normalize().scale(15.0D)));
                     playBlackBloodBrambleSwingSounds(serverLevel, entity, swingOrigin, launchElapsed);
                     double range = Math.min(BRAMBLE_MAX_RANGE,
                         (tick - CHARGE_TICKS + 1) * BRAMBLE_RANGE_STEP);
@@ -5219,7 +5343,7 @@ public final class Biokineses {
                     }
                     updateBrambles(serverLevel, entity, brambles, range, tick == CHARGE_TICKS);
                     spawnConeParticles(serverLevel, brambleStartLocal(entity),
-                        CombatGravityFrame.look(entity).normalize(), range, tick);
+                        CombatGravityFrame.lookDirection(entity).normalize(), range, tick);
                     if ((tick - CHARGE_TICKS) % 2 == 0) {
                         damageCone(serverLevel, entity, range);
                         spawnRaycastSlashes(serverLevel, entity);
@@ -5231,12 +5355,194 @@ public final class Biokineses {
 
                 tick++;
             }
-        }, 1, SEQUENCE_END_TICK + 1);
+            }, 1, SEQUENCE_END_TICK + 1);
+        });
     }
 
     public static boolean isBiokinesesItem(ItemStack stack) {
         return !stack.isEmpty() && stack.getItem() instanceof com.lerdorf.kimetsunoyaibamultiplayer.items.BloodDemonArtItem item
             && ART_ID.equals(item.getArtId());
+    }
+
+    private static boolean shouldStartEmergency(LivingEntity entity) {
+        return entity instanceof Player
+            && entity.isAlive()
+            && !entity.isDeadOrDying()
+            && !isEmergencyActive(entity)
+            && isBiokinesesItem(entity.getMainHandItem())
+            && GuardStateHelper.isCustomBreathingActive(entity)
+            && entity.getHealth() > 0.0F
+            && entity.getHealth() <= entity.getMaxHealth() * 0.10F;
+    }
+
+    private static boolean isEmergencyActive(LivingEntity entity) {
+        return entity.getPersistentData().getBoolean(BIOKINESES_EMERGENCY_ACTIVE_TAG);
+    }
+
+    private static void startEmergency(LivingEntity entity, ServerLevel level) {
+        if (isEmergencyActive(entity)) {
+            return;
+        }
+
+        entity.getPersistentData().putBoolean(BIOKINESES_EMERGENCY_ACTIVE_TAG, true);
+        entity.getPersistentData().putLong(BIOKINESES_EMERGENCY_START_TAG,
+            level.getGameTime());
+        entity.getPersistentData().putBoolean(BIOKINESES_EMERGENCY_PREVIOUS_NO_GRAVITY_TAG,
+            entity.isNoGravity());
+        entity.getPersistentData().putLongArray(BIOKINESES_EMERGENCY_DESTROYED_FRAGMENTS_TAG,
+            new long[BIOKINESES_EMERGENCY_FRAGMENT_LONG_COUNT]);
+        entity.setNoGravity(true);
+
+        // End the selectable form cleanly before replacing it with the automatic state.
+        AbilityScheduler.cancelAll(entity.getUUID());
+        cleanupForm(entity);
+        BiokinesesArmController.suppressForEmergency(entity);
+        CombatGravityFrame.run(entity, () -> MovementHelper.setVelocity(entity, Vec3.ZERO));
+
+        sendEmergencyPhase(entity, true, 0);
+        playBiokinesesSound(level, entity.position(), "entity.generic.explode", 1.5F, 0.65F);
+        playBiokinesesSound(level, entity.position(), "entity.wither.spawn", 1.0F, 0.72F);
+        playBiokinesesSound(level, entity.position(), "entity.zoglin.hurt", 0.9F, 0.62F);
+    }
+
+    private static void tickEmergency(LivingEntity entity, ServerLevel level) {
+        if (!entity.isAlive()) {
+            finishEmergency(entity, level, false);
+            return;
+        }
+
+        entity.setNoGravity(true);
+        CombatGravityFrame.run(entity, () -> {
+            Vec3 velocity = CombatGravityFrame.velocity(entity);
+            MovementHelper.setVelocity(entity, new Vec3(velocity.x, 0.0D, velocity.z));
+        });
+
+        long start = entity.getPersistentData().getLong(BIOKINESES_EMERGENCY_START_TAG);
+        int elapsed = (int) Math.max(0L, level.getGameTime() - start);
+        if (elapsed == BIOKINESES_EMERGENCY_EXPLODE_TICKS) {
+            sendEmergencyPhase(entity, true, 1);
+            playBiokinesesSound(level, entity.position(), "entity.warden.heartbeat", 0.8F, 0.75F);
+        } else if (elapsed > BIOKINESES_EMERGENCY_EXPLODE_TICKS
+            && elapsed < BIOKINESES_EMERGENCY_REFORM_START
+            && (elapsed - BIOKINESES_EMERGENCY_EXPLODE_TICKS) % 20 == 0) {
+            playBiokinesesSound(level, entity.position(), "entity.warden.heartbeat", 0.65F, 0.82F);
+        }
+
+        if (elapsed == BIOKINESES_EMERGENCY_REFORM_START) {
+            sendEmergencyPhase(entity, true, 2);
+            playBiokinesesSound(level, entity.position(), "entity.wither.hurt", 1.2F, 0.82F);
+            playBiokinesesSound(level, entity.position(), "block.hanging_roots.break", 1.0F, 0.7F);
+        }
+
+        if (elapsed >= BIOKINESES_EMERGENCY_END_TICK) {
+            finishEmergency(entity, level, true);
+        }
+    }
+
+    private static void finishEmergency(LivingEntity entity, ServerLevel level, boolean restoreHealth) {
+        boolean previousNoGravity = entity.getPersistentData()
+            .getBoolean(BIOKINESES_EMERGENCY_PREVIOUS_NO_GRAVITY_TAG);
+        entity.setNoGravity(previousNoGravity);
+        CombatGravityFrame.run(entity, () -> MovementHelper.setVelocity(entity, Vec3.ZERO));
+        entity.setOnGround(false);
+
+        if (restoreHealth && entity.isAlive()) {
+            int remainingFragments = countRemainingEmergencyFragments(entity);
+            if (remainingFragments <= 0) {
+                entity.die(entity.damageSources().genericKill());
+                return;
+            }
+            float recoveryRatio = (float) remainingFragments
+                / (float) BIOKINESES_EMERGENCY_FRAGMENT_COUNT;
+            entity.setHealth(entity.getMaxHealth() * 0.5F * recoveryRatio);
+            playBiokinesesSound(level, entity.position(), "entity.player.attack.crit", 0.9F, 0.75F);
+            playBiokinesesSound(level, entity.position(), "entity.zoglin.hurt", 0.8F, 1.15F);
+        }
+
+        entity.getPersistentData().remove(BIOKINESES_EMERGENCY_ACTIVE_TAG);
+        entity.getPersistentData().remove(BIOKINESES_EMERGENCY_START_TAG);
+        entity.getPersistentData().remove(BIOKINESES_EMERGENCY_PREVIOUS_NO_GRAVITY_TAG);
+        entity.getPersistentData().remove(BIOKINESES_EMERGENCY_DESTROYED_FRAGMENTS_TAG);
+        sendEmergencyPhase(entity, false, 0);
+    }
+
+    private static void sendEmergencyPhase(LivingEntity entity, boolean active, int phase) {
+        ModNetworking.sendToTrackingAndSelf(new BiokinesesEmergencySyncPacket(
+            entity.getUUID(), active, phase, getEmergencyDestroyedFragments(entity)), entity);
+    }
+
+    private static long[] getEmergencyDestroyedFragments(LivingEntity entity) {
+        long[] stored = entity.getPersistentData()
+            .getLongArray(BIOKINESES_EMERGENCY_DESTROYED_FRAGMENTS_TAG);
+        if (stored.length == BIOKINESES_EMERGENCY_FRAGMENT_LONG_COUNT) {
+            return stored;
+        }
+        return new long[BIOKINESES_EMERGENCY_FRAGMENT_LONG_COUNT];
+    }
+
+    private static int countRemainingEmergencyFragments(LivingEntity entity) {
+        long[] destroyed = getEmergencyDestroyedFragments(entity);
+        int destroyedCount = 0;
+        for (long value : destroyed) {
+            destroyedCount += Long.bitCount(value);
+        }
+        return Math.max(0, BIOKINESES_EMERGENCY_FRAGMENT_COUNT - destroyedCount);
+    }
+
+    private static boolean destroyEmergencyFragments(LivingEntity entity, float damage,
+                                                     DamageSource source) {
+        if (!isEmergencyActive(entity)) {
+            return false;
+        }
+
+        long[] destroyed = getEmergencyDestroyedFragments(entity);
+        int fragmentsToDestroy = Math.max(1, (int) Math.ceil(Math.max(0.0F, damage)));
+        int remaining = countRemainingEmergencyFragments(entity);
+        fragmentsToDestroy = Math.min(fragmentsToDestroy, remaining);
+
+        for (int destroyedNow = 0; destroyedNow < fragmentsToDestroy; destroyedNow++) {
+            int start = entity.getRandom().nextInt(BIOKINESES_EMERGENCY_FRAGMENT_COUNT);
+            for (int offset = 0; offset < BIOKINESES_EMERGENCY_FRAGMENT_COUNT; offset++) {
+                int index = (start + offset) % BIOKINESES_EMERGENCY_FRAGMENT_COUNT;
+                int word = index / Long.SIZE;
+                long mask = 1L << (index % Long.SIZE);
+                if ((destroyed[word] & mask) == 0L) {
+                    destroyed[word] |= mask;
+                    break;
+                }
+            }
+        }
+
+        entity.getPersistentData().putLongArray(
+            BIOKINESES_EMERGENCY_DESTROYED_FRAGMENTS_TAG, destroyed);
+        sendEmergencyPhase(entity, true, getEmergencyPhase(entity));
+
+        if (countRemainingEmergencyFragments(entity) == 0) {
+            entity.setHealth(0.0F);
+            entity.die(source);
+        }
+        return true;
+    }
+
+    private static int getEmergencyPhase(LivingEntity entity) {
+        long elapsed = Math.max(0L, entity.level().getGameTime()
+            - entity.getPersistentData().getLong(BIOKINESES_EMERGENCY_START_TAG));
+        if (elapsed < BIOKINESES_EMERGENCY_EXPLODE_TICKS) {
+            return 0;
+        }
+        if (elapsed < BIOKINESES_EMERGENCY_REFORM_START) {
+            return 1;
+        }
+        return 2;
+    }
+
+    /** Forces the emergency sequence for the server-side renderer test command. */
+    public static boolean triggerEmergencyForTest(ServerPlayer player) {
+        if (player == null || !player.isAlive() || isEmergencyActive(player)) {
+            return false;
+        }
+        startEmergency(player, player.serverLevel());
+        return true;
     }
 
     private static boolean handleGenocideRightClick(Player player) {
@@ -5334,7 +5640,7 @@ public final class Biokineses {
 
     private static void damageClawArea(ServerLevel level, LivingEntity attacker, java.util.UUID excludedTargetId) {
         Vec3 eye = CombatGravityFrame.eye(attacker);
-        Vec3 forward = CombatGravityFrame.look(attacker).normalize();
+        Vec3 forward = CombatGravityFrame.lookDirection(attacker).normalize();
         Vec3 center = eye.add(forward.scale(CLAW_AOE_SIZE / 1.5D));
         AABB localArea = new AABB(center, center).inflate(CLAW_AOE_SIZE * 0.5D);
         AABB worldArea = CombatGravityFrame.world(localArea);
@@ -5343,7 +5649,7 @@ public final class Biokineses {
             entity -> entity != attacker && entity.isAlive() && !entity.isSpectator()
                 && (excludedTargetId == null || !entity.getUUID().equals(excludedTargetId)))) {
             if (EnhancedLoveForms.isTargetable(attacker, target)) {
-                Damager.hurt(attacker, target, CLAW_DAMAGE, false, true);
+                Damager.hurt(attacker, target, CLAW_DAMAGE, false, true, false, true);
             }
         }
     }
@@ -5362,7 +5668,7 @@ public final class Biokineses {
     private static void updateBrambles(ServerLevel level, LivingEntity entity, List<Bramble> brambles,
                                        double range, boolean spawn) {
         Vec3 baseStartLocal = brambleStartLocal(entity);
-        Vec3 forward = CombatGravityFrame.look(entity).normalize();
+        Vec3 forward = CombatGravityFrame.lookDirection(entity).normalize();
 
         for (Bramble bramble : brambles) {
             Vec3 startLocal = baseStartLocal.add(randomUnitVector().scale(Math.random() * BRAMBLE_START_OFFSET));
@@ -5394,7 +5700,7 @@ public final class Biokineses {
     }
 
     private static Vec3 brambleStartLocal(LivingEntity entity) {
-        Vec3 forward = CombatGravityFrame.look(entity).normalize();
+        Vec3 forward = CombatGravityFrame.lookDirection(entity).normalize();
         Vec3 left = localLeft(forward);
         Vec3 down = CombatGravityFrame.local(GravityDirectionHelper.getLocalDown(entity)).normalize();
         return CombatGravityFrame.eye(entity)
@@ -5425,7 +5731,7 @@ public final class Biokineses {
     }
 
     private static void spawnChargeDust(ServerLevel level, LivingEntity entity, int tick) {
-        Vec3 forward = CombatGravityFrame.look(entity).normalize();
+        Vec3 forward = CombatGravityFrame.lookDirection(entity).normalize();
         Vec3 horizontalForward = new Vec3(forward.x, 0.0D, forward.z);
         if (horizontalForward.lengthSqr() < 1.0E-8D) {
             horizontalForward = new Vec3(0.0D, 0.0D, 1.0D);
@@ -5504,7 +5810,7 @@ public final class Biokineses {
 
     private static void damageCone(ServerLevel level, LivingEntity attacker, double range) {
         Vec3 start = brambleStartLocal(attacker);
-        Vec3 forward = CombatGravityFrame.look(attacker).normalize();
+        Vec3 forward = CombatGravityFrame.lookDirection(attacker).normalize();
         double radius = range * BRAMBLE_CONE_RADIUS_RATIO;
         Vec3 center = start.add(forward.scale(range * 0.5D));
         AABB localArea = new AABB(center, center).inflate(range * 0.5D + radius);
@@ -5512,8 +5818,8 @@ public final class Biokineses {
 
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, worldArea,
             candidate -> candidate != attacker && candidate.isAlive() && !candidate.isSpectator())) {
-            Vec3 targetCenter = CombatGravityFrame.local(target.position()
-                .add(0.0D, target.getBbHeight() * 0.5D, 0.0D));
+            Vec3 targetCenter = CombatGravityFrame.local(
+                bodyPoint(target, target.getBbHeight() * 0.5D));
             Vec3 offset = targetCenter.subtract(start);
             double projection = offset.dot(forward);
             if (projection < 0.0D || projection > range) {
@@ -5521,8 +5827,10 @@ public final class Biokineses {
             }
             double lateralDistance = offset.subtract(forward.scale(projection)).length();
             double allowedRadius = radius * (projection / range) + target.getBbWidth() * 0.5D;
-            if (lateralDistance <= allowedRadius && Damager.hurt(attacker, target, BRAMBLE_DAMAGE, true)) {
-                Vec3 impact = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+            if (lateralDistance <= allowedRadius
+                && Damager.hurt(attacker, target, BRAMBLE_DAMAGE,
+                    true, false, false, true)) {
+                Vec3 impact = bodyPoint(target, target.getBbHeight() * 0.5D);
                 playBlackBloodBrambleDamageSound(level, impact);
                 CombatGravityFrame.sendWorldParticles(level, ModParticles.BLACKRED_IMPACT.get(),
                     impact.x, impact.y, impact.z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
@@ -5532,7 +5840,7 @@ public final class Biokineses {
 
     private static void spawnRaycastSlashes(ServerLevel level, LivingEntity entity) {
         Vec3 start = CombatGravityFrame.eye(entity);
-        Vec3 forward = CombatGravityFrame.look(entity).normalize();
+        Vec3 forward = CombatGravityFrame.lookDirection(entity).normalize();
         Set<BlockPos> visitedBlocks = new HashSet<>();
         for (double distance = 0.0D; distance <= BRAMBLE_RAYCAST_RANGE; distance += 0.2D) {
             Vec3 point = start.add(forward.scale(distance));
@@ -5570,13 +5878,32 @@ public final class Biokineses {
         @SubscribeEvent
         public static void onLivingTick(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event) {
             LivingEntity entity = event.getEntity();
-            if (!entity.level().isClientSide() && BiokinesesArmController.isActive(entity)) {
+            if (!entity.level().isClientSide()) {
                 try {
-                    BiokinesesArmController.tick(entity);
+                    ServerLevel serverLevel = (ServerLevel) entity.level();
+                    if (isEmergencyActive(entity)) {
+                        tickEmergency(entity, serverLevel);
+                    } else if (shouldStartEmergency(entity)) {
+                        startEmergency(entity, serverLevel);
+                    } else if (BiokinesesArmController.isActive(entity)) {
+                        BiokinesesArmController.tick(entity);
+                    }
                 } catch (Exception exception) {
                     System.err.println("[Biokineses] Arm controller tick failed: " + exception);
                 }
             }
+        }
+
+        @SubscribeEvent
+        public static void onStartTracking(PlayerEvent.StartTracking event) {
+            if (!(event.getEntity() instanceof ServerPlayer tracker)
+                || !(event.getTarget() instanceof LivingEntity target)
+                || !isEmergencyActive(target)) {
+                return;
+            }
+            ModNetworking.sendToPlayer(new BiokinesesEmergencySyncPacket(
+                target.getUUID(), true, getEmergencyPhase(target),
+                getEmergencyDestroyedFragments(target)), tracker);
         }
 
         @SubscribeEvent
@@ -5615,9 +5942,16 @@ public final class Biokineses {
             }
         }
 
-        @SubscribeEvent
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
         public static void onLivingAttack(LivingAttackEvent event) {
             if (event.getEntity().level().isClientSide()) {
+                return;
+            }
+
+            LivingEntity target = event.getEntity();
+            if (isEmergencyActive(target)) {
+                event.setCanceled(true);
+                destroyEmergencyFragments(target, event.getAmount(), event.getSource());
                 return;
             }
 
@@ -5632,13 +5966,17 @@ public final class Biokineses {
         public static void onLivingDeath(LivingDeathEvent event) {
             LivingEntity entity = event.getEntity();
             if (entity.level().isClientSide()
-                || (!GuardStateHelper.isCustomBreathingActive(entity)
+                || (!isEmergencyActive(entity)
+                    && !GuardStateHelper.isCustomBreathingActive(entity)
                     && !entity.getPersistentData().hasUUID(GENOCIDE_AURA_ID_TAG))) {
                 return;
             }
 
             // AbilityScheduler removes dead owners before invoking their task,
             // so perform animation cleanup from the death event as well.
+            if (isEmergencyActive(entity) && entity.level() instanceof ServerLevel serverLevel) {
+                finishEmergency(entity, serverLevel, false);
+            }
             AbilityScheduler.cancelAll(entity.getUUID());
             cleanupForm(entity);
         }

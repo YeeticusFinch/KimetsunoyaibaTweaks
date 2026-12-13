@@ -13,6 +13,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
@@ -121,6 +122,7 @@ public final class TsuzumiMansionWorldgenHandler {
 
         try {
             removeBiomeVegetation(level, box);
+            removeLavaInside(level, box);
             prepareBlend(level, box, BLEND_RADIUS);
             growTrees(level, box);
             data.sites.add(key);
@@ -140,6 +142,19 @@ public final class TsuzumiMansionWorldgenHandler {
                 for (int y = minY; y <= maxY; y++) {
                     BlockPos pos = new BlockPos(x, y, z);
                     if (isBiomeVegetation(level.getBlockState(pos))) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void removeLavaInside(ServerLevel level, BoundingBox box) {
+        for (int x = box.minX(); x <= box.maxX(); x++) {
+            for (int y = box.minY(); y <= box.maxY(); y++) {
+                for (int z = box.minZ(); z <= box.maxZ(); z++) {
+                    BlockPos pos = new BlockPos(x, y, z);
+                    if (level.getFluidState(pos).is(FluidTags.LAVA)) {
                         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
                     }
                 }
@@ -223,7 +238,9 @@ public final class TsuzumiMansionWorldgenHandler {
 
     private static final class TsuzumiMansionSavedData extends SavedData {
         private static final String DATA_NAME = "kimetsunoyaibamultiplayer_tsuzumi_mansions";
-        private static final int DATA_VERSION = 2;
+        // Version 3 reprocesses previously decorated mansions so the lava
+        // cleanup also fixes structures generated before this safeguard.
+        private static final int DATA_VERSION = 3;
         private final Set<Long> sites = new HashSet<>();
 
         private static TsuzumiMansionSavedData get(ServerLevel level) {

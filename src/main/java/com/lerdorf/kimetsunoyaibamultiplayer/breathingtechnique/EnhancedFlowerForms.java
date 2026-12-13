@@ -125,7 +125,7 @@ public class EnhancedFlowerForms {
                 setCancelAttackSwing(entity, true);
 
                 // Launch forward with agility
-                Vec3 lookVec = entity.getLookAngle();
+                Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
         		if (lookVec.y < 0.3) 
         			lookVec = new Vec3(lookVec.x, 0.3, lookVec.z);
         		final Vec3 movement = lookVec.scale(2);
@@ -355,7 +355,7 @@ public class EnhancedFlowerForms {
 			                    // Six-petaled pattern
 			
 			                        for (double r = 0.5; r <= petalLength; r += 0.3) {
-			                            Vec3 p = pos.add(startPos.add(entity.getLookAngle().add(rand).normalize().scale(r)));
+			                            Vec3 p = pos.add(startPos.add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).add(rand).normalize().scale(r)));
 			                            serverLevel.sendParticles(
 			                                new DustParticleOptions(PINK_PETAL, 1.0f),
 			                                p.x, p.y + Math.sin(r * Math.PI / (2 * petalLength)), p.z, 2, 0.1, 0.1, 0.1, 0.02
@@ -363,7 +363,7 @@ public class EnhancedFlowerForms {
 			                        }
 			
 			                    // Trail particles as entity moves
-			                    ParticleHelper.spawnForwardThrust(serverLevel, pos, movement.normalize().add(entity.getLookAngle().add(rand).normalize().scale(petalLength)), 4.0,
+			                    ParticleHelper.spawnForwardThrust(serverLevel, pos, movement.normalize().add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).add(rand).normalize().scale(petalLength)), 4.0,
 			                        new DustParticleOptions(MAGENTA_PETAL, 0.8f), 15);
 			                }
 			                
@@ -592,7 +592,7 @@ public class EnhancedFlowerForms {
                 playEntityAnimation(entity, "sword_rotate");
                 setCancelAttackSwing(entity, true);
 
-                Vec3 lookVec = entity.getLookAngle();
+                Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                 
                 final Vec3[] dir = {lookVec};
 
@@ -680,7 +680,7 @@ public class EnhancedFlowerForms {
                 	else if (tickCounter[0] >= firstSlash && tickCounter[0] < firstSlash + launchingForward)
                 	{
                 		// Launching forward with diagonal and horizontal slashes
-                		dir[0] = entity.getLookAngle();
+                		dir[0] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                 		if (tickCounter[0] == firstSlash) {
                 			Vec3 m = lookVec.scale(3f);
                 			if (m.y < 0.05f)
@@ -938,7 +938,7 @@ public class EnhancedFlowerForms {
                 playEntityAnimation(entity, "sword_to_right");
                 setCancelAttackSwing(entity, true);
 
-                Vec3 lookVec = entity.getLookAngle();
+                Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
 
                 // Graceful forward lunge
                 //MovementHelper.setVelocity(entity, lookVec.scale(1.5).multiply(1, 0.2f, 1));
@@ -979,9 +979,10 @@ public class EnhancedFlowerForms {
                         double x = pos.x - Math.sin(angle) * radius;
                         double z = pos.z + Math.cos(angle) * radius;
                         double y = pos.y + heightOscillation;
-                        double lx = entity.getLookAngle().x;
-                        double ly = entity.getLookAngle().y;
-                        double lz = entity.getLookAngle().z;
+                        Vec3 lookDirection = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
+                        double lx = lookDirection.x;
+                        double ly = lookDirection.y;
+                        double lz = lookDirection.z;
 
                         // Crimson (deep red) petals for hanagoromo
                         serverLevel.sendParticles(
@@ -1060,7 +1061,7 @@ public class EnhancedFlowerForms {
                 GuardStateHelper.setGuardState(entity, 8.0, formId);
                 setCancelAttackSwing(entity, true);
 
-                Vec3 lookVec = entity.getLookAngle();
+                Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                 final int totalSlashes = 12;
                 final int slashInterval = 3; // 3 ticks between each slash
                 final int totalDuration = totalSlashes * slashInterval + 10;
@@ -1087,7 +1088,7 @@ public class EnhancedFlowerForms {
                 for (int i = 0; i < totalSlashes; i++)
                 {
                 	Vec3 rand = new Vec3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize();
-                	vecs[i] = rand.subtract(entity.getLookAngle()).scale(Math.random() + 1);
+                	vecs[i] = rand.subtract(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity)).scale(Math.random() + 1);
                 	
                 	Vec3 helper = Vec3.directionFromRotation(
                 		    (float)(Math.random() * 360f),
@@ -1109,7 +1110,7 @@ public class EnhancedFlowerForms {
                 	if (tt[0] != null)
                 		tPoint[0] = tt[0].getEyePosition();
                 	
-                	Vec3 pos = tPoint[0].subtract(entity.getLookAngle().scale(4));
+                	Vec3 pos = tPoint[0].subtract(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(4));
                 	Vec3 desired = pos.subtract(0, entity.getEyeHeight(), 0).subtract(entity.position());
                 	Vec3 vel = entity.getDeltaMovement().lerp(desired.scale(0.4), 0.35);
                 	vel = new Vec3(vel.x, entity.getDeltaMovement().y, vel.z);
@@ -1141,7 +1142,7 @@ public class EnhancedFlowerForms {
                 	}*/
                 	
                 	Vec3 rand = new Vec3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize();
-                	Vec3 dir = rand.subtract(entity.getLookAngle()).scale(Math.random() + 1);
+                	Vec3 dir = rand.subtract(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity)).scale(Math.random() + 1);
                 	FlowerPetalSlashEntity slash = FlowerPetalSlashEntity.create(
                 		    level,
                 		    tPoint[0],  // position
@@ -1204,7 +1205,7 @@ public class EnhancedFlowerForms {
                 GuardStateHelper.setGuardState(entity, 10.0, formId);
                 setCancelAttackSwing(entity, true);
 
-                Vec3 lookVec = entity.getLookAngle();
+                Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                 final int totalDuration = 35;
                 
                 final float[] yawRad = {(float) Math.toRadians(-entity.getYRot())};
@@ -1225,7 +1226,7 @@ public class EnhancedFlowerForms {
                     // Phase 2: Spinning attack (ticks 8-25)
                     if (tick == 8) {
                         // Launch forward spinning with body weight
-                        Vec3 currentLook = entity.getLookAngle();
+                        Vec3 currentLook = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                         MovementHelper.setVelocity(entity, forward.scale(1.5));
                         playEntityAnimation(entity, "sword_rotate");
                     }
@@ -1351,12 +1352,12 @@ public class EnhancedFlowerForms {
                     "sword_to_right_reverse"
                 };
 
-                final Vec3[] stage1ForwardDir = {entity.getLookAngle().multiply(1, 0, 1)};
-                final Vec3[] stage2DashDir = {entity.getLookAngle().multiply(1, 0, 1)};
-                final Vec3[] stage3DashDir = {entity.getLookAngle().multiply(1, 0, 1)};
-                final Vec3[] stage4DashDir = {entity.getLookAngle().multiply(1, 0, 1)};
+                final Vec3[] stage1ForwardDir = {com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).multiply(1, 0, 1)};
+                final Vec3[] stage2DashDir = {com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).multiply(1, 0, 1)};
+                final Vec3[] stage3DashDir = {com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).multiply(1, 0, 1)};
+                final Vec3[] stage4DashDir = {com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).multiply(1, 0, 1)};
 
-                final Vec3 lookVec = entity.getLookAngle();
+                final Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                 final float range = 5.0f;
                 final Vec3[] tPoint = {entity.getEyePosition().add(lookVec.scale(range))};
                 AABB bb = new AABB(tPoint[0].subtract(3, 3, 3), tPoint[0].add(3, 3, 3));
@@ -1592,7 +1593,7 @@ public class EnhancedFlowerForms {
                         int stageTick = tick - (stage1Flurry + stage1Pause + stage2Kick);
 
                         if (stageTick == 0) {
-                        	stage2DashDir[0] = entity.getLookAngle();
+                        	stage2DashDir[0] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                             Vec3 dashDir = stage2DashDir[0];
                             if (target != null && target != entity) {
                                 MovementHelper.lookAt(entity, target.getEyePosition());
@@ -1650,7 +1651,7 @@ public class EnhancedFlowerForms {
                     } else if (tick < stage1Flurry + stage1Pause + stage2Kick + stage3Stab + stage3Pause) {
                         MovementHelper.setVelocity(entity, entity.getDeltaMovement().multiply(0.25, 1.0, 0.25));
                         playEntityAnimation(entity, "sword_to_upper");
-                        stage4DashDir[0] = entity.getLookAngle();
+                        stage4DashDir[0] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                     } else if (tick < totalTicks) {
                         int stageTick = tick - (stage1Flurry + stage1Pause + stage2Kick + stage3Stab + stage3Pause);
                         Vec3 finalDir = stage4DashDir[0];
@@ -2066,10 +2067,10 @@ public class EnhancedFlowerForms {
                 };
                 final int[] slashIndex = {0};
 
-                final Vec3 lookVec = entity.getLookAngle();
+                final Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                 final float range = 5.0f;
                 final Vec3[] tPoint = {entity.getEyePosition().add(lookVec.scale(range))};
-                final Vec3[] postCircleForward = {entity.getLookAngle().multiply(1, 0, 1)};
+                final Vec3[] postCircleForward = {com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).multiply(1, 0, 1)};
                 AABB bb = new AABB(tPoint[0].subtract(3, 3, 3), tPoint[0].add(3, 3, 3));
                 List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class, bb,
                         e -> e != entity && e.isAlive());
@@ -2187,7 +2188,7 @@ public class EnhancedFlowerForms {
                     } else if (tick < chargeUp + circling + pauseAfterCircling) {
                         if (tick == chargeUp + circling) {
                             // Lock direction at the end of circling and keep it for all later stages.
-                            Vec3 lockedForward = entity.getLookAngle().multiply(1, 0, 1);
+                            Vec3 lockedForward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).multiply(1, 0, 1);
                             if (lockedForward.lengthSqr() < 0.0001) {
                                 float yawAtLock = (float) Math.toRadians(-entity.getYRot());
                                 lockedForward = new Vec3(Math.sin(yawAtLock), 0, Math.cos(yawAtLock));
@@ -2243,7 +2244,7 @@ public class EnhancedFlowerForms {
                         MovementHelper.setVelocity(entity, forward.scale(1.9).add(0, 0.12, 0));
                     } else if (tick < chargeUp + circling + pauseAfterCircling + hiltLunge + pauseAfterHilt) {
                         MovementHelper.setVelocity(entity, entity.getDeltaMovement().multiply(0.18, 1.0, 0.18));
-                        postCircleForward[0] = entity.getLookAngle();
+                        postCircleForward[0] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                     } else if (tick < totalTicks) {
                         int finalTick = tick - (chargeUp + circling + pauseAfterCircling + hiltLunge + pauseAfterHilt);
                         Vec3 forward = postCircleForward[0].normalize();

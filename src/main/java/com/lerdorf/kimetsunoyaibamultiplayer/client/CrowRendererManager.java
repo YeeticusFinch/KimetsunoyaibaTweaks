@@ -25,6 +25,12 @@ import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.DirectionArrowRende
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.KanrojiRenderer;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.MuichiroRenderer;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.MuichiroFPRenderer;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.ZenitsuRenderer;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.InosukeRenderer;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.TamayoRenderer;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.YushiroRenderer;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.FleshSeedRenderer;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.VisualDreamRibbonRenderer;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.RuiWebRenderer;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.RuiDecapitatedHeadRenderer;
 import com.mojang.logging.LogUtils;
@@ -80,7 +86,8 @@ public class CrowRendererManager {
         event.registerEntityRenderer(ModEntities.AFTER_IMAGE.get(), AfterImageRenderer::new);
 
         // Register renderer for Dark Star visual entity
-        event.registerEntityRenderer(ModEntities.DARK_STAR_VISUAL.get(), DarkStarRenderer::new);
+         event.registerEntityRenderer(ModEntities.DARK_STAR_VISUAL.get(), DarkStarRenderer::new);
+         event.registerEntityRenderer(ModEntities.VISUAL_DREAM_RIBBON.get(), VisualDreamRibbonRenderer::new);
 
         // Register renderer for the Flaming Thunder God dragon
         event.registerEntityRenderer(ModEntities.THUNDER_DRAGON.get(), ThunderDragonRenderer::new);
@@ -96,7 +103,12 @@ public class CrowRendererManager {
 
         // Register renderers for generic demon slayers
         event.registerEntityRenderer(ModEntities.DEMON_SLAYER.get(), DemonSlayerRenderer::new);
-        event.registerEntityRenderer(ModEntities.DEMON_SLAYER_FEMALE.get(), DemonSlayerFemaleRenderer::new);
+          event.registerEntityRenderer(ModEntities.DEMON_SLAYER_FEMALE.get(), DemonSlayerFemaleRenderer::new);
+          event.registerEntityRenderer(ModEntities.ZENITSU.get(), ZenitsuRenderer::new);
+          event.registerEntityRenderer(ModEntities.INOSUKE.get(), InosukeRenderer::new);
+          event.registerEntityRenderer(ModEntities.TAMAYO.get(), TamayoRenderer::new);
+         event.registerEntityRenderer(ModEntities.YUSHIRO.get(), YushiroRenderer::new);
+         event.registerEntityRenderer(ModEntities.FLESH_SEED.get(), FleshSeedRenderer::new);
 
         if (Config.logDebug)
         	Log.info("Entity renderers registered successfully");

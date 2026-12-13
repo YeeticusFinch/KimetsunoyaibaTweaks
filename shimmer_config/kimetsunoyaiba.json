@@ -150,6 +150,12 @@
       "g": 58,
       "b": 10,
       "a": 220
+    },
+    "red_lantern_glow": {
+      "r": 139,
+      "g": 0,
+      "b": 0,
+      "a": 255
     }
   },
   "LightBlock": [
@@ -197,6 +203,11 @@
       "block": "kimetsunoyaibamultiplayer:lantern_tsuzumi",
       "color": "#lantern_tsuzumi_glow",
       "radius": 11
+    },
+    {
+      "block": "kimetsunoyaibamultiplayer:red_lantern",
+      "color": "#red_lantern_glow",
+      "radius": 10
     },
     {
       "block": "kimetsunoyaiba:kaede_leaves",
@@ -696,6 +707,11 @@
     {
       "item_id": "kimetsunoyaibamultiplayer:lantern_tsuzumi",
       "color": "#lantern_tsuzumi_glow",
+      "radius": 12
+    },
+    {
+      "item_id": "kimetsunoyaibamultiplayer:red_lantern",
+      "color": "#red_lantern_glow",
       "radius": 12
     },
     {

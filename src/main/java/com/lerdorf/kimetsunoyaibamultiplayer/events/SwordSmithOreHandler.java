@@ -256,6 +256,12 @@ public final class SwordSmithOreHandler {
     }
 
     private static Item resolveLevelZeroSword(String styleId) {
+        if ("thunder_breathing".equals(styleId)
+                && com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedBreathingConfig.enhancedThunderBreathing) {
+            return java.util.concurrent.ThreadLocalRandom.current().nextInt(100) < 40
+                ? ModItems.NICHIRINSWORD_THUNDER_BLUE.get()
+                : ModItems.NICHIRINSWORD_THUNDER.get();
+        }
         List<Item> swords = new ArrayList<>();
 
         boolean preferEnhanced = shouldPreferEnhancedSwords(styleId);
@@ -315,6 +321,7 @@ public final class SwordSmithOreHandler {
             case "mist_breathing" -> com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedBreathingConfig.enhancedMistBreathing;
             case "beast_breathing" -> com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedBreathingConfig.enhancedBeastBreathing;
             case "love_breathing" -> com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedBreathingConfig.enhancedLoveBreathing;
+            case "thunder_breathing" -> com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedBreathingConfig.enhancedThunderBreathing;
             default -> false;
         };
     }

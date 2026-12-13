@@ -23,6 +23,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.AttackDamageHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.TrainingSwordHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.BaseModEnhancedSwingState;
+import com.lerdorf.kimetsunoyaibamultiplayer.events.InjuryPenaltyHandler;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -76,12 +77,20 @@ public class BreathingSwordSwingPacket {
             if (player == null) return;
             if (FearEffectHandler.isParalyzed(player)) return;
 
-            ItemStack heldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
+             boolean offhandAttack = animationName.startsWith("left_sword_");
+             ItemStack heldItem = player.getItemInHand(
+                 offhandAttack ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+             if (!InjuryPenaltyHandler.handleAttackAttempt(player, offhandAttack)) {
+                 return;
+             }
+             if (offhandAttack && !InjuryPenaltyHandler.isSword(heldItem)) {
+                 return;
+             }
             if (ThunderBreathingForms.isZenitsuSword(heldItem)
                 && ThunderBreathingForms.handleZenitsuClick(player)) {
                 return;
             }
-            boolean isCustomSword = heldItem.getItem() instanceof BreathingSwordItem;
+             boolean isCustomSword = heldItem.getItem() instanceof BreathingSwordItem;
             boolean isBaseModNichirinSword = BaseModBreathingExecutor.isBaseModNichirinSword(heldItem.getItem());
             if (!isCustomSword && !isBaseModNichirinSword) return;
             boolean useModCombat = isCustomSword
@@ -140,14 +149,18 @@ public class BreathingSwordSwingPacket {
             player.level().playSound(null, player.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP,
                     SoundSource.PLAYERS, 1.0F, 1.0F);
 
-            float damage = AttackDamageHelper.getM1AoeDamageByStrength(player);
-            for (LivingEntity target : targets) {
+             float damage = AttackDamageHelper.getM1AoeDamageByStrength(player);
+             if (offhandAttack) {
+                 InjuryPenaltyHandler.beginOffhandAttack();
+             }
+             try {
+             for (LivingEntity target : targets) {
                 // Use smart targeting system to prevent friendly fire
                 if (!EnhancedLoveForms.isTargetable(player, target)) {
                     continue; // Skip non-targetable entities
                 }
 
-                Damager.hurt(player, target, damage, false, true);
+                 Damager.hurt(player, target, damage, false, true);
 
                 // Spawn love_slash particle on hit for Kanroji/Love sword
                 if ((isKanrojiSword || isLoveSword) && player.level() instanceof ServerLevel serverLevel) {
@@ -159,8 +172,13 @@ public class BreathingSwordSwingPacket {
                         particleX, particleY, particleZ,
                         1, 0, 0, 0, 0
                     );
-                }
-            }
+                 }
+             }
+             } finally {
+                 if (offhandAttack) {
+                     InjuryPenaltyHandler.endOffhandAttack();
+                 }
+             }
 
             if (Config.logDebug && !targets.isEmpty()) {
                 Log.debug("AOE attack hit {} entities (boxSize={}, isKanroji={})",

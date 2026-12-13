@@ -72,6 +72,8 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
     // Synced data for power level (0-4 for generic slayers, 1-4 for named slayers)
     protected static final EntityDataAccessor<Integer> POWER_LEVEL =
         SynchedEntityData.defineId(BreathingSlayerEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> PROGRESSION_LEVEL =
+        SynchedEntityData.defineId(BreathingSlayerEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DEMONIZED =
         SynchedEntityData.defineId(BreathingSlayerEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> DEMON_EYES_INDEX =
@@ -82,6 +84,8 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
     // Cooldown tracking for breathing forms (in ticks)
     private int breathingFormCooldown = 0;
     private int demonizedSunlightBurnTicks = 0;
+    private int progressionLevel = 1;
+    private boolean progressionDataDefined = false;
 
     // UUID for attribute modifiers (must be unique per attribute)
     private static final UUID SPEED_MODIFIER_UUID = UUID.fromString("7f3e5c6d-1a2b-4f9e-8d7c-6b5a4e3d2c1b");
@@ -127,6 +131,31 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
      */
     public abstract ItemStack[] getArmorEquipment();
 
+    /** Whether this entity has access to the slayer abilities supplied here. */
+    public boolean canUseSlayerAbilities() {
+        return true;
+    }
+
+    /** Whether the melee goal may perform a weapon attack. */
+    public boolean canUseSwordAttacks() {
+        return !this.getMainHandItem().isEmpty();
+    }
+
+    /** Direct melee-goal attack interval multiplier for progression entities. */
+    public int getMeleeAttackSpeedMultiplier() {
+        return 1;
+    }
+
+    /**
+     * Additional melee reach used by the custom melee goal.
+     *
+     * <p>This is separate from Forge's interaction reach attribute because it
+     * controls the entity AI's attack distance.</p>
+     */
+    public double getMeleeAttackRangeBonus() {
+        return 0.0D;
+    }
+
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
@@ -135,6 +164,8 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
         this.entityData.define(ANIMATION_TICKS, 0);
         this.entityData.define(ANIMATION_NAMESPACE, KimetsunoyaibaMultiplayer.MODID);
         this.entityData.define(POWER_LEVEL, 1); // Default to power level 1
+        this.entityData.define(PROGRESSION_LEVEL, progressionLevel);
+        this.progressionDataDefined = true;
         this.entityData.define(DEMONIZED, false);
         this.entityData.define(DEMON_EYES_INDEX, DEMONIZED_EYE_CHOICES[0]);
         this.entityData.define(DEMON_EYES_HUE, 0);
@@ -149,7 +180,13 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
     }
 
     public void cycleForm() {
+        if (!canUseSlayerAbilities()) {
+            return;
+        }
         BreathingTechnique technique = getBreathingTechnique();
+        if (technique == null || technique.getFormCount() == 0) {
+            return;
+        }
         int currentIndex = getCurrentFormIndex();
         int newIndex = (currentIndex + 1) % technique.getFormCount();
         setCurrentFormIndex(newIndex);
@@ -163,6 +200,25 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
         if (level < 1) level = 1;
         if (level > 4) level = 4;
         this.entityData.set(POWER_LEVEL, level);
+    }
+
+    public int getProgressionLevel() {
+        return progressionDataDefined
+            ? this.entityData.get(PROGRESSION_LEVEL)
+            : progressionLevel;
+    }
+
+    public void setProgressionLevel(int level) {
+        int clamped = Math.max(0, Math.min(4, level));
+        this.progressionLevel = clamped;
+        if (progressionDataDefined) {
+            this.entityData.set(PROGRESSION_LEVEL, clamped);
+        }
+        onProgressionLevelChanged();
+    }
+
+    /** Hook for named entities whose equipment or effects depend on progression. */
+    protected void onProgressionLevelChanged() {
     }
 
     public boolean isDemonized() {
@@ -277,11 +333,11 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
 
         // Target demons from kimetsunoyaiba mod (using comprehensive demon detection)
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 10, true, false,
-            target -> !this.isDemonized() && DemonSlayerAggroHandler.isDemonTarget(target)));
+            target -> canUseSlayerAbilities() && !this.isDemonized() && DemonSlayerAggroHandler.isDemonTarget(target)));
 
         // Target players who are demons (check NBT data)
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
-            (player) -> !this.isDemonized() && player.getPersistentData().getBoolean("oni")));
+            (player) -> canUseSlayerAbilities() && !this.isDemonized() && player.getPersistentData().getBoolean("oni")));
     }
 
     /**
@@ -321,7 +377,8 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
     }
 
     protected boolean shouldApplyNaturalRegen() {
-        return this.isAlive()
+        return canUseSlayerAbilities()
+            && this.isAlive()
             && !this.isDeadOrDying()
             && this.tickCount % NATURAL_REGEN_INTERVAL_TICKS == 0
             && this.getHealth() > 0.0F
@@ -340,6 +397,11 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
         return this.breathingFormCooldown;
     }
 
+    /** Multiplier applied to a form's normal cooldown for progression entities. */
+    public double getBreathingFormCooldownMultiplier() {
+        return 1.0D;
+    }
+
     @Override
     @Nullable
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
@@ -347,8 +409,9 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
                                        @Nullable CompoundTag dataTag) {
         spawnData = super.finalizeSpawn(level, difficulty, reason, spawnData, dataTag);
 
-        // Randomly assign power level (1-4)
-        int powerLevel = this.random.nextInt(4) + 1;
+        // Randomly assign power level (1-4) unless a named entity derives it
+        // from its progression level.
+        int powerLevel = getSpawnPowerLevel();
         setPowerLevel(powerLevel);
 
         // Apply power level bonuses
@@ -375,6 +438,10 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
         return spawnData;
     }
 
+    protected int getSpawnPowerLevel() {
+        return this.random.nextInt(4) + 1;
+    }
+
     /**
      * Apply bonuses based on power level
      * Level 1: Speed 2, Resistance 1, 40 HP
@@ -382,7 +449,7 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
      * Level 3: Speed 4, Resistance 3, Strength 1, 70 HP
      * Level 4: Speed 6, Resistance 3, Strength 2, 80 HP
      */
-    private void applyPowerLevelBonuses(int powerLevel) {
+    protected void applyPowerLevelBonuses(int powerLevel) {
         // Set max health based on power level
         AttributeInstance maxHealth = this.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth != null) {
@@ -425,24 +492,36 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
         }
     }
 
-    /**
-     * Apply 2x attack speed to all entities
-     */
-    private void apply2xAttackSpeed() {
+    /** Apply the entity's configured attack speed multiplier. */
+    protected void applyAttackSpeedMultiplier(double totalMultiplier) {
         AttributeInstance attackSpeed = this.getAttribute(Attributes.ATTACK_SPEED);
         if (attackSpeed != null) {
             // Remove existing modifier if present
             attackSpeed.removeModifier(ATTACK_SPEED_MODIFIER_UUID);
 
-            // Add 100% attack speed (2x speed)
-            AttributeModifier speedModifier = new AttributeModifier(
-                ATTACK_SPEED_MODIFIER_UUID,
-                "Power level attack speed bonus",
-                1.0, // 100% increase = 2x speed
-                AttributeModifier.Operation.MULTIPLY_TOTAL
-            );
-            attackSpeed.addPermanentModifier(speedModifier);
+            if (totalMultiplier > 1.0D) {
+                AttributeModifier speedModifier = new AttributeModifier(
+                    ATTACK_SPEED_MODIFIER_UUID,
+                    "Power level attack speed bonus",
+                    totalMultiplier - 1.0D,
+                    AttributeModifier.Operation.MULTIPLY_TOTAL
+                );
+                attackSpeed.addPermanentModifier(speedModifier);
+            }
         }
+    }
+
+    protected void apply2xAttackSpeed() {
+        applyAttackSpeedMultiplier(getAttackSpeedAttributeMultiplier());
+    }
+
+    /**
+     * Attribute-level attack speed multiplier used by the entity.
+     * Named progression entities may override this independently of the
+     * generic melee-goal interval multiplier.
+     */
+    protected double getAttackSpeedAttributeMultiplier() {
+        return 2.0D;
     }
 
     @Override
@@ -457,6 +536,7 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
         tag.putInt("CurrentFormIndex", getCurrentFormIndex());
         tag.putInt("BreathingFormCooldown", this.breathingFormCooldown);
         tag.putInt("PowerLevel", getPowerLevel());
+        tag.putInt("ProgressionLevel", getProgressionLevel());
         tag.putBoolean("Demonized", isDemonized());
         tag.putInt(DEMON_EYES_INDEX_TAG, getDemonEyesIndex());
         tag.putInt(DEMON_EYES_HUE_TAG, getDemonEyesHue());
@@ -468,6 +548,9 @@ public abstract class BreathingSlayerEntity extends PathfinderMob implements Geo
         super.readAdditionalSaveData(tag);
         setCurrentFormIndex(tag.getInt("CurrentFormIndex"));
         this.breathingFormCooldown = tag.getInt("BreathingFormCooldown");
+        if (tag.contains("ProgressionLevel")) {
+            setProgressionLevel(tag.getInt("ProgressionLevel"));
+        }
         if (tag.contains(DEMON_EYES_INDEX_TAG)) {
             setDemonEyesIndex(tag.getInt(DEMON_EYES_INDEX_TAG));
         }

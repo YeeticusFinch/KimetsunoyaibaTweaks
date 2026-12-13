@@ -258,8 +258,8 @@ public class FirstPersonAnimationTracker {
             "punch_right", "punch_left", "kick_right", "kick_left",
             "sprint", "sprint_senior",
             "backstep", "guard", "guard_0", "guard_1", "guard_2", "guard_3", "guard_4", "guard_5",
-            "iai1", "speed_attack_sword", "beast2", "breath_beast2",
-            "brambles", "left_brambles"
+            "iai1", "speed_attack_sword", "breath_beast1", "beast2", "breath_beast2",
+            "beast4", "summon", "brambles", "left_brambles"
         };
 
         for (String known : knownNames) {

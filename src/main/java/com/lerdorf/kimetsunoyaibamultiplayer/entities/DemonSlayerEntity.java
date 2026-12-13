@@ -889,12 +889,19 @@ public class DemonSlayerEntity extends BreathingSlayerEntity {
     }
 
     /**
-     * Update ENTITY_REACH attribute based on equipped sword type.
-     * Kanroji sword = 9 blocks, Love sword = 7.5 blocks, others = default (3).
+     * Update reach and Beast-specific long-range targeting based on the
+     * equipped sword type.
      */
     private void updateEntityReachForSword(ItemStack swordStack) {
         AttributeInstance reachAttr = this.getAttribute(net.minecraftforge.common.ForgeMod.ENTITY_REACH.get());
         if (reachAttr == null) return;
+
+        AttributeInstance followRange = this.getAttribute(Attributes.FOLLOW_RANGE);
+        if (followRange != null) {
+            followRange.setBaseValue(
+                com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.EnhancedBeastForms
+                    .isBeastSword(swordStack) ? 100.0D : 32.0D);
+        }
 
         if (com.lerdorf.kimetsunoyaibamultiplayer.combat.KanrojiSwordAttackHandler.isWhipSword(swordStack)) {
             double reach = com.lerdorf.kimetsunoyaibamultiplayer.combat.KanrojiSwordAttackHandler.getEntityReachForSword(swordStack);

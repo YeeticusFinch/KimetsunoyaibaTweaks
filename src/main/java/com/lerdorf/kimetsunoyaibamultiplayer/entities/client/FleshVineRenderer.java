@@ -142,8 +142,12 @@ public class FleshVineRenderer<T extends FleshVineEntity> extends EntityRenderer
             Vec3 start = path.get(i);
             Vec3 end = path.get(i + 1);
             Vec3 tangent = end.subtract(start).normalize();
-            Vec3 reference = Math.abs(tangent.y) < 0.9D ? new Vec3(0.0D, 1.0D, 0.0D)
-                : new Vec3(1.0D, 0.0D, 0.0D);
+            Vec3 reference = entity.getUp();
+            if (Math.abs(tangent.dot(reference)) >= 0.9D) {
+                reference = Math.abs(tangent.x) < 0.9D
+                    ? new Vec3(1.0D, 0.0D, 0.0D)
+                    : new Vec3(0.0D, 0.0D, 1.0D);
+            }
             Vec3 side = tangent.cross(reference).normalize();
             Vec3 binormal = tangent.cross(side).normalize();
             float progress = i / (float) Math.max(1, path.size() - 2);
@@ -229,7 +233,8 @@ public class FleshVineRenderer<T extends FleshVineEntity> extends EntityRenderer
             // Keep mouths on the body, leaving the terminal flesh-vine tip intact.
             double progress = (index + 1.0D) / (mouthCount + 1.0D);
             PathSample sample = samplePath(path, totalLength * progress);
-            Vec3 outward = randomOutwardDirection(sample.tangent(), entity.getSeed(), index);
+            Vec3 outward = randomOutwardDirection(sample.tangent(), entity.getUp(),
+                entity.getSeed(), index);
             Vec3 mouth = sample.position().add(outward.scale(0.1D));
 
             poseStack.pushPose();
@@ -273,9 +278,13 @@ public class FleshVineRenderer<T extends FleshVineEntity> extends EntityRenderer
             ? new Vec3(0.0D, 0.0D, 1.0D) : tangent.normalize());
     }
 
-    private static Vec3 randomOutwardDirection(Vec3 tangent, int seed, int index) {
-        Vec3 reference = Math.abs(tangent.y) < 0.9D
-            ? new Vec3(0.0D, 1.0D, 0.0D) : new Vec3(1.0D, 0.0D, 0.0D);
+    private static Vec3 randomOutwardDirection(Vec3 tangent, Vec3 up, int seed, int index) {
+        Vec3 reference = up;
+        if (Math.abs(tangent.dot(reference)) >= 0.9D) {
+            reference = Math.abs(tangent.x) < 0.9D
+                ? new Vec3(1.0D, 0.0D, 0.0D)
+                : new Vec3(0.0D, 0.0D, 1.0D);
+        }
         Vec3 side = tangent.cross(reference);
         if (side.lengthSqr() < 1.0E-6D) {
             side = tangent.cross(new Vec3(0.0D, 0.0D, 1.0D));

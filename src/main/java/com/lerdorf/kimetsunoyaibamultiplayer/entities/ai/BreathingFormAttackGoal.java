@@ -5,6 +5,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.api.SwordMetadataRegistry;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.BreathingForm;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.BreathingFormVariation;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.BreathingTechnique;
+import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.EnhancedBeastForms;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.VariationRegistry;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BreathingSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.BaseModFormExecutionHelper;
@@ -45,6 +46,10 @@ public class BreathingFormAttackGoal extends Goal {
             return false;
         }
 
+        if (!this.entity.canUseSlayerAbilities()) {
+            return false;
+        }
+
         if (com.lerdorf.kimetsunoyaibamultiplayer.effects.PuppetryHandler.isAbilityUseBlocked(this.entity)) {
             return false;
         }
@@ -55,14 +60,24 @@ public class BreathingFormAttackGoal extends Goal {
         }
 
         LivingEntity target = this.entity.getTarget();
-        if (target == null || !target.isAlive()) {
+        boolean incomingProjectile = EnhancedBeastForms.hasIncomingProjectile(this.entity);
+        boolean obscured = EnhancedBeastForms.isObscuredBySmokeOrMist(this.entity);
+        boolean hasTenthFang = hasTechniqueForm(25010);
+        if (target == null && (!hasTenthFang || (!incomingProjectile && !obscured))) {
             return false;
         }
 
-        // Check if target is in range
-        double distanceSq = this.entity.distanceToSqr(target);
-        if (distanceSq > attackRange * attackRange) {
-            return false;
+        // Normal forms use the regular combat gate. Beast's long-range
+        // Explosive Rush and defensive Tenth Fang are explicit exceptions.
+        if (target != null) {
+            if (!target.isAlive()) {
+                return false;
+            }
+            double distanceSq = this.entity.distanceToSqr(target);
+            if (distanceSq > attackRange * attackRange
+                && !hasCombatFormForTarget(target)) {
+                return false;
+            }
         }
 
         // Check if breathing form is on cooldown
@@ -99,6 +114,12 @@ public class BreathingFormAttackGoal extends Goal {
             return true;
         }
 
+        // Zenitsu should use his unlocked Thunder forms whenever the cooldown
+        // is ready instead of relying on the generic low random-use chance.
+        if (this.entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.ZenitsuEntity) {
+            return true;
+        }
+
         // Demon slayer senior tiers (level 4+) should cast immediately when cooldown ends,
         // as long as they are in combat (already guaranteed by target/range checks above).
         if (this.entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerEntity demonSlayer
@@ -122,7 +143,11 @@ public class BreathingFormAttackGoal extends Goal {
         }
 
         LivingEntity target = this.entity.getTarget();
-        if (target == null || !target.isAlive()) return;
+        boolean defensiveTenth = hasTechniqueForm(25010)
+            && (EnhancedBeastForms.hasIncomingProjectile(this.entity)
+                || EnhancedBeastForms.isObscuredBySmokeOrMist(this.entity));
+        if (target == null && !defensiveTenth) return;
+        if (target != null && !target.isAlive()) return;
 
         // IMPORTANT: Use the actual held stack first so TrainingSword NBT is visible.
         ItemStack swordStack = this.entity.getMainHandItem();
@@ -140,8 +165,11 @@ public class BreathingFormAttackGoal extends Goal {
                 return;
             }
 
-            // Face the target immediately before executing the form
-            faceTarget(target);
+            // Face the target immediately before executing the form when this
+            // is a targeted form. Defensive Tenth Fang may have no target.
+            if (target != null) {
+                faceTarget(target);
+            }
 
             // Check if this form has variations for the equipped sword
             BreathingFormVariation selectedVariation = null;
@@ -164,12 +192,16 @@ public class BreathingFormAttackGoal extends Goal {
             // Execute either the variation or the base form
             if (selectedVariation != null) {
                 // Execute the variation's effect (formId is auto-injected)
-                selectedVariation.getEffect().execute(this.entity, this.entity.level(), form.getFormId());
+                if (!selectedVariation.execute(this.entity, this.entity.level(), form.getFormId())) {
+                    return;
+                }
                 BreathingFormAnnouncementHelper.announceCustomForm(
                     this.entity, selectedVariation.getDisplayName(), technique.getTechniqueColor());
             } else {
                 // Execute the base breathing form (formId is auto-injected)
-                form.execute(this.entity, this.entity.level());
+                if (!form.execute(this.entity, this.entity.level())) {
+                    return;
+                }
                 BreathingFormAnnouncementHelper.announceCustomForm(
                     this.entity, form.getDisplayName(), technique.getTechniqueColor());
             }
@@ -183,7 +215,13 @@ public class BreathingFormAttackGoal extends Goal {
                 // 25% faster: wait only 80% of original cooldown
                 cooldownTicks = Math.max(1, (int)Math.round(form.getCooldownSeconds() * 16.0));
             } else {
-                cooldownTicks = Math.max(form.getCooldownSeconds() * 20, minCooldownTicks);
+                int minimumCooldown = this.entity
+                    instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.ZenitsuEntity
+                    ? 1 : minCooldownTicks;
+                cooldownTicks = Math.max(
+                    minimumCooldown,
+                    (int) Math.round(form.getCooldownSeconds() * 20
+                        * this.entity.getBreathingFormCooldownMultiplier()));
             }
             this.entity.setBreathingFormCooldown(cooldownTicks);
             return;
@@ -238,7 +276,9 @@ public class BreathingFormAttackGoal extends Goal {
         }
 
         if (isFirstFormOnlyRestricted(swordStack)) {
-            return technique.getForm(0);
+            BreathingForm first = technique.getForm(0);
+            return EnhancedBeastForms.isCombatFormAllowed(first, this.entity, target)
+                ? first : null;
         }
 
         return pickWeightedFormConstrained(technique, target);
@@ -249,6 +289,11 @@ public class BreathingFormAttackGoal extends Goal {
     }
 
     private BreathingTechnique resolveTechniqueForSword(ItemStack swordStack) {
+        if (this.entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.ZenitsuEntity
+            || this.entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.InosukeEntity) {
+            return this.entity.getBreathingTechnique();
+        }
+
         if (swordStack != null && !swordStack.isEmpty()) {
             if (swordStack.getItem() instanceof NichirinSwordBlack blackSword) {
                 BreathingTechnique effective = blackSword.getEffectiveTechnique(swordStack, this.entity);
@@ -332,10 +377,10 @@ public class BreathingFormAttackGoal extends Goal {
         java.util.List<BreathingForm> forms = technique.getForms();
         if (forms == null || forms.isEmpty()) return null;
 
-        double dSq = this.entity.distanceToSqr(target);
         java.util.List<BreathingForm> allowed = new java.util.ArrayList<>();
         for (BreathingForm f : forms) {
-            if (isFormAllowedForDistance(f, dSq)) {
+            if (f.canUse(this.entity)
+                && EnhancedBeastForms.isCombatFormAllowed(f, this.entity, target)) {
                 allowed.add(f);
             }
         }
@@ -363,36 +408,41 @@ public class BreathingFormAttackGoal extends Goal {
         return allowed.get(allowed.size() - 1);
     }
 
-    private boolean isFormAllowedForDistance(BreathingForm form, double dSq) {
-        String n = form.getName();
-        if (n == null) return true;
-        String name = n.toLowerCase();
-        // firstForm & secondForm: within 5 blocks
-        if (name.startsWith("first form") || name.startsWith("second form")) {
-            return dSq <= 25.0;
+    private boolean hasTechniqueForm(int formId) {
+        ItemStack swordStack = this.entity.getMainHandItem();
+        if (swordStack.isEmpty()) {
+            swordStack = this.entity.getEquippedSword();
         }
-        // thirdForm: within 10 blocks
-        if (name.startsWith("third form")) {
-            return dSq <= 100.0;
+        BreathingTechnique technique = resolveTechniqueForSword(swordStack);
+        if (technique == null || technique.getForms() == null) {
+            return false;
         }
-        // fourthForm: more than 10 blocks
-        if (name.startsWith("fourth form")) {
-            return dSq > 100.0;
+        return technique.getForms().stream().anyMatch(form -> form.getFormId() == formId);
+    }
+
+    private boolean hasCombatFormForTarget(LivingEntity target) {
+        ItemStack swordStack = this.entity.getMainHandItem();
+        if (swordStack.isEmpty()) {
+            swordStack = this.entity.getEquippedSword();
         }
-        // fifthForm: >10 and <50
-        if (name.startsWith("fifth form")) {
-            return dSq > 100.0 && dSq < 2500.0;
+        BreathingTechnique technique = resolveTechniqueForSword(swordStack);
+        if (technique == null || technique.getForms() == null) {
+            return false;
         }
-        // sixthForm: >5 and <50
-        if (name.startsWith("sixth form")) {
-            return dSq > 25.0 && dSq < 2500.0;
+
+        double distanceSq = this.entity.distanceToSqr(target);
+        for (BreathingForm form : technique.getForms()) {
+            // Non-Beast techniques retain the generic 24-block AI gate.
+            if (distanceSq > attackRange * attackRange
+                && !EnhancedBeastForms.isBeastForm(form)) {
+                continue;
+            }
+            if (form.canUse(this.entity)
+                && EnhancedBeastForms.isCombatFormAllowed(form, this.entity, target)) {
+                return true;
+            }
         }
-        // seventhForm: within 20 blocks
-        if (name.startsWith("seventh form")) {
-            return dSq <= 400.0;
-        }
-        // default allow
-        return true;
+        return false;
     }
 
     private void faceTarget(LivingEntity target) {

@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -28,6 +29,13 @@ import java.util.List;
 public class FamiliarCageBlock extends BaseEntityBlock {
     public FamiliarCageBlock(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public RenderShape getRenderShape(BlockState state) {
+        // BaseEntityBlock defaults to an invisible render shape. This block
+        // has a normal cage model in addition to its block entity renderer.
+        return RenderShape.MODEL;
     }
 
     @Override
@@ -90,7 +98,7 @@ public class FamiliarCageBlock extends BaseEntityBlock {
             stack.getOrCreateTag().put("FamiliarEntity", cage.getFamiliarTag());
             return List.of(stack);
         }
-        return super.getDrops(state, builder);
+        return List.of(new ItemStack(ModItems.FAMILIAR_CAGE.get()));
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.client;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Config;
+import com.lerdorf.kimetsunoyaibamultiplayer.config.InjuryConfig;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -19,6 +20,7 @@ public final class ConfigMenuScreen extends Screen {
     private final Screen parent;
     private final boolean configuredInstalled;
     private Button enhancedCycleButton;
+    private Button persistentInjuriesButton;
 
     public ConfigMenuScreen(Screen parent) {
         super(Component.literal("Config"));
@@ -38,6 +40,11 @@ public final class ConfigMenuScreen extends Screen {
         buttonY += 30;
 
         enhancedCycleButton = addRenderableWidget(Button.builder(enhancedCycleButtonText(), button -> toggleEnhancedCycle())
+            .bounds(left + 35, buttonY, panelWidth() - 70, 24).build());
+        buttonY += 30;
+
+        persistentInjuriesButton = addRenderableWidget(Button.builder(persistentInjuriesButtonText(),
+                button -> togglePersistentInjuries())
             .bounds(left + 35, buttonY, panelWidth() - 70, 24).build());
         buttonY += 30;
 
@@ -91,6 +98,9 @@ public final class ConfigMenuScreen extends Screen {
         if (enhancedCycleButton != null) {
             enhancedCycleButton.setMessage(enhancedCycleButtonText());
         }
+        if (persistentInjuriesButton != null) {
+            persistentInjuriesButton.setMessage(persistentInjuriesButtonText());
+        }
         super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
@@ -116,7 +126,7 @@ public final class ConfigMenuScreen extends Screen {
     }
 
     private int panelHeight() {
-        int buttonCount = configuredInstalled ? 6 : 7;
+        int buttonCount = configuredInstalled ? 7 : 8;
         return 80 + buttonCount * 30;
     }
 
@@ -137,5 +147,16 @@ public final class ConfigMenuScreen extends Screen {
 
     private void toggleEnhancedCycle() {
         Config.setEnhancedFormCycle(!Config.isEnhancedFormCycleEnabled());
+    }
+
+    private Component persistentInjuriesButtonText() {
+        boolean enabled = InjuryConfig.isPersistentInjuriesEnabled();
+        return Component.literal("Persistent Injuries: ")
+            .append(Component.literal(enabled ? "ON" : "OFF")
+                .withStyle(style -> style.withColor(enabled ? 0x55FF55 : 0xFF5555)));
+    }
+
+    private void togglePersistentInjuries() {
+        InjuryConfig.setPersistentInjuries(!InjuryConfig.isPersistentInjuriesEnabled());
     }
 }

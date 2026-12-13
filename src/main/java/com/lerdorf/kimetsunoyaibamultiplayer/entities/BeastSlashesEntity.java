@@ -52,6 +52,7 @@ public class BeastSlashesEntity extends Mob implements GeoEntity {
 
     public static BeastSlashesEntity create(Level level, Vec3 position, float yaw, float pitch, String animationName, int lifetimeTicks) {
         BeastSlashesEntity entity = new BeastSlashesEntity(ModEntities.BEAST_SLASHES.get(), level);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(entity);
         entity.setPos(position.x, position.y, position.z);
         entity.setYRot(yaw);
         entity.setXRot(pitch);

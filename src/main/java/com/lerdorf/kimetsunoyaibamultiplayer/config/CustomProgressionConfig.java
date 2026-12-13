@@ -18,6 +18,9 @@ public class CustomProgressionConfig {
     // Grant training sword when initiation is blocked
     public static ForgeConfigSpec.BooleanValue grantTrainingSword;
 
+    // Hold duration for opening the meditation menu at a cushion
+    public static ForgeConfigSpec.IntValue meditationSeconds;
+
     // Slayer experience required to advance from the previous rank
     public static ForgeConfigSpec.IntValue mizunoeExperience;
     public static ForgeConfigSpec.IntValue kanotoExperience;
@@ -114,7 +117,12 @@ public class CustomProgressionConfig {
                     "",
                     "This is useful for servers that want new demon slayers to start with a training sword",
                     "and earn a real sword through gameplay.")
-            .define("grant_training_sword", true);
+             .define("grant_training_sword", true);
+
+        meditationSeconds = builder
+            .comment("Seconds the player must hold use while looking at a cushion to meditate",
+                    "Default: 5")
+            .defineInRange("meditation_seconds", 5, 1, 60);
 
         builder.pop();
 
@@ -348,6 +356,10 @@ public class CustomProgressionConfig {
 
     public static boolean isCustomProgressionEnabled() {
         return disableBaseModDemonSlayerInitiation != null && disableBaseModDemonSlayerInitiation.get();
+    }
+
+    public static int getMeditationSeconds() {
+        return meditationSeconds == null ? 5 : Math.max(1, meditationSeconds.get());
     }
 
     public static boolean isSuppressNonKizukiMuzanBloodDropsEnabled() {

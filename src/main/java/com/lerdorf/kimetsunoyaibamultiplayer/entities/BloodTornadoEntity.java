@@ -3,6 +3,7 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.ModParticles;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -147,7 +148,7 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         entityData.set(DATA_ORBITING, true);
         setPos(position.x, position.y, position.z);
         setDirection(Vec3.ZERO);
-        setDeltaMovement(Vec3.ZERO);
+        KNYGravity.setWorldVelocity(this, Vec3.ZERO);
         climbing = false;
         entityData.set(DATA_CLIMBING, false);
         entityData.set(DATA_NO_GRAVITY, true);
@@ -252,7 +253,7 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
         if (level().isClientSide()) {
             climbing = entityData.get(DATA_CLIMBING);
         }
-        Vec3 currentVelocity = getDeltaMovement();
+        Vec3 currentVelocity = KNYGravity.getWorldVelocity(this);
         double normalVelocity = currentVelocity.dot(up);
         Vec3 travelDirection = getTravelDirection();
         Vec3 horizontalMovement = travelDirection.scale(SPEED);
@@ -260,9 +261,9 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
             Vec3 orbitPosition = new Vec3(entityData.get(DATA_ORBIT_X),
                 entityData.get(DATA_ORBIT_Y), entityData.get(DATA_ORBIT_Z));
             setPos(orbitPosition.x, orbitPosition.y, orbitPosition.z);
-            setDeltaMovement(Vec3.ZERO);
+            KNYGravity.setWorldVelocity(this, Vec3.ZERO);
         } else if (noGravity) {
-            setDeltaMovement(horizontalMovement);
+            KNYGravity.setWorldVelocity(this, horizontalMovement);
             move(MoverType.SELF, horizontalMovement);
         } else if (hitsWall(horizontalMovement, up)) {
             // Let normal collision resolution place the tornado against the wall,
@@ -286,7 +287,7 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
             normalVelocity -= GRAVITY_ACCELERATION;
         }
         Vec3 movement = horizontalMovement.add(up.scale(normalVelocity));
-        setDeltaMovement(movement);
+        KNYGravity.setWorldVelocity(this, movement);
         move(MoverType.SELF, movement);
         hasImpulse = true;
 
@@ -328,7 +329,9 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
             candidate -> candidate.isAlive() && !candidate.isSpectator()
                 && !candidate.getUUID().equals(owner.getUUID()))) {
             if (Damager.hurt(owner, target, DAMAGE, true)) {
-                spawnImpact(serverLevel, target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D));
+                spawnImpact(serverLevel, target.position().add(
+                    GravityDirectionHelper.localToWorld(target,
+                        new Vec3(0.0D, target.getBbHeight() * 0.5D, 0.0D))));
                 launchTarget(target);
                 if (isExplosive() && damagedTargets.add(target.getUUID())
                     && damagedTargets.size() >= 3) {
@@ -354,21 +357,20 @@ public final class BloodTornadoEntity extends Mob implements GeoEntity {
     }
 
     private void launchTarget(LivingEntity target) {
-        Vec3 away = target.position().subtract(position());
+        Vec3 targetCenter = target.position().add(GravityDirectionHelper.localToWorld(target,
+            new Vec3(0.0D, target.getBbHeight() * 0.5D, 0.0D)));
+        Vec3 away = targetCenter.subtract(position());
         Vec3 horizontal = away.subtract(gravityUp.scale(away.dot(gravityUp)));
         if (horizontal.lengthSqr() < 1.0E-8D) {
             horizontal = direction.scale(-1.0D);
         } else {
             horizontal = horizontal.normalize();
         }
-        Vec3 current = target.getDeltaMovement();
+        Vec3 current = KNYGravity.getWorldVelocity(target);
         Vec3 retained = current.scale(0.35D);
         Vec3 horizontalVelocity = horizontal.scale(HORIZONTAL_KNOCKBACK);
         Vec3 upward = gravityUp.scale(UPWARD_KNOCKBACK);
-        target.setDeltaMovement(
-            retained.x + horizontalVelocity.x + upward.x,
-            retained.y + horizontalVelocity.y + upward.y,
-            retained.z + horizontalVelocity.z + upward.z);
+        KNYGravity.setWorldVelocity(target, retained.add(horizontalVelocity).add(upward));
         target.hasImpulse = true;
     }
 

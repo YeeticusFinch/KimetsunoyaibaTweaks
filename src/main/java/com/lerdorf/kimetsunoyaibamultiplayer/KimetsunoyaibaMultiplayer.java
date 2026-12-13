@@ -138,6 +138,7 @@ public class KimetsunoyaibaMultiplayer
         Log.alwaysWarn("[INIT] Registered tree decorators");
         com.lerdorf.kimetsunoyaibamultiplayer.worldgen.ModPlacementModifiers.register(modEventBus);
         com.lerdorf.kimetsunoyaibamultiplayer.worldgen.large.LargeTiledWorldgen.register(modEventBus);
+        com.lerdorf.kimetsunoyaibamultiplayer.worldgen.ModPoolElements.POOL_ELEMENTS.register(modEventBus);
         Log.alwaysWarn("[INIT] Registered placement modifiers");
 
         // Register particles
@@ -167,6 +168,7 @@ public class KimetsunoyaibaMultiplayer
          modEventBus.register(com.lerdorf.kimetsunoyaibamultiplayer.config.ClientParticleConfig.class);
          modEventBus.register(com.lerdorf.kimetsunoyaibamultiplayer.config.EntitySkinLayersConfig.class);
          modEventBus.register(com.lerdorf.kimetsunoyaibamultiplayer.config.GravityConfig.class);
+         modEventBus.register(com.lerdorf.kimetsunoyaibamultiplayer.config.InjuryConfig.class);
         com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModMenus.register(modEventBus);
         Log.alwaysWarn("[INIT] Registered config event handlers");
 
@@ -196,6 +198,7 @@ public class KimetsunoyaibaMultiplayer
           context.registerConfig(ModConfig.Type.CLIENT, com.lerdorf.kimetsunoyaibamultiplayer.config.EntitySkinLayersConfig.SPEC, "kimetsunoyaibamultiplayer/entity_skin_layers.toml");
           context.registerConfig(ModConfig.Type.CLIENT, com.lerdorf.kimetsunoyaibamultiplayer.config.RuiDisplayConfig.SPEC, "kimetsunoyaibamultiplayer/rui_display.toml");
          context.registerConfig(ModConfig.Type.COMMON, com.lerdorf.kimetsunoyaibamultiplayer.config.GravityConfig.SPEC, "kimetsunoyaibamultiplayer/gravity.toml");
+         context.registerConfig(ModConfig.Type.COMMON, com.lerdorf.kimetsunoyaibamultiplayer.config.InjuryConfig.SPEC, "kimetsunoyaibamultiplayer/injuries.toml");
         context.registerConfig(ModConfig.Type.SERVER, com.lerdorf.kimetsunoyaibamultiplayer.config.FutonConfig.SPEC, "kimetsunoyaibamultiplayer/futon.toml");
         Log.alwaysWarn("[INIT] Registered config specs");
         Log.startupProbe("KimetsunoyaibaMultiplayer.<init>.end");
@@ -565,6 +568,7 @@ public class KimetsunoyaibaMultiplayer
             com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonVindicatorEntity.registerBloodDemonArt();
             com.lerdorf.kimetsunoyaibamultiplayer.entities.SwampDemonEntity.registerBloodDemonArt();
             com.lerdorf.kimetsunoyaibamultiplayer.entities.NezukoEntity.registerBloodDemonArt();
+            com.lerdorf.kimetsunoyaibamultiplayer.entities.TamayoEntity.registerBloodDemonArt();
             com.lerdorf.kimetsunoyaibamultiplayer.entities.DaughterEntity.registerBloodDemonArt();
             com.lerdorf.kimetsunoyaibamultiplayer.entities.MotherEntity.registerBloodDemonArt();
             com.lerdorf.kimetsunoyaibamultiplayer.entities.RuiEntity.registerBloodDemonArt();
@@ -739,6 +743,7 @@ public class KimetsunoyaibaMultiplayer
     public void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event)
     {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            com.lerdorf.kimetsunoyaibamultiplayer.injury.BoneStatusManager.syncToClient(serverPlayer);
             Log.startupProbeOnce("KimetsunoyaibaMultiplayer.onPlayerLogin.start");
             // Get player's current breathing data
             com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.PlayerBreathingData.PlayerData data =
@@ -792,6 +797,13 @@ public class KimetsunoyaibaMultiplayer
                          " (form: " + baseFormIndex + ", variation: " + variationIndex + ", breathes: " + breathes + ")");
             }
             Log.startupProbeOnce("KimetsunoyaibaMultiplayer.onPlayerLogin.end");
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            com.lerdorf.kimetsunoyaibamultiplayer.injury.BoneStatusManager.syncToClient(serverPlayer);
         }
     }
 
@@ -903,9 +915,11 @@ public class KimetsunoyaibaMultiplayer
         com.lerdorf.kimetsunoyaibamultiplayer.commands.LocalPosCommand.register(event.getDispatcher());
          com.lerdorf.kimetsunoyaibamultiplayer.commands.DemonRankCommand.register(event.getDispatcher());
          com.lerdorf.kimetsunoyaibamultiplayer.commands.SetDemonSlayerRankCommand.register(event.getDispatcher());
-          com.lerdorf.kimetsunoyaibamultiplayer.commands.SpiderPuppetCommand.register(event.getDispatcher());
-          com.lerdorf.kimetsunoyaibamultiplayer.commands.TestAuraCommand.register(event.getDispatcher());
-         com.lerdorf.kimetsunoyaibamultiplayer.commands.TransformCommand.register(event.getDispatcher());
+         com.lerdorf.kimetsunoyaibamultiplayer.commands.SpiderPuppetCommand.register(event.getDispatcher());
+         com.lerdorf.kimetsunoyaibamultiplayer.commands.TestAuraCommand.register(event.getDispatcher());
+         com.lerdorf.kimetsunoyaibamultiplayer.commands.TestEmergencyFormCommand.register(event.getDispatcher());
+         com.lerdorf.kimetsunoyaibamultiplayer.commands.DebugTsuzumiFacingCommand.register(event.getDispatcher());
+           com.lerdorf.kimetsunoyaibamultiplayer.commands.TransformCommand.register(event.getDispatcher());
          if (com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity.isEnabled()) {
             com.lerdorf.kimetsunoyaibamultiplayer.commands.KNYGravityCommand.register(event.getDispatcher());
         }
@@ -924,7 +938,7 @@ public class KimetsunoyaibaMultiplayer
             firstPlayerTickProbeLogged = true;
             Log.startupProbe("KimetsunoyaibaMultiplayer.onPlayerTick");
         }
-         net.minecraft.world.entity.player.Player player = event.player;
+                 net.minecraft.world.entity.player.Player player = event.player;
          if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
              && serverPlayer.containerMenu instanceof com.lerdorf.kimetsunoyaibamultiplayer.blocks.TrainingGourdMenu trainingGourdMenu) {
              trainingGourdMenu.serverTick(serverPlayer);
@@ -1785,7 +1799,25 @@ public class KimetsunoyaibaMultiplayer
                     return;
                 }
 
-                ItemStack heldItem = mc.player.getItemInHand(InteractionHand.MAIN_HAND);
+                 boolean isEntityAttack = mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult;
+                 if (com.lerdorf.kimetsunoyaibamultiplayer.events.InjuryPenaltyHandler
+                         .shouldUseOffhandAttack(mc.player)) {
+                     event.setCanceled(true);
+                     event.setSwingHand(false);
+                     if (isEntityAttack) {
+                         String offhandAnimation =
+                             com.lerdorf.kimetsunoyaibamultiplayer.client.BreathingSwordAnimationHandler
+                                 .onOffhandAttack(mc.player);
+                         if (offhandAnimation != null) {
+                             ModNetworking.sendToServer(new BreathingSwordSwingPacket(offhandAnimation));
+                             com.lerdorf.kimetsunoyaibamultiplayer.client.AnimationTracker
+                                 .markLeftClickAttack(mc.player.getUUID());
+                         }
+                     }
+                     return;
+                 }
+
+                 ItemStack heldItem = mc.player.getItemInHand(InteractionHand.MAIN_HAND);
                 boolean isBaseTrainingSword =
                     com.lerdorf.kimetsunoyaibamultiplayer.util.TrainingSwordHelper.isTrainingSword(heldItem) &&
                     !(heldItem.getItem() instanceof com.lerdorf.kimetsunoyaibamultiplayer.items.BreathingSwordItem);
@@ -1807,8 +1839,7 @@ public class KimetsunoyaibaMultiplayer
                     }
                 }
 
-                boolean isEntityAttack = mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult;
-                boolean isBlockAttack = mc.hitResult != null
+                 boolean isBlockAttack = mc.hitResult != null
                     && mc.hitResult.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK;
 
                 if (heldItem.getItem() == ModItems.CUSTOM_DEMON_ART.get()) {

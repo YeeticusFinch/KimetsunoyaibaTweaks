@@ -2,8 +2,13 @@ package com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.util.LocalizationHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.effects.PuppetryHandler;
+import com.lerdorf.kimetsunoyaibamultiplayer.api.BoneRequirement;
+import com.lerdorf.kimetsunoyaibamultiplayer.injury.BoneStatusManager;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
 
+import java.util.Arrays;
+import java.util.List;
 /**
  * Represents a single breathing form with its animations, particles, sounds, and effects
  */
@@ -13,13 +18,22 @@ public class BreathingForm {
     private final String description;
     private final int cooldownSeconds;
     private final FormEffect effect;
+    private final List<BoneRequirement> boneRequirements;
 
     public BreathingForm(int formId, String name, String description, int cooldownSeconds, FormEffect effect) {
+        this(formId, name, description, cooldownSeconds, effect,
+            BoneRequirement.defaults().toArray(new BoneRequirement[0]));
+    }
+
+    public BreathingForm(int formId, String name, String description, int cooldownSeconds,
+                         FormEffect effect, BoneRequirement... boneRequirements) {
         this.formId = formId;
         this.name = name;
         this.description = description;
         this.cooldownSeconds = cooldownSeconds;
         this.effect = effect;
+        this.boneRequirements = boneRequirements == null
+            ? BoneRequirement.defaults() : List.copyOf(Arrays.asList(boneRequirements));
     }
 
     public int getFormId() {
@@ -50,13 +64,27 @@ public class BreathingForm {
         return effect;
     }
 
+    public List<BoneRequirement> getBoneRequirements() {
+        return boneRequirements;
+    }
+
+    public boolean canUse(LivingEntity entity) {
+        return BoneStatusManager.canUse(entity, boneRequirements);
+    }
+
     /**
      * Execute this form's effect with automatic form ID injection.
      * This allows GuardStateHelper to automatically use the correct form ID.
      */
-    public void execute(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.level.Level level) {
+    public boolean execute(net.minecraft.world.entity.LivingEntity entity, net.minecraft.world.level.Level level) {
         if (PuppetryHandler.isAbilityUseBlocked(entity)) {
-            return;
+            return false;
+        }
+        if (!canUse(entity)) {
+            return false;
+        }
+        if (formId >= 25001 && formId <= 25011) {
+            BoneStatusManager.healDislocated(entity);
         }
         // All sword forms (players and entities) author their particles, slashes,
         // movement, and attacks in the executor's local gravity-relative axes when a
@@ -67,6 +95,7 @@ public class BreathingForm {
         } finally {
             com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.restore(previousGravityFrame);
         }
+        return true;
     }
 
     /**

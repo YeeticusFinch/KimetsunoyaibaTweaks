@@ -136,6 +136,10 @@ public class EntityReplacerHandler {
         if (EnhancedSpawnConfig.replaceBaseNezuko && tryReplaceWithOurNezuko(event, entity, entityTypeId)) {
             return;
         }
+        if (EnhancedSpawnConfig.replaceBaseAlliedDemons
+            && tryReplaceWithOurAlliedDemon(event, entity, entityTypeId)) {
+            return;
+        }
 
         // kimetsu replacements are only available when kimetsu is loaded.
         if (!kimetsuModLoaded) {
@@ -371,6 +375,57 @@ public class EntityReplacerHandler {
         }
     }
 
+    private static boolean tryReplaceWithOurAlliedDemon(EntityJoinLevelEvent event, Entity original,
+                                                        ResourceLocation originalId) {
+        if (!(event.getLevel() instanceof ServerLevel serverLevel)) {
+            return false;
+        }
+
+        Entity replacement;
+        if ("tamayo".equals(originalId.getPath())) {
+            replacement = ModEntities.TAMAYO.get().create(serverLevel);
+        } else if ("yushiro".equals(originalId.getPath())) {
+            replacement = ModEntities.YUSHIRO.get().create(serverLevel);
+        } else {
+            return false;
+        }
+
+        if (!(replacement instanceof net.minecraft.world.entity.LivingEntity replacementLiving)) {
+            return false;
+        }
+
+        replacement.moveTo(original.getX(), original.getY(), original.getZ(),
+            original.getYRot(), original.getXRot());
+        replacement.setDeltaMovement(original.getDeltaMovement());
+        replacement.getPersistentData().merge(original.getPersistentData());
+        // Preserve the allied-demon faction even if the base entity carried its
+        // own demon marker in persistent data.
+        replacement.getPersistentData().putBoolean("oni", false);
+        replacement.getPersistentData().putBoolean("kisatsutai", true);
+
+        try {
+            if (original instanceof net.minecraft.world.entity.LivingEntity originalLiving) {
+                replacementLiving.setHealth(Math.min(
+                    replacementLiving.getMaxHealth(), originalLiving.getHealth()));
+            }
+
+            transferRaidMetadataAndTracking(serverLevel, original, replacement);
+            event.getLevel().addFreshEntity(replacement);
+            original.discard();
+            event.setCanceled(true);
+
+            if (com.lerdorf.kimetsunoyaibamultiplayer.Config.logDebug) {
+                Log.debug("[Entity Replacer] Replaced {} with {}",
+                    originalId, EntityType.getKey(replacement.getType()));
+            }
+            return true;
+        } catch (Exception e) {
+            System.err.println("[Entity Replacer] Error replacing base allied demon: " + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
+
     private static void transferRaidMetadataAndTracking(ServerLevel level, Entity oldEntity, Entity replacementEntity) {
         CompoundTag oldPersistentData = oldEntity.getPersistentData();
         if (!oldPersistentData.contains("RaidId")) {
@@ -432,6 +487,22 @@ public class EntityReplacerHandler {
 
             if ("kimetsunoyaibamultiplayer".equals(ns) && "nezuko".equals(path)) {
                 return ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "nezuko");
+            }
+        }
+        if (EnhancedSpawnConfig.replaceBaseAlliedDemons) {
+            String ns = entityTypeId.getNamespace();
+            String path = entityTypeId.getPath();
+            if ("kimetsunoyaiba".equals(ns) && "tamayo".equals(path)) {
+                return EntityType.getKey(ModEntities.TAMAYO.get());
+            }
+            if ("kimetsunoyaiba".equals(ns) && "yushiro".equals(path)) {
+                return EntityType.getKey(ModEntities.YUSHIRO.get());
+            }
+            if ("kimetsunoyaibamultiplayer".equals(ns) && "tamayo".equals(path)) {
+                return ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "tamayo");
+            }
+            if ("kimetsunoyaibamultiplayer".equals(ns) && "yushiro".equals(path)) {
+                return ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "yushiro");
             }
         }
 

@@ -68,8 +68,9 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
             if (SwordDisplayConfig.enabled &&
                 SwordParticleMapping.isKimetsunoyaibaSword(mainHand) &&
                 !transformedPlayer &&
-                !EntityCombatStateTracker.isInCombat(entity) &&
-                !EntityCombatStateTracker.isInSheathingTransition(entity)) {
+                (EntityCombatStateTracker.isCryAnimationActive(entity)
+                    || (!EntityCombatStateTracker.isInCombat(entity)
+                        && !EntityCombatStateTracker.isInSheathingTransition(entity)))) {
                 if (entity.tickCount % 20 == 0) {
                     Log.debug("[GeoEquipmentLayer] Hiding in-hand sword for {} (sheathed display mode)",
                         entity.getType().getDescriptionId());
@@ -83,6 +84,11 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
         // OFF HAND
         if (boneName.equals("itemOffHand") || boneName.equals("itemOffHand2") || boneName.equals("itemOffHand3")) {
             ItemStack offhand = entity.getItemBySlot(EquipmentSlot.OFFHAND);
+            if (SwordDisplayConfig.enabled
+                && SwordParticleMapping.isKimetsunoyaibaSword(offhand)
+                && EntityCombatStateTracker.isCryAnimationActive(entity)) {
+                return ItemStack.EMPTY;
+            }
             if (offhand.isEmpty()) {
                 ItemStack virtualBiokineses = BiokinesesRenderHandler.getVirtualOffhandStack(entity);
                 if (!virtualBiokineses.isEmpty()) {
@@ -207,11 +213,10 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
                 poseStack.translate(0.0f, -0.2f, -0.05f);
                 poseStack.mulPose(Axis.YP.rotationDegrees(180f));
             }
-            if (animatable instanceof PlayerTransformationAnimatable
-                && Config.transformationRenderMode
-                    == Config.TransformationRenderMode.GEO_REPLACED_ENTITY_RENDERER) {
-                applyTransformationLeftHandItemTransform(poseStack, stack);
-            }
+            // Use the same left-hand alignment handler as the GeckoLib
+            // renderer used by /transform. This is needed for every biped
+            // entity, not only PlayerTransformationAnimatable instances.
+            applyTransformationLeftHandItemTransform(poseStack, stack);
 
             if (stack.getItem() instanceof NichirinSwordKanrojiAnimated ||
                 stack.getItem() instanceof NichirinSwordLoveAnimated) {

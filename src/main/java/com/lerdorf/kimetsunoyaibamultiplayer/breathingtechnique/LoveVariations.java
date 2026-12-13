@@ -553,7 +553,7 @@ public class LoveVariations {
                 float yawStart = (float) Math.toRadians(-entity.getYRot());
 
                 vectors[0] = entity.position();
-                vectors[1] = entity.getLookAngle();
+                vectors[1] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                 vectors[2] = new Vec3(Math.sin(yawStart + Math.PI / 2.0D), 0,
                     Math.cos(yawStart + Math.PI / 2.0D)).normalize();
                 vectors[3] = vectors[2].cross(vectors[1]).normalize();
@@ -562,7 +562,7 @@ public class LoveVariations {
                     if (currentTick[0] == 38 || (currentTick[0] < 38 && currentTick[0] % 3 == 0)) {
                         float yaw = (float) Math.toRadians(-entity.getYRot());
                         vectors[0] = entity.position();
-                        vectors[1] = entity.getLookAngle();
+                        vectors[1] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                         if (vectors[1].y > 0) {
                             vectors[1] = new Vec3(vectors[1].x, 0, vectors[1].z);
                         }
@@ -762,8 +762,8 @@ public class LoveVariations {
 								// Hit all the targets in front of you forward (big sweep with knockback)
 
 								AABB hitBox = new AABB(
-										entity.position().add(entity.getLookAngle().scale(9)).add(-9, -4, -9),
-										entity.position().add(entity.getLookAngle().scale(5).add(9, 4, 9)));
+										entity.position().add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(9)).add(-9, -4, -9),
+										entity.position().add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(5).add(9, 4, 9)));
 								List<Entity> targets = entity.level().getEntities(entity, hitBox, e -> e != entity);
 
 								for (Entity target : targets) {
@@ -793,8 +793,8 @@ public class LoveVariations {
 								// Hit all the targets in front of you forward (big sweep with knockback)
 
 								AABB hitBox = new AABB(
-										entity.position().add(entity.getLookAngle().scale(9)).add(-9, -4, -9),
-										entity.position().add(entity.getLookAngle().scale(5).add(9, 4, 9)));
+										entity.position().add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(9)).add(-9, -4, -9),
+										entity.position().add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(5).add(9, 4, 9)));
 								List<Entity> targets = entity.level().getEntities(entity, hitBox, e -> e != entity);
 
 								for (Entity target : targets) {
@@ -855,7 +855,7 @@ public class LoveVariations {
 							// Jump upwards and backwards (do the backflip)
 							MovementHelper.lookAtTarget(entity);
 							MovementHelper.setVelocity(entity,
-									entity.getLookAngle().normalize().scale(-0.65).add(0, 1.5f, 0));
+									com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).normalize().scale(-0.65).add(0, 1.5f, 0));
 						} else if (currentTick[0] >= fifthFormStart && currentTick[0] - fifthFormStart < 25) {
 							// Hover and aim
 							MovementHelper.setVelocity(entity, entity.getDeltaMovement().multiply(1, 0, 1));
@@ -1035,7 +1035,7 @@ public class LoveVariations {
 
                 // Spawn love sword slashes visual effect
                 Vec3 spawnPos = entity.position().add(0, entity.getEyeHeight(), 0); // Eye level
-                Vec3 lookVec = entity.getLookAngle();
+                Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
 
                 final ServerLevel serverLevel = level instanceof ServerLevel ? (ServerLevel)level : null;
                 final String modelKey = "love";
@@ -1088,7 +1088,7 @@ public class LoveVariations {
                 		
                 		// Raycast to find collision point (block or entity)
                 		Vec3 eyePos = entity.getEyePosition();
-                		Vec3 lookAngle = entity.getLookAngle();
+                		Vec3 lookAngle = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                 		vectors[2] = eyePos.add(lookAngle.scale(range)); // Default to max range
                 		
                 		MovementHelper.lookAtTarget(entity);
@@ -1350,24 +1350,24 @@ public class LoveVariations {
             	
                 	if (currentTick[0] == 0) {
 						EnhancedLoveForms.triggerWhipAnimation(entity, "sword_to_right", 1.0);
-                		MovementHelper.setVelocity(entity, entity.getLookAngle().scale(0.9f));
+                		MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(0.9f));
                 	}
                 	else if (currentTick[0] == 10) {
 						EnhancedLoveForms.triggerWhipAnimation(entity, "sword_to_left", 1.0);
-                		MovementHelper.setVelocity(entity, entity.getLookAngle().scale(0.9f));
+                		MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(0.9f));
                 	}
                   else if (currentTick[0] == 20) {
                    		EnhancedLoveForms.triggerWhipAnimation(entity, "love_sixth_form", 1.0);
                   		level.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
                   				ModSounds.LOVE_BIG_SLASH_MEOW.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
-                  		MovementHelper.setVelocity(entity, entity.getLookAngle().scale(0.5f).add(0, 1, 0));
+                   		MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(0.5f).add(0, 1, 0));
                 		entity.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, 3));
                 	}
                 	
                 	if (currentTick[0] == 2 || currentTick[0] == 12 || currentTick[0] == 32) {
                 		// Damage the idiots in front of you
                 		if (serverLevel != null) {
-                			Vec3 centerPos = entity.getEyePosition().add(entity.getLookAngle().scale(6));
+                			Vec3 centerPos = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity).add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(6));
                 			AABB searchBox = new AABB(centerPos, centerPos).inflate(6.0);
                 			List<LivingEntity> nearby = level.getEntitiesOfClass(
                 				LivingEntity.class, searchBox,
@@ -1402,7 +1402,7 @@ public class LoveVariations {
                 	}
                 	
                 	if (currentTick[0] > 30 && currentTick[0] % 2 == 0) {
-                		Vec3 hitBoxCenter = entity.getEyePosition().add(entity.getLookAngle().scale(6));
+                 		Vec3 hitBoxCenter = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity).add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(6));
                 		AABB hitBox = new AABB(hitBoxCenter, hitBoxCenter).inflate(6.0);
                         List<Entity> targets = entity.level().getEntities(entity, hitBox, e -> e != entity);
 

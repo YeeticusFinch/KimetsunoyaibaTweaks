@@ -1,6 +1,7 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.mixin;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.BaseInosukeDemonEyesLayer;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.GeoSwordDisplayLayer;
 import net.mcreator.kimetsunoyaiba.entity.InosukeEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,5 +16,6 @@ public abstract class BaseInosukeRendererMixin {
     private void kimetsunoyaibamultiplayer$addDemonizedEyesLayer(CallbackInfo ci) {
         GeoEntityRenderer<InosukeEntity> renderer = (GeoEntityRenderer<InosukeEntity>) (Object) this;
         renderer.addRenderLayer(new BaseInosukeDemonEyesLayer(renderer));
+        renderer.addRenderLayer(new GeoSwordDisplayLayer<>(renderer));
     }
 }

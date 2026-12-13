@@ -4,6 +4,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.RuiBloodDemonArt;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.MovementHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.effects.ModEffects;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.SoundHelper;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -93,6 +95,8 @@ public class SilkRibbonEntity extends Mob {
     private static final EntityDataAccessor<Boolean> SNATCH_MODE =
         SynchedEntityData.defineId(SilkRibbonEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> CONTORTING_MODE =
+        SynchedEntityData.defineId(SilkRibbonEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> HEAVY_THREAD =
         SynchedEntityData.defineId(SilkRibbonEntity.class, EntityDataSerializers.BOOLEAN);
 
     // Synced trail so late-loading clients can still draw the ribbon.
@@ -242,6 +246,10 @@ public class SilkRibbonEntity extends Mob {
         this.entityData.set(WHIP_LENGTH_SCALE, Math.max(0.1F, scale));
     }
 
+    public void setHeavyThread(boolean heavy) {
+        this.entityData.set(HEAVY_THREAD, heavy);
+    }
+
     public void setSnatchMode(boolean snare, Vec3 offset) {
         this.snareOnDetach = snare;
         this.snatchOffset = offset == null ? Vec3.ZERO : offset;
@@ -293,6 +301,7 @@ public class SilkRibbonEntity extends Mob {
         this.entityData.define(WHIP_LENGTH_SCALE, 1.0F);
         this.entityData.define(SNATCH_MODE, false);
         this.entityData.define(CONTORTING_MODE, false);
+        this.entityData.define(HEAVY_THREAD, false);
         this.entityData.define(TRAIL, "");
     }
 
@@ -714,6 +723,18 @@ public class SilkRibbonEntity extends Mob {
 
         if (hit instanceof EntityHitResult entityHit && entityHit.getEntity() instanceof LivingEntity living) {
             LivingEntity caster = resolveCaster();
+            if (level() instanceof ServerLevel serverLevel
+                && isRuiThread() && (isWhipMode() || isSnatchMode())) {
+                SoundHelper.playAt(serverLevel, living,
+                    isSnatchMode() ? ModSounds.WEB_SNATCH_HIT.get()
+                        : (this.entityData.get(HEAVY_THREAD) ? ModSounds.HEAVY_THREAD_HIT.get()
+                            : ModSounds.THREAD_HIT.get()),
+                    net.minecraft.sounds.SoundSource.PLAYERS, 16.0D);
+                if (isSnatchMode() && caster != null) {
+                    SoundHelper.playAt(serverLevel, caster, ModSounds.WEB_SNATCH_HIT.get(),
+                        net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
+                }
+            }
             if (cocoonOnHit) {
                 DissolutionCocoonEntity.tryCapture(living, caster);
             }

@@ -8,6 +8,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.SkullModelBase;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.ModelPart.Cube;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.SkullBlockRenderer;
@@ -115,17 +116,27 @@ public final class PlayerTransformationArmorLayer
         if (modelPart == null) {
             return;
         }
+        if (modelPart.cubes.isEmpty()) {
+            return;
+        }
 
         poseStack.pushPose();
         poseStack.scale(-1.0F, -1.0F, 1.0F);
-        prepModelPartForRender(poseStack, bone, modelPart);
 
         if (model instanceof GeoArmorRenderer<?> geoArmorRenderer) {
+            prepModelPartForRender(poseStack, bone, modelPart);
+            // getHumanoidArmorModel also prepares most GeckoLib armor
+            // renderers, but the normal ItemArmorGeoLayer explicitly does
+            // this here as well. This supplies the real player and the
+            // current base model to GeoArmorRenderer before renderToBuffer.
+            // Without it, the renderer has no current stack/slot and either
+            // renders nothing or leaves stale bone visibility behind.
             geoArmorRenderer.prepForRender(player, armor, slot, model);
             geoArmorRenderer.applyBoneVisibilityByPart(slot, modelPart, model);
             geoArmorRenderer.renderToBuffer(
                 poseStack, null, packedLight, packedOverlay, 1, 1, 1, 1);
         } else if (armor.getItem() instanceof ArmorItem) {
+            prepModelPartForRender(poseStack, bone, modelPart);
             renderVanillaArmorPiece(poseStack, player, armor, slot, modelPart,
                 bufferSource, partialTick, packedLight, packedOverlay);
         }
@@ -254,15 +265,23 @@ public final class PlayerTransformationArmorLayer
                                         ModelPart sourcePart) {
         GeoCube geoCube = bone.getCubes().isEmpty()
             ? null : bone.getCubes().get(0);
+        Cube armorCube = sourcePart.cubes.isEmpty()
+            ? null : sourcePart.cubes.get(0);
         double geoX = geoCube == null ? 1 : geoCube.size().x();
         double geoY = geoCube == null ? 1 : geoCube.size().y();
         double geoZ = geoCube == null ? 1 : geoCube.size().z();
-        // ModelPart.cubes is private in the project mappings. GeckoLib's
-        // built-in armor layer accesses it through its own access transformer;
-        // keep this wrapper mapping-independent and use the native scale.
-        float scaleX = 1.0F;
-        float scaleY = 1.0F;
-        float scaleZ = 1.0F;
+        double armorX = armorCube == null
+            ? geoX : Math.abs(armorCube.maxX - armorCube.minX);
+        double armorY = armorCube == null
+            ? geoY : Math.abs(armorCube.maxY - armorCube.minY);
+        double armorZ = armorCube == null
+            ? geoZ : Math.abs(armorCube.maxZ - armorCube.minZ);
+        float scaleX = geoCube == null || armorX == 0 ? 1.0F
+            : (float) (geoX / armorX);
+        float scaleY = geoCube == null || armorY == 0 ? 1.0F
+            : (float) (geoY / armorY);
+        float scaleZ = geoCube == null || armorZ == 0 ? 1.0F
+            : (float) (geoZ / armorZ);
 
         sourcePart.setPos(
             -(bone.getPivotX() - ((bone.getPivotX() * scaleX) - bone.getPivotX()) / scaleX),

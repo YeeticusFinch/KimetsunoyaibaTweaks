@@ -181,7 +181,9 @@ public abstract class BreathingSwordItem extends SwordItem {
             if (!player.getCooldowns().isOnCooldown(this)) {
                 // Execute variation effect ONLY on server
                 if (!level.isClientSide) {
-                    variation.getEffect().execute(player, level, form.getFormId());
+                    if (!variation.execute(player, level, form.getFormId())) {
+                        return InteractionResultHolder.fail(stack);
+                    }
                     BreathingFormAnnouncementHelper.announceCustomForm(
                         player, variation.getDisplayName(), technique.getTechniqueColor());
                     // Apply Vermilion Eye cooldown reduction if active (40% faster cooldowns)
@@ -225,7 +227,9 @@ public abstract class BreathingSwordItem extends SwordItem {
             if (!player.getCooldowns().isOnCooldown(this)) {
                 // Execute the form effect ONLY on server
                 if (!level.isClientSide) {
-                    form.execute(player, level);
+                    if (!form.execute(player, level)) {
+                        return InteractionResultHolder.fail(stack);
+                    }
                     BreathingFormAnnouncementHelper.announceCustomForm(
                         player, form.getDisplayName(), technique.getTechniqueColor());
                     // Apply Vermilion Eye cooldown reduction if active (40% faster cooldowns)

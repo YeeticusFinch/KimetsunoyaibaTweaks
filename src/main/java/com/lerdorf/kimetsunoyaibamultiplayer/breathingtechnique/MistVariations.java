@@ -277,7 +277,7 @@ public class MistVariations {
                      fadeTickCounter[0]++;
 
                      if (fadeTickCounter[0] < 15) { // Launch upwards
-                    	 if (fadeTickCounter[0] == 0) MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity).scale(-0.3f).add(0, 0.7f, 0));
+                     	 if (fadeTickCounter[0] == 0) MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(-0.3f).add(0, 0.7f, 0));
                      }
                      else {
                     	 if (fadeTickCounter[0] % attackInterval == 1) {

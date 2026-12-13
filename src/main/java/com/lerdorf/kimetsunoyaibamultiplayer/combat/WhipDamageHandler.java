@@ -125,7 +125,8 @@ public class WhipDamageHandler {
 
         int damagedCount = 0;
         Vec3 attackerPos = attacker.position().add(0, attacker.getBbHeight() / 2, 0);
-        Vec3 attackerLook = attacker.getLookAngle();
+        Vec3 attackerLook = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .lookDirection(attacker);
 
         for (LivingEntity target : targets) {
             Vec3 targetPos = target.position().add(0, target.getBbHeight() / 2, 0);

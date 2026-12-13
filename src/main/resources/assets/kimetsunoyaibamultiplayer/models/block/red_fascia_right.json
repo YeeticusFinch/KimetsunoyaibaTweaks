@@ -1,0 +1,8 @@
+{
+  "parent": "kimetsunoyaibamultiplayer:block/red_fascia",
+  "textures": {
+    "0": "kimetsunoyaibamultiplayer:block/red_fascia_right",
+    "particle": "kimetsunoyaibamultiplayer:block/red_fascia_right"
+  },
+  "render_type": "cutout"
+}

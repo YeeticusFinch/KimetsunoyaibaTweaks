@@ -90,7 +90,8 @@ public class KanrojiSwordAttackHandler {
 
         // Determine attack box based on attacker's look direction
         Vec3 attackerPos = attacker.position().add(0, attacker.getEyeHeight(), 0);
-        Vec3 lookVec = attacker.getLookAngle().normalize();
+        Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .lookDirection(attacker).normalize();
         Vec3 frontPos = attackerPos.add(lookVec.scale(boxSize / 1.5f));
 
         AABB attackBox = new AABB(

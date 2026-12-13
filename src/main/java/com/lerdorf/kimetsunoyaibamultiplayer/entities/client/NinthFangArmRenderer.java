@@ -3,6 +3,9 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities.client;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.NinthFangArmEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedBreathingConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.BiokinesesArmRenderer;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
+import com.lerdorf.kimetsunoyaibamultiplayer.items.SlayerUniform2ArmorItem;
+import com.lerdorf.kimetsunoyaibamultiplayer.items.SlayerUniformArmorItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -18,8 +21,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.client.ForgeHooksClient;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -82,7 +89,10 @@ public final class NinthFangArmRenderer extends EntityRenderer<NinthFangArmEntit
                 EnhancedBreathingConfig.ninthFangOffsetZ - 0.24D);
         }
         Vec3 end = start.add(networkEnd.subtract(networkStart));
-        List<Vec3> path = buildPath(entity, partialTick, start, end);
+        Vec3 gravityUp = owner == null
+            ? new Vec3(0.0D, 1.0D, 0.0D)
+            : GravityDirectionHelper.localToWorld(owner, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        List<Vec3> path = buildPath(entity, partialTick, start, end, gravityUp);
         if (path.size() < 2) {
             return;
         }
@@ -95,13 +105,14 @@ public final class NinthFangArmRenderer extends EntityRenderer<NinthFangArmEntit
         Matrix4f matrix = poseStack.last().pose();
         Matrix3f normal = poseStack.last().normal();
         boolean playerTexture = owner instanceof AbstractClientPlayer;
-        renderTube(path, entity.getWidth(), matrix, normal, consumer,
+        renderTube(path, gravityUp, entity.getWidth(), matrix, normal, consumer,
             1.0F, packedLight, false);
         if (playerTexture) {
             // Player models render the base arm and its sleeve layer together.
-            renderTube(path, entity.getWidth(), matrix, normal, consumer,
+            renderTube(path, gravityUp, entity.getWidth(), matrix, normal, consumer,
                 1.0F, packedLight, true);
         }
+        renderArmorArm(owner, path, start, matrix, normal, buffers, packedLight, entity);
 
         if (!entity.getHeldItem().isEmpty()) {
             Vec3 tip = path.get(path.size() - 1);
@@ -109,7 +120,7 @@ public final class NinthFangArmRenderer extends EntityRenderer<NinthFangArmEntit
             Vec3 direction = tip.subtract(previous).normalize();
             poseStack.pushPose();
             poseStack.translate(tip.x, tip.y, tip.z);
-            poseStack.mulPose(rotationBetween(new Vec3(0, 0, 1), direction));
+            poseStack.mulPose(rotationForGravity(direction, gravityUp));
             poseStack.translate(
                 EnhancedBreathingConfig.ninthFangItemTranslateX,
                 EnhancedBreathingConfig.ninthFangItemTranslateY,
@@ -133,6 +144,61 @@ public final class NinthFangArmRenderer extends EntityRenderer<NinthFangArmEntit
         poseStack.popPose();
     }
 
+    private static void renderArmorArm(LivingEntity owner, List<Vec3> path, Vec3 start,
+                                       Matrix4f matrix, Matrix3f normal,
+                                       MultiBufferSource buffers, int packedLight,
+                                       NinthFangArmEntity entity) {
+        if (!EnhancedBreathingConfig.ninthFangRenderArmorArm || owner == null) {
+            return;
+        }
+        ItemStack chest = owner.getItemBySlot(EquipmentSlot.CHEST);
+        if (!(chest.getItem() instanceof ArmorItem armorItem)) {
+            return;
+        }
+
+        String textureName;
+        if (armorItem instanceof SlayerUniform2ArmorItem uniform) {
+            textureName = uniform.getChestTexturePath();
+        } else if (armorItem instanceof SlayerUniformArmorItem uniform) {
+            textureName = uniform.getChestTexturePath();
+        } else {
+            String material = armorItem.getMaterial().getName();
+            String domain = "minecraft";
+            String pathPart = material;
+            String[] split = material.split(":", 2);
+            if (split.length > 1) {
+                domain = split[0];
+                pathPart = split[1];
+            }
+            textureName = String.format("%s:textures/models/armor/%s_layer_1.png",
+                domain, pathPart);
+        }
+        if (!textureName.contains(":")) {
+            textureName = "kimetsunoyaibamultiplayer:" + textureName;
+        }
+        ResourceLocation texture = new ResourceLocation(
+            ForgeHooksClient.getArmorTexture(owner, chest, textureName, EquipmentSlot.CHEST, ""));
+        VertexConsumer armorConsumer = buffers.getBuffer(RenderType.armorCutoutNoCull(texture));
+
+        List<Vec3> armorPath = new ArrayList<>(path.size());
+        Vec3 offset = new Vec3(
+            EnhancedBreathingConfig.ninthFangArmorOffsetX,
+            EnhancedBreathingConfig.ninthFangArmorOffsetY,
+            EnhancedBreathingConfig.ninthFangArmorOffsetZ);
+        double scale = EnhancedBreathingConfig.ninthFangArmorScale;
+        for (Vec3 point : path) {
+            armorPath.add(start.add(point.subtract(start).scale(scale)).add(offset));
+        }
+        renderTube(armorPath, gravityUp(owner), entity.getWidth(), matrix, normal, armorConsumer,
+            1.0F, packedLight, false);
+    }
+
+    private static Vec3 gravityUp(LivingEntity owner) {
+        return owner == null
+            ? new Vec3(0.0D, 1.0D, 0.0D)
+            : GravityDirectionHelper.localToWorld(owner, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+    }
+
     private ResourceLocation texture(NinthFangArmEntity entity) {
         LivingEntity owner = entity.getOwner();
         if (owner instanceof AbstractClientPlayer player) {
@@ -147,14 +213,14 @@ public final class NinthFangArmRenderer extends EntityRenderer<NinthFangArmEntit
     }
 
     private static List<Vec3> buildPath(NinthFangArmEntity entity, float partialTick,
-                                        Vec3 start, Vec3 end) {
+                                        Vec3 start, Vec3 end, Vec3 gravityUp) {
         int segments = Mth.clamp(entity.getSegments(), 3, 8);
         Vec3 forward = end.subtract(start);
         if (forward.lengthSqr() < 1.0E-6D) {
             return List.of(start, end);
         }
         forward = forward.normalize();
-        Vec3 side = forward.cross(new Vec3(0, 1, 0));
+        Vec3 side = forward.cross(gravityUp);
         if (side.lengthSqr() < 1.0E-6D) {
             side = forward.cross(new Vec3(1, 0, 0));
         }
@@ -187,7 +253,7 @@ public final class NinthFangArmRenderer extends EntityRenderer<NinthFangArmEntit
         return 1.0D - 4.0D * Math.abs(fraction - 0.5D);
     }
 
-    private static void renderTube(List<Vec3> path, float width, Matrix4f matrix,
+    private static void renderTube(List<Vec3> path, Vec3 gravityUp, float width, Matrix4f matrix,
                                    Matrix3f normal, VertexConsumer buffer, float alpha,
                                    int packedLight, boolean overlay) {
         float radius = Math.max(0.025F, width * 0.5F);
@@ -195,7 +261,7 @@ public final class NinthFangArmRenderer extends EntityRenderer<NinthFangArmEntit
             Vec3 a = path.get(i);
             Vec3 b = path.get(i + 1);
             Vec3 direction = b.subtract(a).normalize();
-            Vec3 side = direction.cross(Math.abs(direction.y) < 0.9 ? new Vec3(0, 1, 0)
+            Vec3 side = direction.cross(Math.abs(direction.dot(gravityUp)) < 0.9 ? gravityUp
                 : new Vec3(1, 0, 0)).normalize();
             Vec3 other = direction.cross(side).normalize();
             Vec3[] corners = corners(a, side, other, radius);
@@ -266,5 +332,22 @@ public final class NinthFangArmRenderer extends EntityRenderer<NinthFangArmEntit
             return new Quaternionf().rotateY((float) Math.PI);
         }
         return new Quaternionf().rotationTo(source, target);
+    }
+
+    private static Quaternionf rotationForGravity(Vec3 forward, Vec3 gravityUp) {
+        Vec3 up = gravityUp.subtract(forward.scale(gravityUp.dot(forward)));
+        if (up.lengthSqr() < 1.0E-6D) {
+            up = Math.abs(forward.y) < 0.9D
+                ? new Vec3(0.0D, 1.0D, 0.0D)
+                : new Vec3(1.0D, 0.0D, 0.0D);
+            up = up.subtract(forward.scale(up.dot(forward)));
+        }
+        up = up.normalize();
+        Vec3 right = up.cross(forward).normalize();
+        up = forward.cross(right).normalize();
+        return new Quaternionf().setFromNormalized(new Matrix3f(
+            (float) right.x, (float) right.y, (float) right.z,
+            (float) up.x, (float) up.y, (float) up.z,
+            (float) forward.x, (float) forward.y, (float) forward.z));
     }
 }

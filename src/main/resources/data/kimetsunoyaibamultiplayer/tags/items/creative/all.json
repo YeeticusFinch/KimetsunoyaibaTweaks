@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "#kimetsunoyaibamultiplayer:creative/breathing_styles",
+    "#kimetsunoyaibamultiplayer:creative/blood_demon_arts",
+    "#kimetsunoyaibamultiplayer:creative/equipment",
+    "#kimetsunoyaibamultiplayer:creative/blocks",
+    "#kimetsunoyaibamultiplayer:creative/entities",
+    "#kimetsunoyaibamultiplayer:creative/demon_alchemy",
+    "#kimetsunoyaibamultiplayer:creative/medicine",
+    "#kimetsunoyaibamultiplayer:creative/miscellaneous"
+  ]
+}

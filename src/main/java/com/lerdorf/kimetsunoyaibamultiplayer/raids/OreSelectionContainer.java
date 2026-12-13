@@ -40,6 +40,19 @@ public class OreSelectionContainer extends SimpleContainer {
         return removed;
     }
 
+    /**
+     * Select an ore directly from a menu click. This is used for click types
+     * such as shift-click and right-click that can otherwise bypass the normal
+     * slot removal path and move the ore into the player's inventory.
+     */
+    public ItemStack selectItem(int slot) {
+        ItemStack stack = getItem(slot);
+        if (stack.isEmpty() || !(stack.getItem() instanceof NichirinOreItem)) {
+            return ItemStack.EMPTY;
+        }
+        return removeItemNoUpdate(slot);
+    }
+
     @Override
     public boolean canPlaceItem(int slot, ItemStack stack) {
         return false;

@@ -2,6 +2,7 @@ package com.lerdorf.kimetsunoyaibamultiplayer.events;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.Log;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.CustomProgressionConfig;
+import com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedBreathingConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.TrainingSwordHelper;
 import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.AdvancementProgress;
@@ -450,7 +451,11 @@ public class DemonSlayerInitiationHandler {
             }
 
             // Get the nichirinsword item from the base mod
-            Item nichirinsword = ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(NICHIRINSWORD));
+            Item nichirinsword = EnhancedBreathingConfig.enhancedThunderBreathing
+                ? (java.util.concurrent.ThreadLocalRandom.current().nextInt(100) < 40
+                    ? com.lerdorf.kimetsunoyaibamultiplayer.items.ModItems.NICHIRINSWORD_THUNDER_BLUE.get()
+                    : com.lerdorf.kimetsunoyaibamultiplayer.items.ModItems.NICHIRINSWORD_THUNDER.get())
+                : ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(NICHIRINSWORD));
             if (nichirinsword == null) {
                 System.err.println("[KnY-MP Progression] Could not find nichirinsword item (" + NICHIRINSWORD + ") to grant training sword");
                 return;

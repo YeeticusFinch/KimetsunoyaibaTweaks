@@ -6,6 +6,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.config.SwordDisplayConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BreathingSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.SwordParticleMapping;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.InosukeEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.ZenitsuEntity;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -34,6 +36,9 @@ public class EntityCombatStateTracker {
 
     // Combat cooldown in ticks (10 seconds = 200 ticks, only counts when game is running)
     private static final int COMBAT_COOLDOWN_TICKS = 200;
+    // Inosuke returns both swords to his hips sooner than generic mobs.
+    private static final int INOSUKE_SHEATH_DELAY_TICKS = 80;
+    private static final int ZENITSU_SHEATH_DELAY_TICKS = 100;
     // Demon slayers should keep sword drawn briefly after combat ends.
     private static final int DEMON_SLAYER_SHEATH_DELAY_TICKS = 80;
     // Freshly spawned demon slayers wait briefly before first auto-sheath.
@@ -58,6 +63,13 @@ public class EntityCombatStateTracker {
         boolean activelyFighting = false;
         int currentTick = entity.tickCount;
 
+        // Quest/dialogue crying is explicitly non-combat. Return before the
+        // generic recent-damage and animation checks can draw the sword.
+        if (entity instanceof BreathingSlayerEntity breathingEntity
+            && "cry".equals(breathingEntity.getCurrentAnimation())) {
+            return false;
+        }
+
         // Check active target for Mob entities (ensure it's alive and not removed)
         if (entity instanceof Mob mob) {
             LivingEntity target = mob.getTarget();
@@ -81,6 +93,7 @@ public class EntityCombatStateTracker {
             String currentAnimation = breathingEntity.getCurrentAnimation();
             boolean isDrawSheathAnim = currentAnimation != null &&
                 (currentAnimation.startsWith("draw_") || currentAnimation.startsWith("sheath_"));
+            boolean isNonCombatAnimation = "cry".equals(currentAnimation);
             boolean hasCombatTarget = false;
             if (entity instanceof Mob mob) {
                 LivingEntity target = mob.getTarget();
@@ -89,7 +102,7 @@ public class EntityCombatStateTracker {
 
             // Do not treat draw/sheath transition animations as combat.
             // Also require an active combat target for breathing-form cooldown to keep combat active.
-            if ((!isDrawSheathAnim && breathingEntity.getAnimationTicks() > 0) ||
+            if ((!isDrawSheathAnim && !isNonCombatAnimation && breathingEntity.getAnimationTicks() > 0) ||
                 (hasCombatTarget && breathingEntity.isBreathingFormOnCooldown())) {
                 //Log.debug("EntityCombatStateTracker: {} is breathing/animating, in combat",
                 //    entity.getType().getDescriptionId());
@@ -120,6 +133,22 @@ public class EntityCombatStateTracker {
             return currentTick < DEMON_SLAYER_INITIAL_DRAW_TICKS;
         }
 
+        if (entity instanceof InosukeEntity) {
+            Integer lastCombat = lastCombatTick.get(entity);
+            if (lastCombat != null) {
+                return currentTick - lastCombat < INOSUKE_SHEATH_DELAY_TICKS;
+            }
+            return false;
+        }
+
+        if (entity instanceof ZenitsuEntity) {
+            Integer lastCombat = lastCombatTick.get(entity);
+            if (lastCombat != null) {
+                return currentTick - lastCombat < ZENITSU_SHEATH_DELAY_TICKS;
+            }
+            return false;
+        }
+
         // Other breathing slayers should sheath responsively when combat ends.
         // Skip extended cooldown for these entities.
         if (entity instanceof BreathingSlayerEntity) {
@@ -142,11 +171,31 @@ public class EntityCombatStateTracker {
     }
 
     /**
+     * Crying is a dialogue animation, not a sheath transition.  Keep this
+     * separate from isInCombat() because render layers also need to override a
+     * transition that may have been started by the entity's previous combat
+     * state.
+     */
+    public static boolean isCryAnimationActive(LivingEntity entity) {
+        return entity instanceof BreathingSlayerEntity breathingEntity
+            && "cry".equals(breathingEntity.getCurrentAnimation());
+    }
+
+    /**
      * Update combat state for an entity (called during rendering).
      * Detects state transitions and triggers appropriate effects.
      */
     public static void updateCombatState(LivingEntity entity) {
         if (entity == null) return;
+
+        // Do not start a normal sheath animation for crying.  That animation
+        // would overwrite the synced "cry" animation and keep the sword in
+        // the hand during the dialogue scene.
+        if (isCryAnimationActive(entity)) {
+            combatStates.put(entity, false);
+            sheathingUntilTick.remove(entity);
+            return;
+        }
 
         boolean inCombat = isInCombat(entity);
         Boolean previousState = combatStates.get(entity);
@@ -223,17 +272,60 @@ public class EntityCombatStateTracker {
                 spawnSheathDisappearParticles(entity);
             }
 
-            // DRAW ANIMATION: Trigger when entity enters combat
-            DrawSheathAnimationHelper.playDrawAnimation(entity, position, isLeft, mainHand);
+            // A Gecko entity has one animation controller. Use one combined
+            // animation for Inosuke instead of letting the offhand call replace
+            // the mainhand call immediately afterward.
+            SwordDisplayConfig.SwordDisplayPosition offhandPosition =
+                getInosukeOffhandPosition(entity, position);
+            if (offhandPosition != null && offhandPosition == position) {
+                ((InosukeEntity) entity).playGeckoAnimation(
+                    position == SwordDisplayConfig.SwordDisplayPosition.BACK
+                        ? "draw_back_dual" : "draw_hip_dual", 5);
+            } else {
+                DrawSheathAnimationHelper.playDrawAnimation(
+                    entity, position, isLeft, true, mainHand, false);
+            }
+            if (offhandPosition != null && offhandPosition != position) {
+                DrawSheathAnimationHelper.playDrawAnimation(
+                    entity, offhandPosition, false, false,
+                    entity.getItemBySlot(EquipmentSlot.OFFHAND), true);
+            }
         } else {
             // Exiting combat: sheath sword
-            // SHEATH ANIMATION: Trigger when entity exits combat (reverse draw)
-            DrawSheathAnimationHelper.playSheathAnimation(entity, position, isLeft);
+            // SHEATH ANIMATION: Trigger when entity exits combat
+            SwordDisplayConfig.SwordDisplayPosition offhandPosition =
+                getInosukeOffhandPosition(entity, position);
+            if (offhandPosition != null && offhandPosition == position) {
+                ((InosukeEntity) entity).playGeckoAnimation(
+                    position == SwordDisplayConfig.SwordDisplayPosition.BACK
+                        ? "sheath_back_dual" : "sheath_hip_dual", 10);
+            } else {
+                DrawSheathAnimationHelper.playSheathAnimation(
+                    entity, position, isLeft, true, false);
+            }
+            if (offhandPosition != null && offhandPosition != position) {
+                DrawSheathAnimationHelper.playSheathAnimation(
+                    entity, offhandPosition, false, false, true);
+            }
             sheathingUntilTick.put(entity, entity.tickCount + ENTITY_SHEATH_ANIMATION_TICKS);
             Log.debugEvery("sheath-start:" + entity.getStringUUID(), 500,
                 "[EntityCombatStateTracker] Sheathing transition started for {}: tickNow={}, untilTick={}",
                 entity.getType().getDescriptionId(), entity.tickCount, entity.tickCount + ENTITY_SHEATH_ANIMATION_TICKS);
         }
+    }
+
+    private static SwordDisplayConfig.SwordDisplayPosition getInosukeOffhandPosition(
+        LivingEntity entity, SwordDisplayConfig.SwordDisplayPosition fallback) {
+        if (!(entity instanceof InosukeEntity)
+            || !SwordParticleMapping.isKimetsunoyaibaSword(
+                entity.getItemBySlot(EquipmentSlot.OFFHAND))) {
+            return null;
+        }
+        ItemStack offhand = entity.getItemBySlot(EquipmentSlot.OFFHAND);
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(offhand.getItem());
+        SwordDisplayConfig.SwordDisplayPosition position =
+            SwordDisplayConfig.getPositionForSword(itemId.toString());
+        return position == null ? fallback : position;
     }
 
     /**
@@ -242,6 +334,9 @@ public class EntityCombatStateTracker {
      */
     public static boolean isInSheathingTransition(LivingEntity entity) {
         if (entity == null) return false;
+        if (isCryAnimationActive(entity)) {
+            return false;
+        }
         Integer until = sheathingUntilTick.get(entity);
         if (until == null) {
             return false;

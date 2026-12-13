@@ -27,48 +27,9 @@ public final class MeditationPromptHandler {
 
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || event.player.level().isClientSide()) {
-            return;
-        }
-        if (!CustomProgressionConfig.isCustomProgressionEnabled()) {
-            return;
-        }
-        if (!(event.player instanceof ServerPlayer player)) {
-            return;
-        }
-
-        long gameTime = player.level().getGameTime();
-        if (gameTime > player.getPersistentData().getLong(PROMPT_PENDING_UNTIL_KEY)) {
-            player.getPersistentData().putLong(PROMPT_PENDING_UNTIL_KEY, 0L);
-        }
-
-        if (!(player.getVehicle() instanceof CushionSeatEntity)) {
-            player.getPersistentData().putInt(SIT_TICKS_KEY, 0);
-            player.getPersistentData().putBoolean(PROMPT_SHOWN_THIS_SEAT_KEY, false);
-            clearPendingPrompt(player);
-            return;
-        }
-
-        int sitTicks = player.getPersistentData().getInt(SIT_TICKS_KEY) + 1;
-        player.getPersistentData().putInt(SIT_TICKS_KEY, sitTicks);
-
-        if (sitTicks < REQUIRED_SIT_TICKS) {
-            return;
-        }
-        if (player.getPersistentData().getBoolean(PROMPT_SHOWN_THIS_SEAT_KEY)) {
-            return;
-        }
-        if (player.getPersistentData().getLong(PROMPT_COOLDOWN_UNTIL_KEY) > gameTime) {
-            return;
-        }
-        if (hasPendingPrompt(player)) {
-            return;
-        }
-
-        player.getPersistentData().putLong(PROMPT_PENDING_UNTIL_KEY, gameTime + PROMPT_EXPIRY_TICKS);
-        player.getPersistentData().putLong(PROMPT_COOLDOWN_UNTIL_KEY, gameTime + PROMPT_COOLDOWN_TICKS);
-        player.getPersistentData().putBoolean(PROMPT_SHOWN_THIS_SEAT_KEY, true);
-        sendPrompt(player);
+        // Meditation is now initiated client-side by holding the use key while
+        // looking at a cushion. The old delayed chat prompt is intentionally
+        // disabled.
     }
 
     public static boolean hasPendingPrompt(ServerPlayer player) {

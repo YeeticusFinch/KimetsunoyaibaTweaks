@@ -6,6 +6,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.particles.BonePositionTracker;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.AfterImageEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.CrowEnhancementHandler;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.BreathingSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordZenitsu;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordZenitsuFullPotential;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking;
@@ -108,12 +109,28 @@ public final class ThunderBreathingForms {
     }
 
     public static BreathingTechnique createZenitsuBreathing() {
+        return createZenitsuBreathing(2);
+    }
+
+    /**
+     * Progression-specific Zenitsu technique:
+     * level 1 = First Form, Sixfold, Eightfold;
+     * level 2 adds Godspeed; level 3 adds Flaming Thunder God.
+     */
+    public static BreathingTechnique createZenitsuBreathing(int progressionLevel) {
         List<BreathingForm> forms = new ArrayList<>();
         forms.add(firstForm(LightningVariant.NORMAL));
         forms.add(zenitsuChainForm(SIXFOLD_FORM_ID, false));
         forms.add(zenitsuChainForm(EIGHTFOLD_FORM_ID, true));
-        forms.add(godspeedForm());
-        forms.add(baseThunderForm(307, LightningVariant.NORMAL));
+        if (progressionLevel >= 2) {
+            forms.add(godspeedForm());
+        }
+        if (progressionLevel >= 3) {
+            BaseKnYForms.BaseForm seventh = BaseKnYForms.forms.get(307);
+            if (seventh != null) {
+                forms.add(seventhForm(seventh, LightningVariant.NORMAL));
+            }
+        }
         return thunderTechnique(forms);
     }
 
@@ -329,12 +346,12 @@ public final class ThunderBreathingForms {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
-
+        MovementHelper.lookAtTarget(entity);
         final Vec3 startLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.position(entity);
         final Vec3 startWorld = firstFormStartPoint(entity);
         final Vec3[] targetLocal = {null};
         final Vec3[] targetWorld = {null};
-        final boolean originalNoGravity = entity.isNoGravity();
+        final boolean originalNoGravity = false;
         final int[] currentTick = {0};
 
         playThunderSound(serverLevel, entity, ModSounds.THUNDER_CHARGEUP.get(), 16.0D);
@@ -350,15 +367,16 @@ public final class ThunderBreathingForms {
                 repeatIai1DuringCharge(entity, tick, 20);
                 MovementHelper.setVelocity(entity, Vec3.ZERO);
                 entity.setSprinting(false);
-                if (!(entity instanceof Player)) {
-                    MovementHelper.lookAtTarget(entity);
-                }
+                //if (!(entity instanceof Player)) {
+                    MovementHelper.lookAtTarget(entity); // no need for the player check, that already happens in lookAtTarget() function
+                //}
                 return;
             }
 
             if (tick == 20) {
                 targetWorld[0] = raycastTarget(serverLevel, entity, FIRST_FORM_RANGE);
                 targetLocal[0] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.local(targetWorld[0]);
+                MovementHelper.lookAtTarget(entity);
                 return;
             }
 
@@ -366,8 +384,7 @@ public final class ThunderBreathingForms {
                 if (tick == 21) {
                     playEntityAnimation(entity, "sword_to_right");
                     playThunderSound(serverLevel, entity, ModSounds.THUNDERCLAP.get(), 30.0D);
-                    syncLightning(serverLevel, entity, true, true,
-                        new Vec3[] {startWorld, entity.position()}, lightningVariant);
+                    syncLightning(serverLevel, entity, true, true, new Vec3[] {startWorld, entity.position()}, lightningVariant);
                 }
 
                 if (tick < 25) {
@@ -388,15 +405,13 @@ public final class ThunderBreathingForms {
                 }
 
                 if (tick > 21 && tick < 25) {
-                    syncLightning(serverLevel, entity, true, false,
-                        new Vec3[] {startWorld, entity.position()}, lightningVariant);
+                    syncLightning(serverLevel, entity, true, false, new Vec3[] {startWorld, entity.position()}, lightningVariant);
                 }
             }
         }, 1, 37);
 
         AbilityScheduler.scheduleOnce(entity, () -> {
-            syncLightning(serverLevel, entity, false, false,
-                new Vec3[] {startWorld, entity.position()}, lightningVariant);
+            syncLightning(serverLevel, entity, false, false, new Vec3[] {startWorld, entity.position()}, lightningVariant);
             MovementHelper.setVelocity(entity, Vec3.ZERO);
             entity.setNoGravity(originalNoGravity);
             GuardStateHelper.clearGuardState(entity);
@@ -413,6 +428,9 @@ public final class ThunderBreathingForms {
 
         final Vec3 start = entity.position();
         final Vec3 targetPosition = raycastTarget(serverLevel, entity, SECOND_FORM_RANGE);
+        final Vec3 dashVelocityLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .local(targetPosition).subtract(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                .position(entity)).scale(0.2D);
         final LivingEntity target = findTrajectoryTarget(serverLevel, entity, start, targetPosition, 10.0D);
         final boolean originalNoGravity = false;
         final float originalStepHeight = 0.6F;
@@ -428,12 +446,13 @@ public final class ThunderBreathingForms {
         if (target != null) {
             addImmovable(target, 30);
         }
+        MovementHelper.lookAtTarget(entity);
 
         AbilityScheduler.scheduleRepeating(entity, () -> {
             int tick = elapsed[0]++;
             if (tick < 5) {
                 entity.setSprinting(true);
-                MovementHelper.setVelocity(entity, targetPosition.subtract(start).scale(0.2D));
+                MovementHelper.setVelocity(entity, dashVelocityLocal);
                 return;
             }
 
@@ -455,10 +474,13 @@ public final class ThunderBreathingForms {
 
             if (target != null && tick == 20) {
                 GuardStateHelper.setAttackState(entity, THUNDER_FORM_DAMAGE);
-                Damager.hurt(entity, target, THUNDER_FORM_DAMAGE);
+                boolean hit = Damager.hurt(entity, target, THUNDER_FORM_DAMAGE);
                 GuardStateHelper.clearAttackFlag(entity);
+                if (hit) {
+                    playThunderSound(serverLevel, entity, ModSounds.RICE_SPIRIT_SLASH.get(), 30.0D);
+                }
                 playThunderSound(serverLevel, target, ModSounds.RICE_SPIRIT_ELECTRIC_DAMAGE.get(), 20.0D);
-                Vec3 center = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+                Vec3 center = gravityBodyPoint(target, target.getBbHeight() * 0.5D);
                 spawnZenitsuImpact(serverLevel, center);
                 serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, center.x, center.y, center.z,
                     1, 0.0D, 0.0D, 0.0D, 0.0D);
@@ -466,7 +488,7 @@ public final class ThunderBreathingForms {
 
             if (target != null && tick == 30) {
                 removeImmovable(target);
-                spawnZenitsuImpact(serverLevel, target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D));
+                spawnZenitsuImpact(serverLevel, gravityBodyPoint(target, target.getBbHeight() * 0.5D));
                 final UUID knockbackSparkId = UUID.randomUUID();
                 final Vec3 knockbackSparkStart = target.position();
                 syncLightningSpark(serverLevel, knockbackSparkId, true, true, knockbackSparkStart,
@@ -486,11 +508,10 @@ public final class ThunderBreathingForms {
                             target.position(), lightningSecondary(lightningVariant), 0.2F, 15, false, Vec3.ZERO);
                     }
                 }, 1, 16);
-                Vec3 knockback = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
-                    com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity))
-                    .normalize().scale(1.5D * SECOND_FORM_KNOCKBACK_MULTIPLIER);
-                target.setDeltaMovement(knockback.x, 0.75D * SECOND_FORM_KNOCKBACK_MULTIPLIER, knockback.z);
-                target.hurtMarked = true;
+                Vec3 knockbackLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                    .look(entity).normalize().scale(1.5D * SECOND_FORM_KNOCKBACK_MULTIPLIER)
+                    .add(0.0D, 0.75D * SECOND_FORM_KNOCKBACK_MULTIPLIER, 0.0D);
+                MovementHelper.setVelocity(target, knockbackLocal);
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 4, false, false, false));
                 playThunderSound(serverLevel, target, ModSounds.RICE_SPIRIT_KNOCKBACK.get(), 20.0D);
             }
@@ -674,13 +695,14 @@ public final class ThunderBreathingForms {
                         Vec3 push = target[0].position().subtract(entity.position());
                         if (push.lengthSqr() < 1.0E-6D) {
                             push = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
-                                com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity));
+                                com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity));
                         }
                         push = push.normalize().scale(0.3D);
-                        target[0].setDeltaMovement(push.x, 0.15D, push.z);
-                        target[0].hurtMarked = true;
+                        MovementHelper.setVelocity(target[0],
+                            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                                .local(push).add(0.0D, 0.15D, 0.0D));
                         spawnZenitsuImpact(serverLevel,
-                            target[0].position().add(0.0D, target[0].getBbHeight() * 0.5D, 0.0D));
+                            gravityBodyPoint(target[0], target[0].getBbHeight() * 0.5D));
                     }
                     GuardStateHelper.clearAttackFlag(entity);
                 }
@@ -771,12 +793,15 @@ public final class ThunderBreathingForms {
                     entity.getBoundingBox().inflate(5.0D),
                     candidate -> candidate != entity && candidate.isAlive()
                         && !CrowEnhancementHandler.isKasugaiCrow(candidate))) {
-                    if (damaged.add(target.getUUID())) {
+                    if (!damaged.contains(target.getUUID())) {
                         GuardStateHelper.setAttackState(entity, THUNDER_FORM_DAMAGE);
-                        Damager.hurt(entity, target, THUNDER_FORM_DAMAGE);
+                        boolean hit = Damager.hurt(entity, target, THUNDER_FORM_DAMAGE);
                         GuardStateHelper.clearAttackFlag(entity);
-                        MovementHelper.addVelocity(target,
-                            frameVector(dashDirection[0]).scale(0.8D).add(0.0D, 0.35D, 0.0D));
+                        if (hit) {
+                            damaged.add(target.getUUID());
+                            MovementHelper.addVelocity(target,
+                                dashDirection[0].scale(0.8D).add(0.0D, 0.35D, 0.0D));
+                        }
                     }
                 }
             } else if (tick == 23) {
@@ -784,7 +809,9 @@ public final class ThunderBreathingForms {
             }
 
             if (tick == 19) {
-                playThunderSound(serverLevel, entity, ModSounds.DISTANT_THUNDER_SLASH.get(), 25.0D);
+                playThunderSound(serverLevel, entity,
+                    damaged.isEmpty() ? ModSounds.DISTANT_THUNDER_SLASH_MISS.get()
+                        : ModSounds.DISTANT_THUNDER_SLASH_HIT.get(), 25.0D);
             }
         }, 1, 26);
 
@@ -889,17 +916,24 @@ public final class ThunderBreathingForms {
                 }
 
                 for (LivingEntity target : damageTrajectoryTargets(serverLevel, entity, worldStart, worldEnd, 1.5D)) {
-                    if (markedTargets.add(target.getUUID())) {
+                    if (!markedTargets.contains(target.getUUID())) {
                         GuardStateHelper.setAttackState(entity, THUNDER_FORM_DAMAGE);
-                        Damager.hurt(entity, target, THUNDER_FORM_DAMAGE);
+                        boolean hit = Damager.hurt(entity, target, THUNDER_FORM_DAMAGE);
                         GuardStateHelper.clearAttackFlag(entity);
+                        if (hit) {
+                            markedTargets.add(target.getUUID());
+                        }
                     }
                 }
             }
 
             if (tick == 21) {
                 playEntityAnimation(entity, "sword_to_upper");
-                playThunderSound(serverLevel, entity, ModSounds.HEAT_LIGHTNING_HEAT_SLASH.get(), 20.0D);
+                Vec3 slashSoundLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                    .position(entity).add(dashDirection[0].scale(8.0D));
+                playThunderSoundAt(serverLevel,
+                    com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(slashSoundLocal),
+                    ModSounds.HEAT_LIGHTNING_HEAT_SLASH.get(), 20.0D);
                 if (!spritesVariation) {
                     Vec3 localPosition = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
                         .position(entity);
@@ -927,8 +961,9 @@ public final class ThunderBreathingForms {
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 2, false, false, false));
                     addImmovable(target, 100);
                     spawnZenitsuImpact(serverLevel,
-                        target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D));
+                        gravityBodyPoint(target, target.getBbHeight() * 0.5D));
                     playThunderSound(serverLevel, target, ModSounds.HEAT_LIGHTNING_PARALYZING_DAMAGE.get(), 20.0D);
+                    playThunderSound(serverLevel, target, ModSounds.HEAT_LIGHTNING_BURNING_PAIN.get(), 20.0D);
                     if (fireTargets) {
                         target.setSecondsOnFire(5);
                         igniteNearbyBlocks(serverLevel, target);
@@ -953,7 +988,7 @@ public final class ThunderBreathingForms {
                     if (!(serverLevel.getEntity(targetId) instanceof LivingEntity target) || !target.isAlive()) {
                         continue;
                     }
-                    Vec3 smokeCenter = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+                    Vec3 smokeCenter = gravityBodyPoint(target, target.getBbHeight() * 0.5D);
                     serverLevel.sendParticles(ParticleTypes.SMOKE, smokeCenter.x, smokeCenter.y, smokeCenter.z,
                         40, 0.45D, 0.6D, 0.45D, 0.28D);
                     serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE,
@@ -1000,10 +1035,12 @@ public final class ThunderBreathingForms {
         final List<ThunderSparkState> sparks = new ArrayList<>();
         final List<ThunderSparkState> dashSparks = new ArrayList<>();
         final Set<UUID> damagedTargets = new HashSet<>();
+        final Vec3 startingPosition = entity.position();
         final Vec3[] dashDirection = {null};
         final Vec3[] tubeOrigin = {null};
 
-        playThunderSound(serverLevel, entity, ModSounds.RUMBLE_AND_FLASH_CHARGING.get(), 20.0D);
+        playThunderSoundAt(serverLevel, startingPosition, ModSounds.RUMBLE_AND_FLASH_CHARGING.get(), 20.0D);
+        playThunderSoundAt(serverLevel, startingPosition, ModSounds.RUMBLE_AND_FLASH_DARK_CLOUD.get(), 20.0D);
         GuardStateHelper.setGuardState(entity, THUNDER_FORM_DAMAGE, formId);
         setCancelAttackSwing(entity, true);
         entity.setNoGravity(true);
@@ -1023,6 +1060,9 @@ public final class ThunderBreathingForms {
                 tubeOrigin[0] = entity.position();
                 MovementHelper.setStepHeight(entity, 3.0F);
                 playThunderSound(serverLevel, entity, ModSounds.RUMBLE_AND_FLASH_TAKEOFF.get(), 20.0D);
+                playThunderSoundAt(serverLevel,
+                    startingPosition.add(frameVector(dashDirection[0]).scale(10.0D)),
+                    ModSounds.RUMBLE_AND_FLASH_DASH.get(), 20.0D);
                 playEntityAnimation(entity, "side_flip");
             }
 
@@ -1043,9 +1083,12 @@ public final class ThunderBreathingForms {
 
             if (tick == 30) {
                 MovementHelper.setVelocity(entity, Vec3.ZERO);
-                playThunderSound(serverLevel, entity, ModSounds.RUMBLE_AND_FLASH_STRONG_SLASH.get(), 25.0D);
+                boolean slashHits = !nearbyLivingEntities(serverLevel, entity, entity.position(), 8.0D).isEmpty();
+                playThunderSound(serverLevel, entity,
+                    slashHits ? ModSounds.RUMBLE_AND_FLASH_SLASH_HIT.get()
+                        : ModSounds.RUMBLE_AND_FLASH_SLASH_MISS.get(), 25.0D);
                 playEntityAnimation(entity, "sword_rotate");
-                spawnZenitsuImpact(serverLevel, entity.position().add(0.0D, entity.getBbHeight() * 0.5D, 0.0D));
+                spawnZenitsuImpact(serverLevel, gravityBodyPoint(entity, entity.getBbHeight() * 0.5D));
                 BonePositionTracker.sendRawHorizontalSlashToClients(
                     serverLevel, Vec3.ZERO, "thunder", 0.0F, false,
                     180.0F, 250, 0.0F, 0.0F, 0.0F,
@@ -1106,7 +1149,7 @@ public final class ThunderBreathingForms {
             .getBaseGravityDirection(entity);
         final SeventhGravitySelection gravitySelection = findSeventhGravitySelection(serverLevel, entity, gravityEnabled);
         final Direction forcedGravity = gravitySelection == null ? null : gravitySelection.direction();
-        final boolean originalNoGravity = entity.isNoGravity();
+        final boolean originalNoGravity = false;
         final int[] elapsed = {0};
         final List<ThunderSparkState> chargeSparks = new ArrayList<>();
         final List<ThunderSparkState> travelingSparks = new ArrayList<>();
@@ -1120,7 +1163,7 @@ public final class ThunderBreathingForms {
         if (gravityEnabled && forcedGravity != null) {
             com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity.setBaseGravityDirection(entity, forcedGravity);
         }
-        playThunderSound(serverLevel, entity, ModSounds.THUNDER_GOD_CHARGING.get(), 20.0D);
+        playThunderSound(serverLevel, entity, ModSounds.FLAMING_THUNDER_GOD_CHARGEUP.get(), 30.0D);
         GuardStateHelper.setGuardState(entity, 40.0D, formId);
         setCancelAttackSwing(entity, true);
         entity.setNoGravity(true);
@@ -1152,16 +1195,18 @@ public final class ThunderBreathingForms {
                 spawnSeventhChargeSpiral(serverLevel, entity, tick);
                 if (tick == 40) {
                     createSeventhTravelingSparks(serverLevel, entity, lightningVariant, travelingSparks);
+                    MovementHelper.lookAtTarget(entity);
                 }
                 if (tick >= 40) {
                     updateSeventhTravelingSparks(serverLevel, entity, travelingSparks, travelingTargets, tick);
                 }
                 if (tick == 70) {
+                    MovementHelper.lookAtTarget(entity);
                     target[0] = findSeventhFormTarget(serverLevel, entity);
                     launchDirection[0] = target[0].position().subtract(startPosition).normalize();
                     if (launchDirection[0].lengthSqr() < 1.0E-8D) {
                         launchDirection[0] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
-                            .world(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity))
+                            .world(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity))
                             .normalize();
                     }
                 }
@@ -1171,7 +1216,10 @@ public final class ThunderBreathingForms {
             if (tick >= 71 && tick <= 76) {
                 if (tick == 71) {
                     Vec3 behind = startPosition.subtract(launchDirection[0].scale(10.0D));
-                    playThunderSound(serverLevel, entity, ModSounds.THUNDER_GOD_ULTIMATE_SLASH.get(), 50.0D);
+                    playThunderSound(serverLevel, entity,
+                        ModSounds.FLAMING_THUNDER_GOD_DRAGON_SLASH.get(), 60.0D);
+                    playThunderSoundAt(serverLevel, target[0].position(),
+                        ModSounds.FLAMING_THUNDER_GOD_DRAGON_SLASH.get(), 60.0D);
                     syncLightningCustom(serverLevel, entity, true, true,
                         new Vec3[] {behind, entity.position()},
                         lightningSecondary(lightningVariant), lightningPrimary(lightningVariant),
@@ -1232,7 +1280,7 @@ public final class ThunderBreathingForms {
                 for (LivingEntity victim : nearbyLivingEntities(serverLevel, entity, targetPosition, 8.0D)) {
                     if (Damager.hurt(entity, victim, 40.0F)) {
                         spawnZenitsuImpact(serverLevel,
-                            victim.position().add(0.0D, victim.getBbHeight() * 0.5D, 0.0D));
+                            gravityBodyPoint(victim, victim.getBbHeight() * 0.5D));
                         if (Damager.isDemon(entity)) {
                             victim.setSecondsOnFire(60);
                         }
@@ -1310,8 +1358,6 @@ public final class ThunderBreathingForms {
         final Vec3[] launchVelocity = {Vec3.ZERO};
 
         playThunderSound(serverLevel, entity, ModSounds.THUNDER_CHARGEUP_GODSPEED.get(), 16.0D);
-        serverLevel.playSound(null, entity.blockPosition(), SoundEvents.TOTEM_USE,
-            SoundSource.PLAYERS, 1.0F, 1.0F);
         GuardStateHelper.setGuardState(entity, THUNDER_FORM_DAMAGE, GODSPEED_FORM_ID);
         setCancelAttackSwing(entity, true);
         entity.setNoGravity(true);
@@ -1403,7 +1449,7 @@ public final class ThunderBreathingForms {
                     GuardStateHelper.setAttackState(entity, THUNDER_FORM_DAMAGE);
                     Damager.hurt(entity, victim, THUNDER_FORM_DAMAGE);
                     GuardStateHelper.clearAttackFlag(entity);
-                    spawnZenitsuImpact(serverLevel, victim.position().add(0.0D, victim.getBbHeight() * 0.5D, 0.0D));
+                    spawnZenitsuImpact(serverLevel, gravityBodyPoint(victim, victim.getBbHeight() * 0.5D));
                     Vec3 victimCenter = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
                         com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.position(victim)
                             .lerp(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(victim), 0.5D));
@@ -1513,6 +1559,12 @@ public final class ThunderBreathingForms {
             state.path.add(state.startWorld);
             state.path.add(entity.position());
             syncLightning(level, entity, true, true, state.pathArray(), LightningVariant.NORMAL, 40);
+            // The Zenitsu NPC does not have a player supplying repeated
+            // right-clicks. Queue the remaining launches up front so
+            // Sixfold/Eightfold always complete their full chain.
+            if (entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.ZenitsuEntity) {
+                state.queuedLaunches = Math.max(0, state.maxLaunches - 1);
+            }
             beginZenitsuLaunch(level, entity, state);
             return;
         }
@@ -1561,9 +1613,15 @@ public final class ThunderBreathingForms {
         if (state.launching || state.ending) {
             return;
         }
-
+        LivingEntity selectedTarget = selectZenitsuLaunchTarget(level, entity, state);
+        if (selectedTarget != null && entity instanceof net.minecraft.world.entity.Mob mob) {
+            mob.setTarget(selectedTarget);
+        }
+        // Face the newly selected target immediately before each launch.
+        MovementHelper.lookAtTarget(entity);
         double range = state.eightfold ? EIGHTFOLD_RANGE : SIXFOLD_RANGE;
-        Vec3 targetWorld = raycastTarget(level, entity, range);
+        Vec3 launchLook = randomizedZenitsuLook(entity, level);
+        Vec3 targetWorld = raycastTarget(level, entity, range, launchLook);
         Vec3 startLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.position(entity);
         Vec3 targetLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.local(targetWorld);
         state.launchStartWorld = entity.position();
@@ -1577,14 +1635,76 @@ public final class ThunderBreathingForms {
         playThunderSound(level, entity, ModSounds.THUNDERCLAP.get(), 30.0D);
     }
 
+    private static LivingEntity selectZenitsuLaunchTarget(ServerLevel level, LivingEntity entity,
+                                                           ZenitsuState state) {
+        if (!(entity instanceof net.minecraft.world.entity.Mob mob)) {
+            return null;
+        }
+
+        double searchRadius = Math.max(SIXFOLD_RANGE, EIGHTFOLD_RANGE) + 8.0D;
+        List<LivingEntity> candidates = level.getEntitiesOfClass(LivingEntity.class,
+            entity.getBoundingBox().inflate(searchRadius),
+            candidate -> candidate != entity && candidate.isAlive()
+                && !CrowEnhancementHandler.isKasugaiCrow(candidate)
+                && com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerAggroHandler
+                    .isDemonTarget(candidate)
+                && entity.distanceToSqr(candidate) <= searchRadius * searchRadius
+                && entity.hasLineOfSight(candidate));
+
+        LivingEntity currentTarget = mob.getTarget();
+        if (currentTarget != null && currentTarget.isAlive()
+                && com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerAggroHandler
+                    .isDemonTarget(currentTarget)
+                && !candidates.contains(currentTarget)) {
+            candidates.add(currentTarget);
+        }
+        if (candidates.isEmpty()) {
+            return currentTarget != null && currentTarget.isAlive() ? currentTarget : null;
+        }
+
+        // Prefer a different nearby enemy on each dash when there is a choice.
+        for (LivingEntity candidate : candidates) {
+            if (!candidate.getUUID().equals(state.lastTargetId)) {
+                state.lastTargetId = candidate.getUUID();
+                return candidate;
+            }
+        }
+        LivingEntity onlyTarget = candidates.get(0);
+        state.lastTargetId = onlyTarget.getUUID();
+        return onlyTarget;
+    }
+
+    private static Vec3 randomizedZenitsuLook(LivingEntity entity, ServerLevel level) {
+        Vec3 forward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .lookDirection(entity).normalize();
+        if (forward.lengthSqr() < 1.0E-6D) {
+            forward = new Vec3(0.0D, 0.0D, 1.0D);
+        }
+
+        Vec3 random = new Vec3(level.random.nextDouble() * 2.0D - 1.0D,
+            level.random.nextDouble() * 2.0D - 1.0D,
+            level.random.nextDouble() * 2.0D - 1.0D);
+        Vec3 offsetDirection = random.subtract(forward.scale(random.dot(forward)));
+        if (offsetDirection.lengthSqr() < 1.0E-6D) {
+            offsetDirection = forward.cross(new Vec3(0.0D, 1.0D, 0.0D));
+        }
+        if (offsetDirection.lengthSqr() < 1.0E-6D) {
+            offsetDirection = new Vec3(1.0D, 0.0D, 0.0D);
+        }
+        offsetDirection = offsetDirection.normalize();
+        double angle = level.random.nextDouble() * Math.toRadians(30.0D);
+        return forward.scale(Math.cos(angle)).add(offsetDirection.scale(Math.sin(angle))).normalize();
+    }
+
     private static Vec3 firstFormStartPoint(LivingEntity entity) {
         Vec3 startLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.position(entity);
-        Vec3 lookLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity).normalize();
+        Vec3 lookLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).normalize();
         return com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
             startLocal.subtract(lookLocal.scale(FIRST_FORM_START_OFFSET)));
     }
 
     private static void advanceZenitsuLaunch(ServerLevel level, LivingEntity entity, ZenitsuState state) {
+        MovementHelper.lookAtTarget(entity);
         MovementHelper.setVelocity(entity, state.dashVelocityLocal);
         state.launchTick++;
         updateZenitsuPath(level, entity, state);
@@ -1658,8 +1778,18 @@ public final class ThunderBreathingForms {
     }
 
     private static Vec3 raycastTarget(ServerLevel level, LivingEntity entity, double distance) {
-        Vec3 eyeLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity);
-        Vec3 lookLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity).normalize();
+        return raycastTarget(level, entity, distance,
+            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity)
+                .normalize());
+    }
+
+    private static Vec3 raycastTarget(ServerLevel level, LivingEntity entity, double distance,
+                                      Vec3 lookLocal) {
+        // Author the aim ray in the same gravity-relative basis as Enhanced Mist:
+        // local feet position + local eye height + local look direction.
+        Vec3 eyeLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .position(entity).add(0.0D, entity.getEyeHeight(), 0.0D);
+        lookLocal = lookLocal.normalize();
         Vec3 eyeWorld = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(eyeLocal);
         Vec3 lookWorld = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(lookLocal).normalize();
         Vec3 rayEnd = eyeWorld.add(lookWorld.scale(distance));
@@ -1671,6 +1801,13 @@ public final class ThunderBreathingForms {
             new Vec3(0.0D, entity.getEyeHeight(), 0.0D));
         Vec3 desiredFeetPosition = hitWorld.subtract(eyeHeightWorld);
         return findNearestSafePosition(level, entity, desiredFeetPosition);
+    }
+
+    private static Vec3 gravityBodyPoint(LivingEntity entity, double height) {
+        Vec3 upOffset = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .toWorld(new Vec3(0.0D, height, 0.0D),
+                com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.physicalDirection(entity));
+        return entity.position().add(upOffset);
     }
 
     /**
@@ -1712,7 +1849,7 @@ public final class ThunderBreathingForms {
                                          float damage) {
         for (LivingEntity target : damageTrajectoryTargets(level, attacker, start, end, 2.0D)) {
             Damager.hurt(attacker, target, damage);
-            spawnZenitsuImpact(level, target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D));
+            spawnZenitsuImpact(level, gravityBodyPoint(target, target.getBbHeight() * 0.5D));
         }
     }
 
@@ -1960,7 +2097,7 @@ public final class ThunderBreathingForms {
         if (closest != null) {
             Vec3 up = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper
                 .localToWorld(closest, new Vec3(0.0D, 1.0D, 0.0D)).normalize();
-            return new SeventhSparkTarget(closest.position().add(0.0D, closest.getBbHeight() * 0.5D, 0.0D),
+            return new SeventhSparkTarget(gravityBodyPoint(closest, closest.getBbHeight() * 0.5D),
                 up.scale(magnitude), closest);
         }
 
@@ -2007,7 +2144,7 @@ public final class ThunderBreathingForms {
         Vec3 eye = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
             com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity));
         Vec3 look = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
-            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity)).normalize();
+            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity)).normalize();
         Vec3 rayEnd = eye.add(look.scale(80.0D));
         BlockHitResult blockHit = level.clip(new ClipContext(
             eye, rayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity));
@@ -2046,13 +2183,13 @@ public final class ThunderBreathingForms {
     }
 
     private static void spawnSeventhFlames(ServerLevel level, LivingEntity entity) {
-        Vec3 center = entity.position().add(0.0D, entity.getBbHeight() * 0.5D, 0.0D);
+        Vec3 center = gravityBodyPoint(entity, entity.getBbHeight() * 0.5D);
         level.sendParticles(ParticleTypes.FLAME, center.x, center.y, center.z,
             12, 1.0D, 1.0D, 1.0D, 0.04D);
     }
 
     private static void spawnSeventhSmoke(ServerLevel level, LivingEntity entity) {
-        Vec3 center = entity.position().add(0.0D, entity.getBbHeight() * 0.5D, 0.0D);
+        Vec3 center = gravityBodyPoint(entity, entity.getBbHeight() * 0.5D);
         for (int i = 0; i < 6; i++) {
             double x = (level.random.nextDouble() * 2.0D - 1.0D) * 1.5D;
             double y = (level.random.nextDouble() * 2.0D - 1.0D) * 1.5D;
@@ -2068,10 +2205,15 @@ public final class ThunderBreathingForms {
     }
 
     private static LivingEntity findCrosshairTarget(ServerLevel level, LivingEntity attacker, double distance) {
-        Vec3 eye = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
-            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(attacker));
-        Vec3 look = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
-            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(attacker)).normalize();
+        // Match Mist's gravity-relative aim construction: feet position + local
+        // eye height, with the complete local look vector converted at the raycast.
+        Vec3 eyeLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .position(attacker).add(0.0D, attacker.getEyeHeight(), 0.0D);
+        Vec3 lookLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .look(attacker).normalize();
+        Vec3 eye = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(eyeLocal);
+        Vec3 look = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(lookLocal)
+            .normalize();
         Vec3 rayEnd = eye.add(look.scale(distance));
         BlockHitResult blockHit = level.clip(new ClipContext(
             eye, rayEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, attacker));
@@ -2103,10 +2245,27 @@ public final class ThunderBreathingForms {
     }
 
     private static Vec3 thunderSwarmForward(LivingEntity target) {
-        Vec3 forward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
-            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(target)).normalize();
-        forward = new Vec3(forward.x, 0.0D, forward.z);
-        return forward.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : forward.normalize();
+        Direction gravity = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .physicalDirection(target);
+        Vec3 worldLook = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(
+            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(target));
+        Vec3 localLook = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .toLocal(worldLook, gravity);
+        Vec3 localForward = new Vec3(localLook.x, 0.0D, localLook.z);
+        if (localForward.lengthSqr() < 1.0E-6D) {
+            localForward = new Vec3(0.0D, 0.0D, 1.0D);
+        }
+        return com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .toWorld(localForward.normalize(), gravity).normalize();
+    }
+
+    private static Vec3 thunderSwarmRight(LivingEntity target) {
+        Direction gravity = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .physicalDirection(target);
+        Vec3 forwardLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .toLocal(thunderSwarmForward(target), gravity);
+        return com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .toWorld(new Vec3(-forwardLocal.z, 0.0D, forwardLocal.x), gravity).normalize();
     }
 
     private static void spawnThunderSwarmAfterImages(ServerLevel level, LivingEntity user,
@@ -2149,22 +2308,26 @@ public final class ThunderBreathingForms {
     private static Vec3 thunderSwarmSlotPosition(ServerLevel level, LivingEntity user,
                                                   LivingEntity target, int slot, double heightOffset) {
         Vec3 forward = thunderSwarmForward(target);
-        Vec3 side = new Vec3(-forward.z, 0.0D, forward.x);
+        Vec3 side = thunderSwarmRight(target);
+        Direction targetGravity = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .physicalDirection(target);
+        Vec3 up = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .toWorld(new Vec3(0.0D, 1.0D, 0.0D), targetGravity);
         Vec3 horizontalOffset = switch (slot) {
             case 0 -> forward.scale(2.0D);   // In front of the target.
             case 1 -> forward.scale(-2.0D);  // Behind the target.
             case 2 -> side.scale(2.0D);      // Target's left.
             default -> side.scale(-2.0D);    // Target's right.
         };
-        Vec3 candidate = target.position().add(horizontalOffset).add(0.0D, heightOffset, 0.0D);
+        Vec3 candidate = target.position().add(horizontalOffset).add(up.scale(heightOffset));
         Vec3 originalPosition = user.position();
         for (int step = 0; step <= 32; step++) {
-            Vec3 safeCandidate = candidate.add(0.0D, step * 0.25D, 0.0D);
+            Vec3 safeCandidate = candidate.add(up.scale(step * 0.25D));
             if (level.noCollision(user, user.getBoundingBox().move(safeCandidate.subtract(originalPosition)))) {
                 return safeCandidate;
             }
         }
-        return candidate.add(0.0D, 8.25D, 0.0D);
+        return candidate.add(up.scale(8.25D));
     }
 
     private static void updateThunderSwarmAfterImages(ServerLevel level, List<AfterImageEntity> afterImages,
@@ -2190,7 +2353,7 @@ public final class ThunderBreathingForms {
     private static void faceThunderSwarmTarget(LivingEntity user, LivingEntity target) {
         Vec3 userLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(user);
         Vec3 targetLocal = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
-            .position(target).add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+            .local(gravityBodyPoint(target, target.getBbHeight() * 0.5D));
         Vec3 difference = targetLocal.subtract(userLocal);
         float yaw = (float) Math.toDegrees(Math.atan2(-difference.x, difference.z));
         double horizontalDistance = Math.sqrt(difference.x * difference.x + difference.z * difference.z);
@@ -2200,7 +2363,8 @@ public final class ThunderBreathingForms {
     }
 
     private static float thunderSwarmYaw(Vec3 from, Vec3 target) {
-        Vec3 direction = target.subtract(from);
+        Vec3 direction = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .local(target.subtract(from));
         return (float) Math.toDegrees(Math.atan2(-direction.x, direction.z));
     }
 
@@ -2210,16 +2374,19 @@ public final class ThunderBreathingForms {
         if (sparkIds.isEmpty()) {
             return;
         }
-        Vec3 center = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+        Vec3 center = gravityBodyPoint(target, target.getBbHeight() * 0.5D);
         Vec3 outerColor = lightningPrimary(variant);
         for (int i = 0; i < sparkIds.size(); i++) {
             UUID sparkId = sparkIds.get(i);
             // The complete four-spark ring makes one full rotation every 10 ticks.
             double startAngle = level.getGameTime() * (Math.PI * 2.0D / 10.0D)
                 + (i * Math.PI * 0.5D);
-            Vec3 start = center.add(Math.cos(startAngle) * 2.0D, 0.0D, Math.sin(startAngle) * 2.0D);
-            Vec3 end = center.add(Math.cos(startAngle + Math.PI * 0.5D) * 2.0D,
-                0.0D, Math.sin(startAngle + Math.PI * 0.5D) * 2.0D);
+            Vec3 forward = thunderSwarmForward(target);
+            Vec3 side = thunderSwarmRight(target);
+            Vec3 start = center.add(forward.scale(Math.cos(startAngle) * 2.0D))
+                .add(side.scale(Math.sin(startAngle) * 2.0D));
+            Vec3 end = center.add(forward.scale(Math.cos(startAngle + Math.PI * 0.5D) * 2.0D))
+                .add(side.scale(Math.sin(startAngle + Math.PI * 0.5D) * 2.0D));
             if (spawn || tick % 2 == 0 || !arcs.containsKey(sparkId)) {
                 arcs.put(sparkId, randomVector(level, 1.0D));
             }
@@ -2248,16 +2415,23 @@ public final class ThunderBreathingForms {
     }
 
     private static void spawnThunderSwarmParticles(ServerLevel level, LivingEntity target, int tick) {
-        Vec3 center = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+        Vec3 center = gravityBodyPoint(target, target.getBbHeight() * 0.5D);
         double angle = tick * 0.35D;
-        Vec3 position = center.add(Math.cos(angle) * 1.4D, Math.sin(angle * 0.5D) * 0.8D,
-            Math.sin(angle) * 1.4D);
+        Vec3 forward = thunderSwarmForward(target);
+        Vec3 side = thunderSwarmRight(target);
+        Direction gravity = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .physicalDirection(target);
+        Vec3 up = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .toWorld(new Vec3(0.0D, 1.0D, 0.0D), gravity);
+        Vec3 position = center.add(forward.scale(Math.cos(angle) * 1.4D))
+            .add(up.scale(Math.sin(angle * 0.5D) * 0.8D))
+            .add(side.scale(Math.sin(angle) * 1.4D));
         level.sendParticles(ParticleTypes.ELECTRIC_SPARK, position.x, position.y, position.z,
             4, 0.15D, 0.15D, 0.15D, 0.04D);
     }
 
     private static void spawnThunderParticles(ServerLevel level, LivingEntity target) {
-        Vec3 center = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+        Vec3 center = gravityBodyPoint(target, target.getBbHeight() * 0.5D);
         net.minecraft.core.particles.ParticleOptions particle = ParticleTypes.ELECTRIC_SPARK;
         net.minecraft.core.particles.ParticleType<?> registered = ForgeRegistries.PARTICLE_TYPES.getValue(
             ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "particle_thunder"));
@@ -2403,8 +2577,7 @@ public final class ThunderBreathingForms {
                     target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 120, 0, false, false, false));
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 120, 2, false, false, false));
                     target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 120, 1, false, false, false));
-                    Vec3 targetFlash = new Vec3(target.getX(),
-                        target.getY() + target.getBbHeight() * 0.5D, target.getZ())
+                    Vec3 targetFlash = gravityBodyPoint(target, target.getBbHeight() * 0.5D)
                         .add(randomVector(level, FLASH_PARTICLE_OFFSET));
                     level.sendParticles(ParticleTypes.ELECTRIC_SPARK, targetFlash.x,
                         targetFlash.y, targetFlash.z, 6,
@@ -2443,8 +2616,8 @@ public final class ThunderBreathingForms {
 
     private static void updateHeatLightningTargetSpark(ServerLevel level, LivingEntity target,
                                                        ThunderSparkState spark, boolean spawn) {
-        Vec3 center = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
-        Vec3 head = target.position().add(0.0D, target.getBbHeight(), 0.0D);
+        Vec3 center = gravityBodyPoint(target, target.getBbHeight() * 0.5D);
+        Vec3 head = gravityBodyPoint(target, target.getBbHeight());
         spark.start = center.add(randomVector(level, 0.2D));
         spark.end = head.add(randomVector(level, 0.2D));
         spark.arc = randomVector(level, 0.6D);
@@ -2536,7 +2709,7 @@ public final class ThunderBreathingForms {
     }
 
     private static void spawnRumbleChargeSmoke(ServerLevel level, LivingEntity entity) {
-        Vec3 center = entity.position().add(0.0D, entity.getBbHeight() * 0.5D, 0.0D);
+        Vec3 center = gravityBodyPoint(entity, entity.getBbHeight() * 0.5D);
         for (int i = 0; i < 8; i++) {
             double x = (level.random.nextDouble() * 2.0D - 1.0D) * 3.0D;
             double y = (level.random.nextDouble() * 2.0D - 1.0D) * 3.0D;
@@ -2557,14 +2730,14 @@ public final class ThunderBreathingForms {
     }
 
     private static void spawnRumbleSmokeRing(ServerLevel level, LivingEntity entity, Vec3 localDirection) {
-        Vec3 center = entity.position().add(0.0D, entity.getBbHeight() * 0.5D, 0.0D);
+        Vec3 center = gravityBodyPoint(entity, entity.getBbHeight() * 0.5D);
         spawnRumbleSmokeRingAt(level, center, localDirection);
     }
 
     /** Emit a denser smoke tube by emitting several rings per tick, closely spaced along the dash. */
     private static void spawnRumbleSmokeRings(ServerLevel level, LivingEntity entity, Vec3 localDirection) {
         Vec3 direction = frameVector(localDirection).normalize();
-        Vec3 base = entity.position().add(0.0D, entity.getBbHeight() * 0.5D, 0.0D);
+        Vec3 base = gravityBodyPoint(entity, entity.getBbHeight() * 0.5D);
         int rings = 3;
         double dashSpeed = 1.5D;
         for (int i = 0; i < rings; i++) {
@@ -2677,9 +2850,10 @@ public final class ThunderBreathingForms {
                 GuardStateHelper.setAttackState(owner, THUNDER_FORM_DAMAGE);
                 Damager.hurt(owner, target, THUNDER_FORM_DAMAGE * 1.5F);
                 GuardStateHelper.clearAttackFlag(owner);
+                Vec3 knockbackWorld = target.position().subtract(owner.position()).normalize().scale(1.0D);
                 MovementHelper.addVelocity(target,
-                    target.position().subtract(owner.position()).normalize().scale(1.0D)
-                        .add(0.0D, 0.45D, 0.0D));
+                    com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                        .local(knockbackWorld).add(0.0D, 0.45D, 0.0D));
             }
         }
     }
@@ -2732,7 +2906,7 @@ public final class ThunderBreathingForms {
     }
 
     private static ThunderFrame thunderFrame(LivingEntity entity) {
-        Vec3 forward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity).normalize();
+        Vec3 forward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).normalize();
         Vec3 up = new Vec3(0.0D, 1.0D, 0.0D);
         Vec3 right = up.cross(forward);
         if (right.lengthSqr() < 1.0E-8D) {
@@ -2942,6 +3116,8 @@ public final class ThunderBreathingForms {
     private static void playEntityAnimation(LivingEntity entity, String animationName) {
         if (entity instanceof Player player) {
             AnimationHelper.playAnimation(player, animationName);
+        } else if (entity instanceof BreathingSlayerEntity slayer) {
+            slayer.playGeckoAnimation(animationName, 20);
         } else {
             AnimationHelper.playAnimation(entity, animationName);
         }
@@ -2951,6 +3127,11 @@ public final class ThunderBreathingForms {
                                                    int maxTicks, float speed, int layer) {
         if (entity instanceof Player player) {
             AnimationHelper.playAnimationOnLayer(player, animationName, maxTicks, speed, layer);
+        } else if (entity instanceof BreathingSlayerEntity slayer) {
+            // PlayerAnimator uses "sprinting"; the Gecko biped resource uses
+            // the corresponding "sprint" controller animation.
+            slayer.playGeckoAnimation(
+                "sprinting".equals(animationName) ? "sprint" : animationName, maxTicks);
         } else {
             AnimationHelper.playAnimationOnLayer(entity, animationName, maxTicks, speed, layer);
         }
@@ -2972,6 +3153,8 @@ public final class ThunderBreathingForms {
             ResourceLocation animation = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", animationName);
             ModNetworking.sendToAllClients(new AnimationSyncPacket(
                 player.getUUID(), animation, 0, 0, false, true));
+        } else if (entity instanceof BreathingSlayerEntity slayer) {
+            slayer.playGeckoAnimation("idle", 1);
         } else if (!entity.level().isClientSide) {
             ModNetworking.sendToAllClients(new com.lerdorf.kimetsunoyaibamultiplayer.network.packets.MobAnimationSyncPacket(
                 entity.getId(), "__stop__"));
@@ -3002,6 +3185,7 @@ public final class ThunderBreathingForms {
         private Vec3 targetWorld;
         private Vec3 targetLocal;
         private Vec3 dashVelocityLocal;
+        private UUID lastTargetId;
 
         private ZenitsuState(UUID entityId, boolean eightfold, int maxLaunches, int chargeTicks,
                              int launchWindowTicks, int launchTicks, int endingTicks,

@@ -4,6 +4,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.MovementHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -119,6 +121,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
     }
 
     public void initialize(LivingEntity owner, int lifetime) {
+        CombatGravityFrame.inheritVisual(this, owner);
         entityData.set(DATA_OWNER, Optional.of(owner.getUUID()));
         entityData.set(DATA_DESPAWNING, false);
         setGravityUp(GravityDirectionHelper.localToWorld(owner,
@@ -198,7 +201,8 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
             return;
         }
 
-        Vec3 eye = owner.getEyePosition();
+        Vec3 eye = owner.position().add(GravityDirectionHelper.localToWorld(owner,
+            new Vec3(0.0D, owner.getEyeHeight(), 0.0D)));
         Vec3 direction = GravityDirectionHelper.getLookDirection(owner).normalize();
         Vec3 end = eye.add(direction.scale(32.0D));
         BlockHitResult hit = serverLevel.clip(new ClipContext(eye, end,
@@ -212,6 +216,7 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         grappleLength = Math.max(4.0D, center.distanceTo(anchor));
         grappleVine = ModEntities.FLESH_VINE.get().create(serverLevel);
         if (grappleVine != null) {
+            CombatGravityFrame.inheritVisual(grappleVine, owner);
             grappleVine.initializeTransition(position(), owner, owner.getRandom().nextInt(),
                 0.35D, 20);
             grappleVine.updateTransition(position(), anchor, List.of(position(), anchor));
@@ -347,12 +352,13 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         }
         Vec3 movement = ownerPosition.subtract(previousOwnerPosition);
         previousOwnerPosition = ownerPosition;
-        setDeltaMovement(Vec3.ZERO);
+        KNYGravity.setWorldVelocity(this, Vec3.ZERO);
         setPos(ownerPosition.x, ownerPosition.y, ownerPosition.z);
         hasImpulse = true;
         updateBallBounds(up);
-        if (movement.horizontalDistanceSqr() > 1.0E-8D) {
-            setYRot((float) Math.toDegrees(Math.atan2(-movement.x, movement.z)));
+        Vec3 localMovement = GravityDirectionHelper.worldToLocal(owner, movement);
+        if (localMovement.x * localMovement.x + localMovement.z * localMovement.z > 1.0E-8D) {
+            setYRot((float) Math.toDegrees(Math.atan2(-localMovement.x, localMovement.z)));
             yRotO = getYRot();
         } else {
             setYRot(owner.getYRot());
@@ -469,10 +475,14 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, searchBox,
             candidate -> candidate != owner && candidate.isAlive() && !candidate.isSpectator()
                 && !attachments.containsKey(candidate.getUUID()))) {
-            Vec3 targetCenter = target.position().add(up.scale(target.getBbHeight() * 0.5D));
+            Vec3 targetCenter = target.position().add(GravityDirectionHelper.localToWorld(target,
+                new Vec3(0.0D, target.getBbHeight() * 0.5D, 0.0D)));
             Vec3 relative = targetCenter.subtract(center);
             if (relative.lengthSqr() < 1.0E-8D) {
-                relative = new Vec3(0.0D, 0.0D, 1.0D).subtract(up.scale(up.z));
+                Vec3 reference = Math.abs(up.y) < 0.9D
+                    ? new Vec3(0.0D, 1.0D, 0.0D)
+                    : new Vec3(1.0D, 0.0D, 0.0D);
+                relative = up.cross(reference);
             }
             // Keep the target slightly inside the globe surface. The
             // target's own half-height is accounted for when its origin is
@@ -500,10 +510,12 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
             rotation.transform(worldOffset);
             Vec3 targetCenter = center.add(worldOffset.x, worldOffset.y, worldOffset.z);
             double halfHeight = target.getBbHeight() * 0.5D;
-            target.setPos(targetCenter.x - up.x * halfHeight,
-                targetCenter.y - up.y * halfHeight,
-                targetCenter.z - up.z * halfHeight);
-            target.setDeltaMovement(Vec3.ZERO);
+            Vec3 targetUp = GravityDirectionHelper.localToWorld(target,
+                new Vec3(0.0D, 1.0D, 0.0D));
+            target.setPos(targetCenter.x - targetUp.x * halfHeight,
+                targetCenter.y - targetUp.y * halfHeight,
+                targetCenter.z - targetUp.z * halfHeight);
+            KNYGravity.setWorldVelocity(target, Vec3.ZERO);
             target.hasImpulse = true;
             int cooldown = attachmentDamageCooldowns.getOrDefault(targetId, 0);
             if (cooldown > 0) {
@@ -589,7 +601,8 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
     }
 
     private void playImpactSounds(ServerLevel level, LivingEntity target) {
-        Vec3 origin = target.getBoundingBox().getCenter();
+        Vec3 origin = target.position().add(GravityDirectionHelper.localToWorld(target,
+            new Vec3(0.0D, target.getBbHeight() * 0.5D, 0.0D)));
         Biokineses.playBiokinesesSound(level, origin, "entity.hoglin.attack",
             1.0F, 0.85F);
         Biokineses.playBiokinesesSound(level, origin, "entity.generic.eat",
@@ -613,10 +626,11 @@ public final class BallOfGenocideEntity extends Mob implements GeoEntity {
         }
 
         Vec3 radial = toAnchor.scale(1.0D / distance);
+        Vec3 ownerVelocity = KNYGravity.getWorldVelocity(owner);
         double correction = (distance - grappleLength) * 0.12D
-            - owner.getDeltaMovement().dot(radial) * 0.08D;
+            - ownerVelocity.dot(radial) * 0.08D;
         if (correction > 0.0D) {
-            owner.setDeltaMovement(owner.getDeltaMovement().add(radial.scale(correction)));
+            KNYGravity.setWorldVelocity(owner, ownerVelocity.add(radial.scale(correction)));
             owner.hasImpulse = true;
         }
     }

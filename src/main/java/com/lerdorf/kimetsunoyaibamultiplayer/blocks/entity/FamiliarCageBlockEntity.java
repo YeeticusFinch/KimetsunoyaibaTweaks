@@ -16,6 +16,7 @@ import javax.annotation.Nullable;
 
 public class FamiliarCageBlockEntity extends BlockEntity {
     private static final String FAMILIAR_TAG = "FamiliarEntity";
+    private static final String FAMILIAR_OWNER_NAME_TAG = "FamiliarOwnerName";
     private CompoundTag familiarTag;
 
     public FamiliarCageBlockEntity(BlockPos pos, BlockState state) {
@@ -41,6 +42,7 @@ public class FamiliarCageBlockEntity extends BlockEntity {
         CompoundTag tag = new CompoundTag();
         entity.saveWithoutId(tag);
         tag.putString("id", EntityType.getKey(entity.getType()).toString());
+        tag.putString(FAMILIAR_OWNER_NAME_TAG, owner.getName().getString());
         familiarTag = tag;
         entity.discard();
         setChanged();
@@ -57,15 +59,14 @@ public class FamiliarCageBlockEntity extends BlockEntity {
         if (entity == null) {
             return null;
         }
-        familiarTag = null;
-        setChanged();
-        sync();
+        setFamiliarTag(null);
         return entity;
     }
 
     public void setFamiliarTag(@Nullable CompoundTag tag) {
         familiarTag = tag == null ? null : tag.copy();
         setChanged();
+        sync();
     }
 
     @Override
@@ -83,14 +84,18 @@ public class FamiliarCageBlockEntity extends BlockEntity {
     }
 
     private void sync() {
+        setChanged();
         if (level != null && !level.isClientSide) {
+            // Send an update even when only the captured NBT changed. In
+            // particular, releasing a familiar does not change the block
+            // state, so the client must still receive the now-empty tag.
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
 
     @Override
     public CompoundTag getUpdateTag() {
-        CompoundTag tag = new CompoundTag();
+        CompoundTag tag = super.getUpdateTag();
         saveAdditional(tag);
         return tag;
     }

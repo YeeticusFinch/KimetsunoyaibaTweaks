@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:jigsaw",
+  "start_pool": "kimetsunoyaibamultiplayer:tamayo_house",
+  "size": 1,
+  "max_distance_from_center": 64,
+  "spawn_overrides": {},
+  "step": "surface_structures",
+  "terrain_adaptation": "beard_box",
+  "start_height": {
+    "absolute": 0
+  },
+  "project_start_to_heightmap": "WORLD_SURFACE_WG",
+  "biomes": [
+    "plains",
+    "sunflower_plains",
+    "birch_forest",
+    "dark_forest",
+    "flower_forest",
+    "forest",
+    "windswept_forest",
+    "jungle",
+    "savanna",
+    "savanna_plateau",
+    "taiga"
+  ],
+  "use_expansion_hack": false
+}

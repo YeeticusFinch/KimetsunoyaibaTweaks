@@ -15,7 +15,8 @@ import java.util.Set;
 public final class QuestGroupRegistry {
     private static final Map<String, QuestGroupDefinition> GROUPS = new LinkedHashMap<>();
     private static final ResourceLocation VILLAGE_SWAMP = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "village_swamp");
-    private static final ResourceLocation HOUSE_TAMAYO = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_tamayo");
+    private static final ResourceLocation HOUSE_TAMAYO =
+        ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "tamayo_house");
     private static final ResourceLocation SWAMP_DEMON_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "swamp_demon");
     private static final ResourceLocation SWAMP_DOMAIN_DIM = ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID, "swamp_domain");
 
@@ -237,7 +238,7 @@ public final class QuestGroupRegistry {
                                 "enter_tamayo_house",
                                 "Travel to Tamayo's House",
                                 "Find the demon doctor Tamayo at her hidden house.",
-                                QuestStepType.ENTER_STRUCTURE
+                                QuestStepType.CUSTOM
                             )
                             .targetId(HOUSE_TAMAYO)
                             .onStart((player, context) -> {
@@ -245,27 +246,27 @@ public final class QuestGroupRegistry {
                                 player.sendSystemMessage(Component.literal("§6[Kasugai Crow] §fA demon doctor named Tamayo wishes to speak with Demon Slayers."));
                             })
                             .onComplete(QuestScenarioActions::storeTamayoHouseContext)
+                            .customCheck(QuestScenarioActions::hasReachedTamayoEntrance)
                             .markerResolver((player, context) ->
-                                QuestScenarioActions.findNearestTamayoHousePoint(player, QuestScenarioActions.TamayoHousePoint.RECEPTION))
+                                QuestScenarioActions.resolveTamayoTravelMarker(player, context))
                             .build(),
 
                         QuestStepDefinition.builder(
                                 "meet_tamayo_and_yushiro",
                                 "Speak with Tamayo",
-                                "Wait for nightfall, then meet Tamayo and Yushiro inside Tamayo's House.",
+                                "Meet Tamayo and Yushiro in the living room of Tamayo's House.",
                                 QuestStepType.CUSTOM
                             )
-                            .requiredTimeOfDay(false)
                             .onStart((player, context) -> {
                                 QuestScenarioActions.storeTamayoHouseContext(player, context);
-                                QuestScenarioActions.repairStoredTamayoHouse(player);
+                                QuestScenarioActions.resetTamayoReceptionDialogue(player);
                                 QuestScenarioActions.ensureTamayoAndYushiroAtReception(player, context);
                             })
                             .onTick(QuestScenarioActions::ensureTamayoAndYushiroAtReception)
                             .customCheck(QuestScenarioActions::isTamayoReceptionReady)
                             .onComplete(QuestScenarioActions::sendTamayoReceptionDialogue)
                             .markerResolver((player, context) ->
-                                QuestScenarioActions.getTamayoHousePoint(player, QuestScenarioActions.TamayoHousePoint.RECEPTION))
+                                QuestScenarioActions.findTamayoHouseMarker(player, "living_room"))
                             .build(),
 
                         QuestStepDefinition.builder(
@@ -276,12 +277,12 @@ public final class QuestGroupRegistry {
                             )
                             .onStart((player, context) -> {
                                 QuestScenarioActions.storeTamayoHouseContext(player, context);
-                                QuestScenarioActions.tickTamayoBasementBriefing(player, context);
+                                QuestScenarioActions.beginTamayoBasementVisit(player, context);
                             })
                             .onTick(QuestScenarioActions::tickTamayoBasementBriefing)
                             .customCheck(QuestScenarioActions::isTamayoBasementReady)
                             .markerResolver((player, context) ->
-                                QuestScenarioActions.getTamayoHousePoint(player, QuestScenarioActions.TamayoHousePoint.BASEMENT))
+                                QuestScenarioActions.tamayoBasementMarker(player))
                             .build(),
 
                         QuestStepDefinition.builder(
@@ -298,7 +299,7 @@ public final class QuestGroupRegistry {
                             .customCheck(QuestScenarioActions::isTamayoMedicineDialogueComplete)
                             .onComplete(QuestScenarioActions::completeTamayoMedicineDialogue)
                             .markerResolver((player, context) ->
-                                QuestScenarioActions.getTamayoHousePoint(player, QuestScenarioActions.TamayoHousePoint.BASEMENT))
+                                QuestScenarioActions.findTamayoHouseMarker(player, "basement"))
                             .build(),
 
                         QuestStepDefinition.builder(
@@ -312,7 +313,7 @@ public final class QuestGroupRegistry {
                             .onTick(QuestScenarioActions::tickTamayoReturnToReception)
                             .customCheck(QuestScenarioActions::isTamayoReturnReady)
                             .markerResolver((player, context) ->
-                                QuestScenarioActions.getTamayoHousePoint(player, QuestScenarioActions.TamayoHousePoint.RECEPTION))
+                                QuestScenarioActions.tamayoReturnMarker(player))
                             .build(),
 
                         QuestStepDefinition.builder(
@@ -344,8 +345,9 @@ public final class QuestGroupRegistry {
                                 "Find Zenitsu crying outside the Tsuzumi Mansion.",
                                 QuestStepType.CUSTOM
                             )
-                            .targetId(ResourceLocation.fromNamespaceAndPath(
-                                KimetsunoyaibaMultiplayer.MODID, "tsuzumi_mansion"))
+                             .targetId(ResourceLocation.fromNamespaceAndPath(
+                                 KimetsunoyaibaMultiplayer.MODID, "tsuzumi_mansion"))
+                             .targetKey(TsuzumiMansionScenario.ZENITSU_TAG)
                             .onStart(TsuzumiMansionScenario::startStage)
                             .onTick(TsuzumiMansionScenario::tickApproachMansion)
                             .customCheck(TsuzumiMansionScenario::hasMetZenitsu)
@@ -358,6 +360,7 @@ public final class QuestGroupRegistry {
                                 QuestStepType.CUSTOM
                             )
                             .onStart(TsuzumiMansionScenario::startChildrenScene)
+                            .onTick(TsuzumiMansionScenario::tickChildrenScene)
                             .customCheck(TsuzumiMansionScenario::hasReachedOutside)
                             .markerResolver(TsuzumiMansionScenario::resolveOutsideMarker)
                             .build(),
@@ -378,7 +381,7 @@ public final class QuestGroupRegistry {
                                 "Confront Kyogai and survive the first battle.",
                                 QuestStepType.CUSTOM
                             )
-                            .onStart(TsuzumiMansionScenario::spawnKyogai)
+                            .onStart(TsuzumiMansionScenario::startKyogaiEncounter)
                             .onTick(TsuzumiMansionScenario::tickKyogaiEncounter)
                             .customCheck(TsuzumiMansionScenario::hasKyogaiReachedPhaseTwo)
                             .markerResolver(TsuzumiMansionScenario::resolveKyogaiMarker)
@@ -412,33 +415,58 @@ public final class QuestGroupRegistry {
                                 QuestStepType.CUSTOM
                             )
                             .onStart(TsuzumiMansionScenario::spawnKyogai)
+                            .onTick(TsuzumiMansionScenario::tickKyogaiCombat)
                             .customCheck(TsuzumiMansionScenario::isKyogaiDefeated)
                             .markerResolver(TsuzumiMansionScenario::resolveKyogaiMarker)
                             .build(),
-                        QuestStepDefinition.builder(
-                                "escape_tsuzumi_mansion",
+                         QuestStepDefinition.builder(
+                                 "escape_tsuzumi_mansion",
                                 "Rescue the Children",
                                 "Leave the mansion with the children and meet Zenitsu and Inosuke outside.",
                                 QuestStepType.CUSTOM
                             )
-                            .onStart(TsuzumiMansionScenario::startEscape)
-                            .onTick(TsuzumiMansionScenario::tickEscape)
-                            .customCheck(TsuzumiMansionScenario::hasReachedOutside)
+                             .onStart(TsuzumiMansionScenario::startEscape)
+                             .onTick(TsuzumiMansionScenario::tickEscape)
+                             .onComplete(TsuzumiMansionScenario::finishEscape)
+                             .customCheck(TsuzumiMansionScenario::hasReachedOutside)
                             .markerResolver(TsuzumiMansionScenario::resolveEscapeMarker)
                             .build(),
                         QuestStepDefinition.builder(
                                 "travel_to_wisteria_house",
                                 "Travel to the Wisteria House",
                                 "Travel with Zenitsu and Inosuke to the nearest Wisteria House.",
-                                QuestStepType.ENTER_STRUCTURE
+                                QuestStepType.CUSTOM
                             )
-                            .targetId(ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_1"))
-                            .markerResolver(TsuzumiMansionScenario::resolveWisteriaHouseMarker)
-                            .build()
+                             .targetId(ResourceLocation.fromNamespaceAndPath(
+                                  KimetsunoyaibaMultiplayer.MODID, "wisteria_house"))
+                             .onStart(TsuzumiMansionScenario::startWisteriaHouse)
+                             .onTick(TsuzumiMansionScenario::tickWisteriaHouse)
+                             .customCheck(TsuzumiMansionScenario::hasReachedWisteriaEntrance)
+                             .markerResolver(TsuzumiMansionScenario::resolveWisteriaHouseMarker)
+                             .build()
                     ),
-                    new QuestRewardDefinition().experiencePoints(100)
-                )
-            )
+                     new QuestRewardDefinition().experiencePoints(100)
+                 ),
+                 new QuestStageDefinition(
+                     "mount_natagumo",
+                     "Mission No.4 - Mount Natagumo",
+                     "Travel to Mount Natagumo. This mission is still under development.",
+                     List.of(
+                         QuestStepDefinition.builder(
+                                 "mount_natagumo_wip",
+                                 "Mount Natagumo",
+                                 "The Mount Natagumo mission is currently a work in progress.",
+                                 QuestStepType.CUSTOM
+                             )
+                             .onStart((player, context) ->
+                                 player.sendSystemMessage(Component.literal(
+                                     "§7Mount Natagumo is the next mission, but it is still a work in progress.")))
+                             .customCheck((player, context) -> false)
+                             .build()
+                     ),
+                     new QuestRewardDefinition()
+                 )
+             )
         ));
 
         register(new QuestGroupDefinition(

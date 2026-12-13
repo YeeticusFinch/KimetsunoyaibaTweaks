@@ -16,6 +16,9 @@ public abstract class GenericItemLayerMixin {
     private static final String MAIN_HAND_BONE = "itemMainHand";
     private static final String MAIN_HAND_BONE_2 = "itemMainHand2";
     private static final String MAIN_HAND_BONE_3 = "itemMainHand3";
+    private static final String OFF_HAND_BONE = "itemOffHand";
+    private static final String OFF_HAND_BONE_2 = "itemOffHand2";
+    private static final String OFF_HAND_BONE_3 = "itemOffHand3";
 
     @Inject(
         method = "getStackForBone(Lsoftware/bernie/geckolib/cache/object/GeoBone;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/item/ItemStack;",
@@ -30,9 +33,13 @@ public abstract class GenericItemLayerMixin {
         }
 
         String boneName = bone.getName();
-        if (!MAIN_HAND_BONE.equals(boneName) &&
-            !MAIN_HAND_BONE_2.equals(boneName) &&
-            !MAIN_HAND_BONE_3.equals(boneName)) {
+        boolean mainHandBone = MAIN_HAND_BONE.equals(boneName)
+            || MAIN_HAND_BONE_2.equals(boneName)
+            || MAIN_HAND_BONE_3.equals(boneName);
+        boolean offHandBone = OFF_HAND_BONE.equals(boneName)
+            || OFF_HAND_BONE_2.equals(boneName)
+            || OFF_HAND_BONE_3.equals(boneName);
+        if (!mainHandBone && !offHandBone) {
             return;
         }
 

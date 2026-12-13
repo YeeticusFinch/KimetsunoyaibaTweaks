@@ -2,6 +2,7 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities.client;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BeastBezierCurveEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
@@ -35,7 +36,9 @@ public class BeastBezierCurveRenderer extends EntityRenderer<BeastBezierCurveEnt
     public void render(BeastBezierCurveEntity entity, float entityYaw, float partialTicks,
                        PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
         Vec3 axis = entity.getAxis();
-        Vec3 basis = axis.cross(new Vec3(0, 1, 0));
+        Vec3 gravityUp = GravityDirectionHelper.localToWorld(entity,
+            new Vec3(0.0D, 1.0D, 0.0D)).normalize();
+        Vec3 basis = axis.cross(gravityUp);
         if (basis.lengthSqr() < 1.0E-6D) {
             basis = axis.cross(new Vec3(1, 0, 0));
         }

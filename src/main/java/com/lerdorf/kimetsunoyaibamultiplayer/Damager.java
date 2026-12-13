@@ -7,6 +7,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.events.DamageTracker;
 import com.lerdorf.kimetsunoyaibamultiplayer.events.DemonTransformationHandler;
 import com.lerdorf.kimetsunoyaibamultiplayer.effects.ModEffects;
+import com.lerdorf.kimetsunoyaibamultiplayer.events.InjuryPenaltyHandler;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.core.registries.Registries;
@@ -273,15 +274,15 @@ public class Damager {
 	 * @return true if damage was applied, false otherwise
 	 */
 	public static boolean hurt(LivingEntity source, LivingEntity target, float damage) {
-		return hurt(source, target, damage, false, false, false);
+		return hurt(source, target, damage, false, false, false, false);
 	}
 
 	public static boolean hurt(LivingEntity source, LivingEntity target, float damage, boolean resetInvulnerability) {
-		return hurt(source, target, damage, resetInvulnerability, false, false);
+		return hurt(source, target, damage, resetInvulnerability, false, false, false);
 	}
 
 	public static boolean hurt(LivingEntity source, LivingEntity target, float damage, boolean resetInvulnerability, boolean dontScale) {
-		return hurt(source, target, damage, resetInvulnerability, dontScale, false);
+		return hurt(source, target, damage, resetInvulnerability, dontScale, false, false);
 	}
 
 
@@ -305,9 +306,28 @@ public class Damager {
 	 * @param resetInvulnerability If true, resets the target's invulnerability frames before applying damage,
 	 *                            allowing the target to be damaged even if they were recently hit (within 10 ticks)
 	 * @param dontScale If true, don't scale damage based on potion effects or difficulty
+	 * @param forceScale If true, applies normal scaling even when other options would disable it
 	 * @return true if damage was applied, false otherwise
 	 */
 	public static boolean hurt(LivingEntity source, LivingEntity target, float damage, boolean resetInvulnerability, boolean dontScale, boolean forceScale) {
+		return hurt(source, target, damage, resetInvulnerability, dontScale, forceScale, false);
+	}
+
+	/**
+	 * Applies damage with optional scaling and injury-penalty bypass.
+	 *
+	 * @param source The entity dealing the damage
+	 * @param target The entity receiving the damage
+	 * @param damage The amount of damage to deal
+	 * @param resetInvulnerability If true, resets the target's invulnerability frames
+	 * @param dontScale If true, skips potion and difficulty scaling
+	 * @param forceScale If true, forces normal scaling behavior
+	 * @param ignoreInjuryPenalties If true, skips damage reduction from the source's bone injuries
+	 * @return true if damage was applied, false otherwise
+	 */
+	public static boolean hurt(LivingEntity source, LivingEntity target, float damage,
+			boolean resetInvulnerability, boolean dontScale, boolean forceScale,
+			boolean ignoreInjuryPenalties) {
 		if (source == null || target == null) {
 			return false;
 		}
@@ -337,6 +357,9 @@ public class Damager {
 
 		// Apply difficulty scaling if source is not a player
 		float scaledDamage = dontScale ? damage : calculateScaledDamage(source, damage);
+		if (!ignoreInjuryPenalties) {
+			scaledDamage *= InjuryPenaltyHandler.getAttackDamageMultiplier(source);
+		}
 		if (source.hasEffect(ModEffects.ARACHNID_STRENGTH.get())) {
 			scaledDamage *= 1.20F;
 		}

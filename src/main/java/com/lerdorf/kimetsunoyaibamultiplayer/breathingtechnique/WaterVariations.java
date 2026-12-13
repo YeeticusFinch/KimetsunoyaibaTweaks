@@ -140,7 +140,8 @@ public class WaterVariations {
             	
             	playEntityAnimation(entity, "kimetsunoyaibamultiplayer:side_flip");
             	
-            	MovementHelper.setVelocity(entity, entity.getLookAngle().add(0, 0.5, 0).normalize().scale(0.9));
+             	MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                    .lookDirection(entity).add(0, 0.5, 0).normalize().scale(0.9));
             	
             	if (serverLevel != null) {
             		AbilityScheduler.scheduleOnce(entity, () -> {
@@ -229,7 +230,8 @@ public class WaterVariations {
 				
             	
             	AbilityScheduler.scheduleRepeating(entity, () -> {
-            		Vec3 vel = entity.getLookAngle();
+                    Vec3 vel = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                        .lookDirection(entity);
             		vel = new Vec3(vel.x, entity.getDeltaMovement().y, vel.z);
             		MovementHelper.setVelocity(entity, vel);
             		

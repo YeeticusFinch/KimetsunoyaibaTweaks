@@ -1,11 +1,8 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.alchemy;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -18,9 +15,6 @@ import java.util.function.Supplier;
 public final class ModAlchemyItems {
     public static final DeferredRegister<Item> ITEMS =
         DeferredRegister.create(ForgeRegistries.ITEMS, KimetsunoyaibaMultiplayer.MODID);
-
-    public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
-        DeferredRegister.create(Registries.CREATIVE_MODE_TAB, KimetsunoyaibaMultiplayer.MODID);
 
     private static final List<RegistryObject<Item>> TAB_ITEMS = new ArrayList<>();
 
@@ -167,22 +161,23 @@ public final class ModAlchemyItems {
     public static final RegistryObject<Item> OROCHI_ELIXIR = register("orochi_elixir",
         () -> new OrochiElixirItem(new Item.Properties().stacksTo(1), 0x173B22));
 
-    public static final RegistryObject<CreativeModeTab> ALCHEMY_TAB = CREATIVE_MODE_TABS.register("alchemy",
-        () -> CreativeModeTab.builder()
-            .title(Component.translatable("itemGroup.kimetsunoyaibamultiplayer.alchemy"))
-            .icon(() -> new ItemStack(CRUDE_VIAL.get()))
-            .displayItems((parameters, output) -> {
-                output.accept(ModAlchemyBlocks.ALCHEMY_TABLE.get());
-                output.accept(ModAlchemyBlocks.VIAL_RACK.get());
-                output.accept(ModAlchemyBlocks.WISTERIA_INCENSE.get());
-                output.accept(ModAlchemyBlocks.FERMENTED_ORCHID.get());
-                output.accept(ModAlchemyBlocks.IMMORTAL_DAISY.get());
-                for (RegistryObject<Item> item : TAB_ITEMS) {
-                    output.accept(item.get());
-                }
-            }).build());
-
     private ModAlchemyItems() {
+    }
+
+    /**
+     * Adds the public Demon Alchemy items to a creative tab.
+     *
+     * <p>The KnY Additions Demon Alchemy category uses this list.</p>
+     */
+    public static void addItemsToCreativeTab(CreativeModeTab.Output output) {
+        output.accept(ModAlchemyBlocks.ALCHEMY_TABLE.get());
+        output.accept(ModAlchemyBlocks.VIAL_RACK.get());
+        output.accept(ModAlchemyBlocks.WISTERIA_INCENSE.get());
+        output.accept(ModAlchemyBlocks.FERMENTED_ORCHID.get());
+        output.accept(ModAlchemyBlocks.IMMORTAL_DAISY.get());
+        for (RegistryObject<Item> item : TAB_ITEMS) {
+            output.accept(item.get());
+        }
     }
 
     private static RegistryObject<Item> register(String id, Supplier<Item> supplier) {
@@ -217,6 +212,5 @@ public final class ModAlchemyItems {
 
     public static void register(IEventBus modEventBus) {
         ITEMS.register(modEventBus);
-        CREATIVE_MODE_TABS.register(modEventBus);
     }
 }

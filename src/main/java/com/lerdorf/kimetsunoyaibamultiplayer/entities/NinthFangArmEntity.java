@@ -88,6 +88,15 @@ public final class NinthFangArmEntity extends Entity {
         entityData.set(DATA_HELD_ITEM, stack == null ? ItemStack.EMPTY : stack.copy());
     }
 
+    /**
+     * Restarts the visual lifetime when a new Ninth Fang reuses this arm
+     * entity during its recovery/dragging phase.
+     */
+    public void resetLifetime(int lifetime) {
+        entityData.set(DATA_LIFETIME, lifetime);
+        tickCount = 0;
+    }
+
     public void setPhase(int phase) {
         entityData.set(DATA_PHASE, phase);
     }

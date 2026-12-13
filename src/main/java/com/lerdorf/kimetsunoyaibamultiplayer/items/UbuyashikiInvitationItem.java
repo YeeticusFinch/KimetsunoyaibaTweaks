@@ -92,8 +92,12 @@ public class UbuyashikiInvitationItem extends Item {
                 );
 
                 // Send quest marker packet to render particle arrow and destination marker
-                int surfaceY = serverLevel.getHeight(Heightmap.Types.WORLD_SURFACE, chosenMarkerPos.getX(), chosenMarkerPos.getZ());
-                Vec3 markerTarget = new Vec3(chosenMarkerPos.getX() + 0.5D, surfaceY + 1.0D, chosenMarkerPos.getZ() + 0.5D);
+                // The invitation message intentionally omits Y ("~"), so
+                // keep the live waypoint level with the player as well.
+                Vec3 markerTarget = new Vec3(
+                    chosenMarkerPos.getX() + 0.5D,
+                    serverPlayer.getY(),
+                    chosenMarkerPos.getZ() + 0.5D);
                 int durationTicks = 300; // 15 seconds
                 ModNetworking.sendToPlayer(new SetCrowQuestMarkerPacket(markerTarget, durationTicks), serverPlayer);
             } else {

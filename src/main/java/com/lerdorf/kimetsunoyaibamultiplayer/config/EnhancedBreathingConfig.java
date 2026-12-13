@@ -86,6 +86,13 @@ public class EnhancedBreathingConfig {
                     "Default: true")
             .define("enhancedLoveBreathing", true);
 
+    private static final ForgeConfigSpec.BooleanValue ENHANCED_THUNDER_BREATHING = BUILDER
+            .comment("Enable enhanced Thunder Breathing swords and forms",
+                    "When true, replaces base Thunder, Zenitsu, and Kaigaku swords with this mod's versions.",
+                    "Base Thunder swords have a 60% chance to become the standard Thunder sword and a 40% chance to become the blue Thunder sword.",
+                    "Default: true")
+            .define("enhancedThunderBreathing", true);
+
     private static final ForgeConfigSpec.ConfigValue<String> LOVE_PARTICLE_MODE = BUILDER
             .comment("How enhanced Love Breathing point effects are rendered",
                     "Valid values: lines, dust, energy",
@@ -142,28 +149,45 @@ public class EnhancedBreathingConfig {
             .defineInRange("segmentCount", 4, 3, 8);
 
     private static final ForgeConfigSpec.DoubleValue NINTH_FANG_WIDTH = BUILDER
-            .comment("Arm tentacle width in blocks", "Default: 0.3")
-            .defineInRange("width", 0.3, 0.1, 1.2);
-
-    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ATTACK_RANGE = BUILDER
-            .comment("Maximum forward reach of Ninth Fang", "Default: 10.0")
-            .defineInRange("attackRange", 10.0, 2.0, 20.0);
+            .comment("Arm tentacle width in blocks", "Default: 0.25")
+            .defineInRange("width", 0.25, 0.1, 1.2);
 
     private static final ForgeConfigSpec.DoubleValue NINTH_FANG_OFFSET_X = BUILDER
-            .comment("Torso-relative right/left attachment offset", "Default: 0.35")
-            .defineInRange("armOffsetX", 0.35, -2.0, 2.0);
+            .comment("Torso-relative right/left attachment offset", "Default: 0.2")
+            .defineInRange("armOffsetX", 0.2, -2.0, 2.0);
 
     private static final ForgeConfigSpec.DoubleValue NINTH_FANG_OFFSET_Y = BUILDER
             .comment("Torso-relative vertical attachment offset", "Default: -0.15")
             .defineInRange("armOffsetY", -0.15, -2.0, 2.0);
 
     private static final ForgeConfigSpec.DoubleValue NINTH_FANG_OFFSET_Z = BUILDER
-            .comment("Torso-relative forward attachment offset", "Default: 0.2")
-            .defineInRange("armOffsetZ", 0.2, -2.0, 2.0);
+            .comment("Torso-relative forward attachment offset", "Default: 2.0")
+            .defineInRange("armOffsetZ", 2.0, -2.0, 2.0);
 
     private static final ForgeConfigSpec.DoubleValue NINTH_FANG_BEND = BUILDER
             .comment("Visual bend amount", "Default: 0.5")
             .defineInRange("bendAmount", 0.5, 0.0, 1.5);
+
+    private static final ForgeConfigSpec.BooleanValue NINTH_FANG_RENDER_ARMOR_ARM = BUILDER
+            .comment("Render the equipped chest armor's right arm on the Ninth Fang tentacle",
+                    "Default: true")
+            .define("renderArmorArm", true);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ARMOR_OFFSET_X = BUILDER
+            .comment("Armor arm render offset on X", "Default: 0.0")
+            .defineInRange("armorArmOffsetX", 0.0, -4.0, 4.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ARMOR_OFFSET_Y = BUILDER
+            .comment("Armor arm render offset on Y", "Default: 0.0")
+            .defineInRange("armorArmOffsetY", 0.0, -4.0, 4.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ARMOR_OFFSET_Z = BUILDER
+            .comment("Armor arm render offset on Z", "Default: 0.0")
+            .defineInRange("armorArmOffsetZ", 0.0, -4.0, 4.0);
+
+    private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ARMOR_SCALE = BUILDER
+            .comment("Armor arm render scale", "Default: 1.0")
+            .defineInRange("armorArmScale", 1.0, 0.1, 4.0);
 
     private static final ForgeConfigSpec.IntValue NINTH_FANG_RECOVERY_TICKS = BUILDER
             .comment("Ticks the arm remains dragging after the swing", "Default: 120")
@@ -182,12 +206,12 @@ public class EnhancedBreathingConfig {
             .defineInRange("tipItemTranslateZ", 0.0, -4.0, 4.0);
 
     private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_ROTATE_X = BUILDER
-            .comment("Tip mainhand item local X rotation in degrees", "Default: 180.0 flips the item")
-            .defineInRange("tipItemRotateX", 180.0, -360.0, 360.0);
+            .comment("Tip mainhand item local X rotation in degrees", "Default: 0.0")
+            .defineInRange("tipItemRotateX", 0.0, -360.0, 360.0);
 
     private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_ROTATE_Y = BUILDER
-            .comment("Tip mainhand item local Y rotation in degrees", "Default: 0.0")
-            .defineInRange("tipItemRotateY", 0.0, -360.0, 360.0);
+            .comment("Tip mainhand item local Y rotation in degrees", "Default: 180.0 flips the item")
+            .defineInRange("tipItemRotateY", 180.0, -360.0, 360.0);
 
     private static final ForgeConfigSpec.DoubleValue NINTH_FANG_ITEM_ROTATE_Z = BUILDER
             .comment("Tip mainhand item local Z rotation in degrees", "Default: 0.0")
@@ -312,8 +336,9 @@ public class EnhancedBreathingConfig {
     // Public static fields for easy access
     public static boolean enhancedMistBreathing;
     public static boolean enhancedFlowerBreathing;
-    public static boolean enhancedBeastBreathing;
+    public static boolean enhancedBeastBreathing = true;
     public static boolean enhancedLoveBreathing;
+    public static boolean enhancedThunderBreathing;
     public static String loveParticleMode;
     public static boolean enhancedBlackSword;
     public static boolean enhancedCombustibleBlood;
@@ -322,11 +347,16 @@ public class EnhancedBreathingConfig {
     // Ninth Fang arm settings
     public static int ninthFangSegmentCount;
     public static double ninthFangWidth;
-    public static double ninthFangAttackRange;
+    public static final double ninthFangAttackRange = 20.0D;
     public static double ninthFangOffsetX;
     public static double ninthFangOffsetY;
     public static double ninthFangOffsetZ;
     public static double ninthFangBend;
+    public static boolean ninthFangRenderArmorArm;
+    public static double ninthFangArmorOffsetX;
+    public static double ninthFangArmorOffsetY;
+    public static double ninthFangArmorOffsetZ;
+    public static double ninthFangArmorScale;
     public static int ninthFangRecoveryTicks;
     public static double ninthFangItemTranslateX;
     public static double ninthFangItemTranslateY;
@@ -371,6 +401,7 @@ public class EnhancedBreathingConfig {
         enhancedFlowerBreathing = ENHANCED_FLOWER_BREATHING.get();
         enhancedBeastBreathing = ENHANCED_BEAST_BREATHING.get();
         enhancedLoveBreathing = ENHANCED_LOVE_BREATHING.get();
+        enhancedThunderBreathing = ENHANCED_THUNDER_BREATHING.get();
         loveParticleMode = LOVE_PARTICLE_MODE.get().toLowerCase(Locale.ROOT);
         if ("lines".equals(loveParticleMode) && LEGACY_LOVE_USE_DUST_PARTICLES.get()) {
             loveParticleMode = "dust";
@@ -381,11 +412,15 @@ public class EnhancedBreathingConfig {
 
         ninthFangSegmentCount = NINTH_FANG_SEGMENT_COUNT.get();
         ninthFangWidth = NINTH_FANG_WIDTH.get();
-        ninthFangAttackRange = NINTH_FANG_ATTACK_RANGE.get();
         ninthFangOffsetX = NINTH_FANG_OFFSET_X.get();
         ninthFangOffsetY = NINTH_FANG_OFFSET_Y.get();
         ninthFangOffsetZ = NINTH_FANG_OFFSET_Z.get();
         ninthFangBend = NINTH_FANG_BEND.get();
+        ninthFangRenderArmorArm = NINTH_FANG_RENDER_ARMOR_ARM.get();
+        ninthFangArmorOffsetX = NINTH_FANG_ARMOR_OFFSET_X.get();
+        ninthFangArmorOffsetY = NINTH_FANG_ARMOR_OFFSET_Y.get();
+        ninthFangArmorOffsetZ = NINTH_FANG_ARMOR_OFFSET_Z.get();
+        ninthFangArmorScale = NINTH_FANG_ARMOR_SCALE.get();
         ninthFangRecoveryTicks = NINTH_FANG_RECOVERY_TICKS.get();
         ninthFangItemTranslateX = NINTH_FANG_ITEM_TRANSLATE_X.get();
         ninthFangItemTranslateY = NINTH_FANG_ITEM_TRANSLATE_Y.get();
@@ -425,6 +460,7 @@ public class EnhancedBreathingConfig {
         Log.debug("  - Enhanced Flower Breathing: " + enhancedFlowerBreathing);
         Log.debug("  - Enhanced Beast Breathing: " + enhancedBeastBreathing);
         Log.debug("  - Enhanced Love Breathing: " + enhancedLoveBreathing);
+        Log.debug("  - Enhanced Thunder Breathing: " + enhancedThunderBreathing);
         Log.debug("  - Love Breathing point effect mode: " + loveParticleMode);
         Log.debug("  - Enhanced Black Sword: " + enhancedBlackSword);
         Log.debug("  - Enhanced Combustible Blood: " + enhancedCombustibleBlood);

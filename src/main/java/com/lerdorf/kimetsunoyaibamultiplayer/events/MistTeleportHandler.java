@@ -52,7 +52,8 @@ public class MistTeleportHandler {
         Long lastTime = lastTeleportTime.get(playerId);
         if (lastTime != null && (currentTime - lastTime) < TELEPORT_COOLDOWN_MS) return;
         lastTeleportTime.put(playerId, currentTime);
-        Vec3 lookVec = entity.getLookAngle();
+        Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .lookDirection(entity);
         Vec3 startPos = entity.getEyePosition();
         float range = 15.0f;
         Vec3 targetPos = startPos.add(lookVec.scale(range));

@@ -48,6 +48,7 @@ public class WhiteSlashesEntity extends Mob implements GeoEntity {
 
     public static WhiteSlashesEntity create(Level level, Vec3 position, float yaw, float pitch, String animationName, int lifetimeTicks) {
         WhiteSlashesEntity entity = new WhiteSlashesEntity(ModEntities.WHITE_SLASHES.get(), level);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(entity);
         entity.setPos(position.x, position.y, position.z);
         entity.setYRot(yaw);
         entity.setXRot(pitch);

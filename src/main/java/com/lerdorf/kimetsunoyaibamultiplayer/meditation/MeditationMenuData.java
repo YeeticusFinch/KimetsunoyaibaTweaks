@@ -21,6 +21,7 @@ public class MeditationMenuData {
     private final String selectedType;
     private final String selectedId;
     private final boolean demonPlayer;
+    private final boolean navigationEnabled;
     private final boolean slayerExperienceVisible;
     private final int slayerExperience;
     private final int slayerExperienceProgress;
@@ -43,7 +44,7 @@ public class MeditationMenuData {
                                List<PassiveSkillEntry> passiveSkills,
                                int passiveSkillPoints,
                                List<BuffEntry> buffs,
-                                String selectedType, String selectedId, boolean demonPlayer,
+                                 String selectedType, String selectedId, boolean demonPlayer, boolean navigationEnabled,
                                 boolean slayerExperienceVisible, int slayerExperience, int slayerExperienceProgress,
                                  int slayerExperienceRequired, String nextSlayerRank,
                                  String slayerExperienceQuestRequirement,
@@ -66,6 +67,7 @@ public class MeditationMenuData {
         this.selectedType = selectedType;
         this.selectedId = selectedId;
         this.demonPlayer = demonPlayer;
+        this.navigationEnabled = navigationEnabled;
         this.slayerExperienceVisible = slayerExperienceVisible;
         this.slayerExperience = slayerExperience;
         this.slayerExperienceProgress = slayerExperienceProgress;
@@ -100,6 +102,7 @@ public class MeditationMenuData {
         this.selectedType = buf.readUtf();
         this.selectedId = buf.readUtf();
         this.demonPlayer = buf.readBoolean();
+        this.navigationEnabled = buf.readBoolean();
         this.slayerExperienceVisible = buf.readBoolean();
         this.slayerExperience = buf.readVarInt();
         this.slayerExperienceProgress = buf.readVarInt();
@@ -134,6 +137,7 @@ public class MeditationMenuData {
         buf.writeUtf(selectedType);
         buf.writeUtf(selectedId);
         buf.writeBoolean(demonPlayer);
+        buf.writeBoolean(navigationEnabled);
         buf.writeBoolean(slayerExperienceVisible);
         buf.writeVarInt(slayerExperience);
         buf.writeVarInt(slayerExperienceProgress);
@@ -226,6 +230,10 @@ public class MeditationMenuData {
 
     public boolean demonPlayer() {
         return demonPlayer;
+    }
+
+    public boolean navigationEnabled() {
+        return navigationEnabled;
     }
 
     public boolean slayerExperienceVisible() {

@@ -5,6 +5,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.items.BreathingSwordItem;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.SwordParticleMapping;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.DualWieldHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.BaseModEnhancedSwingState;
+import com.lerdorf.kimetsunoyaibamultiplayer.events.InjuryPenaltyHandler;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
@@ -158,6 +159,34 @@ public class BreathingSwordAnimationHandler {
             // Silently catch all exceptions to prevent crashes
         }
         return null;
+    }
+
+    /**
+     * Plays a forced offhand attack when the right arm cannot perform a normal
+     * attack but the left hand still has a sword.
+     */
+    public static String onOffhandAttack(AbstractClientPlayer player) {
+        try {
+            if (!InjuryPenaltyHandler.isSword(player.getItemInHand(InteractionHand.OFF_HAND))) {
+                return null;
+            }
+            long currentTime = System.currentTimeMillis();
+            if (currentTime - lastAttackTime < 100) {
+                return null;
+            }
+            lastAttackTime = currentTime;
+
+            String[] animations = {
+                "left_sword_to_left", "left_sword_to_right", "left_sword_overhead"
+            };
+            String animationName = animations[RANDOM.nextInt(animations.length)];
+            com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.AnimationHelper.playAnimation(
+                player, animationName, 10);
+            player.swing(InteractionHand.OFF_HAND, true);
+            return animationName;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**

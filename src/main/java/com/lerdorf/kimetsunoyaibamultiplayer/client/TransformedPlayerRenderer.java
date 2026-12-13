@@ -2,10 +2,13 @@ package com.lerdorf.kimetsunoyaibamultiplayer.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.util.Mth;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.GeoEquipmentLayer;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.client.GeoSwordDisplayLayer;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
@@ -47,9 +50,15 @@ public final class TransformedPlayerRenderer
 
         TransformationAppearance appearance = TransformationAppearanceRegistry.get(
             PlayerTransformationRenderer.getAppearanceId(player));
-        if (appearance != null) {
+        if (PlayerTransformationRenderer.isBiokinesesEmergency(player)) {
+            this.scaleWidth = 1.0F;
+            this.scaleHeight = 1.0F;
+        } else if (appearance != null) {
             this.scaleWidth = appearance.scale();
             this.scaleHeight = appearance.scale();
+        } else {
+            this.scaleWidth = 1.0F;
+            this.scaleHeight = 1.0F;
         }
 
         try {
@@ -68,6 +77,50 @@ public final class TransformedPlayerRenderer
             ? super.getTextureLocation(player)
             : PlayerTransformationRenderer.getTransformationTexture(
                 player, appearance, PlayerTransformationRenderer.getSkinIndex(player));
+    }
+
+    @Override
+    public Vec3 getRenderOffset(AbstractClientPlayer player, float partialTick) {
+        return player.isCrouching()
+            ? new Vec3(0.0, -0.125, 0.0)
+            : super.getRenderOffset(player, partialTick);
+    }
+
+    /**
+     * GeoReplacedEntityRenderer has no PlayerRenderer.setupRotations override.
+     * Preserve vanilla's swim/crawl root transform here; the Gecko animation
+     * controllers then only animate the limbs.
+     */
+    @Override
+    protected void applyRotations(PlayerTransformationAnimatable animatable,
+                                  PoseStack poseStack,
+                                  float ageInTicks,
+                                  float rotationYaw,
+                                  float partialTick) {
+        AbstractClientPlayer player = animatable.getCurrentPlayer();
+        if (player == null) {
+            super.applyRotations(animatable, poseStack, ageInTicks,
+                rotationYaw, partialTick);
+            return;
+        }
+
+        float swimAmount = player.getSwimAmount(partialTick);
+        if (player.isFallFlying() || swimAmount <= 0.0F) {
+            super.applyRotations(animatable, poseStack, ageInTicks,
+                rotationYaw, partialTick);
+            return;
+        }
+
+        super.applyRotations(animatable, poseStack, ageInTicks,
+            rotationYaw, partialTick);
+        float viewXRot = player.getViewXRot(partialTick);
+        float swimRotation = player.isInWater() ? -90.0F - viewXRot : -90.0F;
+        poseStack.mulPose(Axis.XP.rotationDegrees(
+            Mth.lerp(swimAmount, 0.0F, swimRotation)));
+
+        if (player.isVisuallySwimming()) {
+            poseStack.translate(0.0F, -1.0F, 0.3F);
+        }
     }
 
     @Override

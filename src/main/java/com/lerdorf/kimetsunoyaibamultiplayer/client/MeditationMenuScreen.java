@@ -1,5 +1,8 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.client;
 
+import com.lerdorf.kimetsunoyaibamultiplayer.api.Bone;
+import com.lerdorf.kimetsunoyaibamultiplayer.api.BoneStatus;
+import com.lerdorf.kimetsunoyaibamultiplayer.injury.BoneStatusManager;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.ModItems;
 import com.lerdorf.kimetsunoyaibamultiplayer.meditation.MeditationMenuData;
 import com.lerdorf.kimetsunoyaibamultiplayer.meditation.MeditationMenuService;
@@ -7,18 +10,28 @@ import com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.AdjustPassiveSkillPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.RequestBloodDemonArtBuilderPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.SelectMeditationTargetPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.RequestMeditationWaypointPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.SwordDisplayConfig;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import org.joml.Quaternionf;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class MeditationMenuScreen extends Screen {
@@ -44,6 +57,7 @@ public class MeditationMenuScreen extends Screen {
     private final List<InfoHitbox> infoHitboxes = new ArrayList<>();
     private final List<EntryHitbox> questHitboxes = new ArrayList<>();
     private final List<EntryHitbox> locationHitboxes = new ArrayList<>();
+    private final List<EntryHitbox> waypointHitboxes = new ArrayList<>();
     private final List<PassiveSkillHitbox> passiveSkillHitboxes = new ArrayList<>();
     private ItemStack hoveredStack = ItemStack.EMPTY;
     private List<Component> hoveredTooltip = List.of();
@@ -68,6 +82,7 @@ public class MeditationMenuScreen extends Screen {
     private double localSheathRotateX;
     private double localSheathRotateY;
     private double localSheathRotateZ;
+    private HealthPreviewPlayer healthPreviewPlayer;
 
     public MeditationMenuScreen(MeditationMenuData data) {
         super(Component.literal("Meditation"));
@@ -133,6 +148,7 @@ public class MeditationMenuScreen extends Screen {
         infoHitboxes.clear();
         questHitboxes.clear();
         locationHitboxes.clear();
+        waypointHitboxes.clear();
         passiveSkillHitboxes.clear();
         demonEyesButtonBounds = null;
         bloodDemonArtBuilderButtonBounds = null;
@@ -159,6 +175,7 @@ public class MeditationMenuScreen extends Screen {
             case NAVIGATION -> renderNavigationTab(guiGraphics, left, top, mouseX, mouseY);
             case SKILLS -> renderSkillsTab(guiGraphics, left, top);
             case COSMETICS -> renderCosmeticsTab(guiGraphics, left, top);
+            case HEALTH -> renderHealthTab(guiGraphics, left, top);
         }
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
@@ -173,13 +190,15 @@ public class MeditationMenuScreen extends Screen {
     private void renderTabs(GuiGraphics guiGraphics, int left, int top, int mouseX, int mouseY) {
         int tabX = left + 12;
         for (Tab tab : Tab.values()) {
-            int tabWidth = 70;
+            int tabWidth = 65;
             int tabHeight = TAB_HEIGHT;
+            boolean enabled = tab != Tab.NAVIGATION || data.navigationEnabled();
             boolean hovered = mouseX >= tabX && mouseX <= tabX + tabWidth && mouseY >= top + TAB_Y && mouseY <= top + TAB_Y + TAB_HEIGHT;
             boolean selected = tab == activeTab;
-            int fill = selected ? 0xFFAE8A4F : hovered ? 0xFF6B5741 : 0xFF4A3B32;
+            int fill = !enabled ? 0xFF292522 : selected ? 0xFFAE8A4F : hovered ? 0xFF6B5741 : 0xFF4A3B32;
             guiGraphics.fill(tabX, top + TAB_Y, tabX + tabWidth, top + TAB_Y + TAB_HEIGHT, fill);
-            guiGraphics.drawCenteredString(font, tab.label, tabX + tabWidth / 2, top + TAB_Y + 5, selected ? 0x1D1208 : 0xF3E0C2);
+            guiGraphics.drawCenteredString(font, tab.label, tabX + tabWidth / 2, top + TAB_Y + 5,
+                !enabled ? 0xFF77716A : selected ? 0x1D1208 : 0xF3E0C2);
             tabBounds.add(new Rect2i(tabX, top + TAB_Y, tabWidth, tabHeight));
             tabX += tabWidth + 6;
         }
@@ -254,6 +273,11 @@ public class MeditationMenuScreen extends Screen {
     }
 
     private void renderNavigationTab(GuiGraphics guiGraphics, int left, int top, int mouseX, int mouseY) {
+        if (!data.navigationEnabled()) {
+            guiGraphics.drawCenteredString(font, "Navigation is disabled while custom progression is disabled.",
+                left + PANEL_WIDTH / 2, top + BODY_TOP + 52, 0xD9C6A1);
+            return;
+        }
         int bodyTop = top + BODY_TOP;
         int bodyBottom = top + PANEL_HEIGHT - BODY_BOTTOM_MARGIN;
         int listLeft = left + INNER_MARGIN;
@@ -279,7 +303,8 @@ public class MeditationMenuScreen extends Screen {
 
         renderQuestList(guiGraphics, listLeft + 4, questBoxTop + 20, listWidth - 12, questBoxBottom - questBoxTop - 24, mouseX, mouseY);
         renderLocationList(guiGraphics, listLeft + 4, locationBoxTop + 20, listWidth - 12, locationBoxBottom - locationBoxTop - 24, mouseX, mouseY);
-        renderDetailPane(guiGraphics, detailLeft + 8, bodyTop + 8, detailRight - detailLeft - 16, bodyBottom - bodyTop - 16);
+        renderDetailPane(guiGraphics, detailLeft + 8, bodyTop + 8, detailRight - detailLeft - 16,
+            bodyBottom - bodyTop - 16, mouseX, mouseY);
     }
 
     private void renderQuestList(GuiGraphics guiGraphics, int x, int y, int width, int height, int mouseX, int mouseY) {
@@ -293,12 +318,14 @@ public class MeditationMenuScreen extends Screen {
             boolean hovered = mouseX >= x && mouseX <= x + width && mouseY >= rowTop && mouseY <= rowTop + 16;
             int fill = quest.selected() ? 0xFF9B7443 : hovered ? 0xFF604A33 : 0xFF392D24;
             guiGraphics.fill(x, rowTop, x + width, rowTop + 16, fill);
-            guiGraphics.renderItem(new ItemStack(ModItems.QUEST_SCROLL.get()), x + 1, rowTop);
+            ItemStack questStack = new ItemStack(ModItems.QUEST_SCROLL.get());
+            questStack.setHoverName(Component.literal(quest.name()).withStyle(style -> style.withItalic(false)));
+            guiGraphics.renderItem(questStack, x + 1, rowTop);
             guiGraphics.drawString(font, font.plainSubstrByWidth(quest.name(), width - 24), x + 20, rowTop + 4,
                 quest.completed() ? 0xA4FFB1 : 0xF3E0C2, false);
             questHitboxes.add(new EntryHitbox(new Rect2i(x, rowTop, width, 16), MeditationMenuService.SELECTED_TYPE_QUEST, quest.id()));
             if (hovered) {
-                hoveredStack = new ItemStack(ModItems.QUEST_SCROLL.get());
+                hoveredStack = questStack;
                 hoveredTooltip = buildQuestTooltip(quest);
             }
         }
@@ -317,11 +344,13 @@ public class MeditationMenuScreen extends Screen {
             boolean hovered = mouseX >= x && mouseX <= x + width && mouseY >= rowTop && mouseY <= rowTop + 16;
             int fill = location.selected() ? 0xFF688B72 : hovered ? 0xFF475F4E : 0xFF2D3A31;
             guiGraphics.fill(x, rowTop, x + width, rowTop + 16, fill);
-            guiGraphics.renderItem(new ItemStack(ModItems.NAV_PIN_WAYPOINT.get()), x + 1, rowTop);
+            ItemStack locationStack = new ItemStack(ModItems.NAV_PIN_WAYPOINT.get());
+            locationStack.setHoverName(Component.literal(location.name()).withStyle(style -> style.withItalic(false)));
+            guiGraphics.renderItem(locationStack, x + 1, rowTop);
             guiGraphics.drawString(font, font.plainSubstrByWidth(location.name(), width - 24), x + 20, rowTop + 4, 0xE5F2DD, false);
             locationHitboxes.add(new EntryHitbox(new Rect2i(x, rowTop, width, 16), MeditationMenuService.SELECTED_TYPE_LOCATION, location.id()));
             if (hovered) {
-                hoveredStack = new ItemStack(ModItems.NAV_PIN_WAYPOINT.get());
+                hoveredStack = locationStack;
                 hoveredTooltip = List.of(
                     Component.literal(location.name()).withStyle(ChatFormatting.WHITE),
                     Component.literal(location.description()).withStyle(ChatFormatting.GRAY)
@@ -332,7 +361,8 @@ public class MeditationMenuScreen extends Screen {
         renderScrollbar(guiGraphics, x + width + 2, y, y + height, data.locations().size(), visible, locationScroll);
     }
 
-    private void renderDetailPane(GuiGraphics guiGraphics, int x, int y, int width, int height) {
+    private void renderDetailPane(GuiGraphics guiGraphics, int x, int y, int width, int height,
+                                  int mouseX, int mouseY) {
         SelectedEntry selected = getSelectedEntry();
         if (selected == null) {
             guiGraphics.drawString(font, "Select a quest or location.", x, y, 0xF0E3C2, false);
@@ -343,10 +373,24 @@ public class MeditationMenuScreen extends Screen {
         List<DetailLine> detailLines = new ArrayList<>();
         
         // Title
-        for (FormattedCharSequence sequence : font.split(Component.literal(selected.title()), width)) {
+        for (FormattedCharSequence sequence : font.split(Component.literal(selected.title()), width - 22)) {
             detailLines.add(new DetailLine(sequence, 0xF5D18A));
         }
         detailLines.add(new DetailLine(null, 0)); // spacer
+
+        ItemStack waypointStack = new ItemStack(ModItems.NAV_PIN_WAYPOINT.get());
+        waypointStack.setHoverName(Component.literal("Waypoint").withStyle(style -> style.withItalic(false)));
+        int pinX = x + width - 18;
+        guiGraphics.renderItem(waypointStack, pinX, y);
+        String selectedType = selected.quest != null
+            ? MeditationMenuService.SELECTED_TYPE_QUEST
+            : MeditationMenuService.SELECTED_TYPE_LOCATION;
+        String selectedId = selected.quest != null ? selected.quest.id() : selected.location.id();
+        Rect2i pinBounds = new Rect2i(pinX, y, 16, 16);
+        waypointHitboxes.add(new EntryHitbox(pinBounds, selectedType, selectedId));
+        if (contains(pinBounds, mouseX, mouseY)) {
+            hoveredStack = waypointStack;
+        }
 
         if (selected.quest != null) {
             // Progress text
@@ -387,13 +431,6 @@ public class MeditationMenuScreen extends Screen {
             detailLines.add(new DetailLine(null, 0)); // spacer
             for (FormattedCharSequence seq : font.split(Component.literal(selected.location.description()), width - 24)) {
                 detailLines.add(new DetailLine(seq, 0xEADCC0, 22));
-            }
-            detailLines.add(new DetailLine(null, 0)); // spacer
-            for (FormattedCharSequence seq : wrapLines(List.of(
-                    "Selection persistence is wired in.",
-                    "Navigation behavior comes next."
-                ), width)) {
-                detailLines.add(new DetailLine(seq, 0xCBE7C8));
             }
         }
 
@@ -550,6 +587,112 @@ public class MeditationMenuScreen extends Screen {
         guiGraphics.drawString(font, "Customize how your sheath appears to other players.", cardLeft, y + 58, 0xB8A48B, false);
     }
 
+    private void renderHealthTab(GuiGraphics guiGraphics, int left, int top) {
+        int bodyLeft = left + INNER_MARGIN;
+        int bodyTop = top + BODY_TOP;
+        int bodyRight = left + PANEL_WIDTH - INNER_MARGIN;
+        int bodyBottom = top + PANEL_HEIGHT - BODY_BOTTOM_MARGIN;
+        guiGraphics.fill(bodyLeft, bodyTop, bodyRight, bodyBottom, 0xAA15100E);
+        guiGraphics.drawCenteredString(font, "Bone Health",
+            (bodyLeft + bodyRight) / 2, bodyTop + 5, 0xF5D18A);
+
+        if (minecraft == null || minecraft.player == null) {
+            return;
+        }
+
+        int centerX = (bodyLeft + bodyRight) / 2;
+        int previewBaseY = bodyBottom - 7;
+        int previewScale = 68;
+        guiGraphics.fill(centerX - 48, bodyTop + 18, centerX + 48, bodyBottom - 4, 0x55110C0A);
+
+        HealthPreviewPlayer preview = ensureHealthPreviewPlayer();
+        if (preview == null) {
+            return;
+        }
+
+        preview.copyFrom(minecraft.player);
+        preview.setPose(Pose.STANDING);
+        preview.setXRot(0.0F);
+        preview.setYRot(180.0F);
+        preview.yBodyRot = 180.0F;
+        preview.yHeadRot = 180.0F;
+        preview.yBodyRotO = 180.0F;
+        preview.yHeadRotO = 180.0F;
+        preview.setOnGround(true);
+        BoneStatusPreviewState.begin(minecraft.player, preview);
+        try {
+            InventoryScreen.renderEntityInInventory(guiGraphics, centerX, previewBaseY, previewScale,
+                new Quaternionf().rotateZ((float) Math.PI), new Quaternionf(), preview);
+        } finally {
+            BoneStatusPreviewState.end();
+        }
+
+        drawBoneStatus(guiGraphics, minecraft.player, Bone.HEAD, bodyLeft + 6, bodyTop + 24);
+        drawBoneStatus(guiGraphics, minecraft.player, Bone.BODY, bodyLeft + 6, bodyTop + 49);
+        drawBoneStatus(guiGraphics, minecraft.player, Bone.LEFT_ARM, bodyLeft + 6, bodyTop + 74);
+        drawBoneStatus(guiGraphics, minecraft.player, Bone.LEFT_LEG, bodyLeft + 6, bodyTop + 99);
+        drawBoneStatus(guiGraphics, minecraft.player, Bone.RIGHT_ARM, bodyRight - 108, bodyTop + 74);
+        drawBoneStatus(guiGraphics, minecraft.player, Bone.RIGHT_LEG, bodyRight - 108, bodyTop + 99);
+    }
+
+    private void drawBoneStatus(GuiGraphics guiGraphics, net.minecraft.world.entity.LivingEntity entity,
+                                Bone bone, int x, int y) {
+        BoneStatus status = BoneStatusManager.getBoneStatus(entity, bone);
+        String boneName = bone.getNbtKey().replace('_', ' ');
+        boneName = Character.toUpperCase(boneName.charAt(0)) + boneName.substring(1);
+        Component label = Component.literal(boneName + ": " +
+            status.name().toLowerCase(Locale.ROOT))
+            .withStyle(style -> style.withColor(statusColor(status))
+                .withItalic(status == BoneStatus.SEVERED));
+        guiGraphics.drawString(font, label, x, y, statusColor(status));
+    }
+
+    private HealthPreviewPlayer ensureHealthPreviewPlayer() {
+        if (minecraft == null || minecraft.level == null || minecraft.player == null) {
+            healthPreviewPlayer = null;
+            return null;
+        }
+        if (healthPreviewPlayer == null
+            || !healthPreviewPlayer.getUUID().equals(minecraft.player.getUUID())) {
+            healthPreviewPlayer = new HealthPreviewPlayer(minecraft.level, minecraft.player);
+        }
+        return healthPreviewPlayer;
+    }
+
+    private int statusColor(BoneStatus status) {
+        return switch (status) {
+            case HEALTHY -> 0x55FF55;
+            case INJURED -> 0xFFFF55;
+            case DISLOCATED -> 0xFFAA00;
+            case BROKEN -> 0xFF5555;
+            case INCAPACITATED -> 0xAA00AA;
+            case SEVERED -> 0x550000;
+        };
+    }
+
+    private static final class HealthPreviewPlayer extends RemotePlayer {
+        private Player appearanceSource;
+
+        private HealthPreviewPlayer(ClientLevel level, Player source) {
+            super(level, source.getGameProfile());
+            this.appearanceSource = source;
+        }
+
+        private void copyFrom(Player source) {
+            appearanceSource = source;
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                setItemSlot(slot, source.getItemBySlot(slot).copy());
+            }
+        }
+
+        @Override
+        public boolean isModelPartShown(PlayerModelPart part) {
+            return appearanceSource == null
+                ? super.isModelPartShown(part)
+                : appearanceSource.isModelPartShown(part);
+        }
+    }
+
     private void renderPassiveSkillsView(GuiGraphics guiGraphics, int bodyLeft, int bodyTop, int bodyRight, int bodyBottom) {
         passiveSkillsBackButtonBounds = new Rect2i(bodyLeft + 8, bodyTop + 8, 54, 18);
         renderButton(guiGraphics, passiveSkillsBackButtonBounds, "Back", 0xFF4A3B32, 0xF3E0C2);
@@ -687,7 +830,11 @@ public class MeditationMenuScreen extends Screen {
             for (int i = 0; i < tabBounds.size(); i++) {
                 Rect2i rect = tabBounds.get(i);
                 if (contains(rect, mouseX, mouseY)) {
-                    activeTab = Tab.values()[i];
+                    Tab clickedTab = Tab.values()[i];
+                    if (clickedTab == Tab.NAVIGATION && !data.navigationEnabled()) {
+                        return true;
+                    }
+                    activeTab = clickedTab;
                     return true;
                 }
             }
@@ -700,6 +847,13 @@ public class MeditationMenuScreen extends Screen {
                 }
             }
             if (activeTab == Tab.NAVIGATION) {
+                for (EntryHitbox hitbox : waypointHitboxes) {
+                    if (contains(hitbox.rect, mouseX, mouseY)) {
+                        ModNetworking.sendToServer(new RequestMeditationWaypointPacket(
+                            hitbox.type, hitbox.id));
+                        return true;
+                    }
+                }
                 for (EntryHitbox hitbox : questHitboxes) {
                     if (contains(hitbox.rect, mouseX, mouseY)) {
                         select(hitbox.type, hitbox.id);
@@ -960,10 +1114,6 @@ public class MeditationMenuScreen extends Screen {
             count += 1 + prefixWrappedLines(selected.quest.rewards(), "- ", width).size();
         } else {
             count += font.split(Component.literal(selected.location.description()), width - 24).size();
-            count += 1 + wrapLines(List.of(
-                "Selection persistence is wired in.",
-                "Navigation behavior comes next."
-            ), width).size();
         }
         return count;
     }
@@ -1005,6 +1155,7 @@ public class MeditationMenuScreen extends Screen {
             type,
             id,
             data.demonPlayer(),
+            data.navigationEnabled(),
             data.slayerExperienceVisible(),
             data.slayerExperience(),
             data.slayerExperienceProgress(),
@@ -1030,7 +1181,8 @@ public class MeditationMenuScreen extends Screen {
         INFO("Info"),
         NAVIGATION("Navigation"),
         SKILLS("Skills"),
-        COSMETICS("Cosmetics");
+        COSMETICS("Cosmetics"),
+        HEALTH("Health");
 
         private final String label;
 

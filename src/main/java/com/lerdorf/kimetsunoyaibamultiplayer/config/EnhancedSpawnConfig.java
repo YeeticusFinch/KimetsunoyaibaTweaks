@@ -60,6 +60,13 @@ public class EnhancedSpawnConfig {
                     "- kimetsunoyaiba:nezuko -> kimetsunoyaibamultiplayer:nezuko")
             .define("replace_base_nezuko", true);
 
+    private static final ForgeConfigSpec.BooleanValue REPLACE_BASE_ALLIED_DEMONS = BUILDER
+            .comment("Replace base mod Tamayo and Yushiro with the allied demon entities from this mod.",
+                    "Replaces:",
+                    "- kimetsunoyaiba:tamayo -> kimetsunoyaibamultiplayer:tamayo",
+                    "- kimetsunoyaiba:yushiro -> kimetsunoyaibamultiplayer:yushiro")
+            .define("replace_base_allied_demons", true);
+
     private static final ForgeConfigSpec.BooleanValue PREVENT_YORICHI_TYPE_ZERO_NATURAL_SPAWNS = BUILDER
             .comment("Prevent Yorichi Type 0 from spawning naturally.",
                     "When enabled, kimetsunoyaiba:yorichi_0 is blocked from natural spawning anywhere.",
@@ -236,6 +243,7 @@ public class EnhancedSpawnConfig {
     public static boolean disableTweaksDemons = false;
     public static boolean replaceBaseGenericDemonSlayers = true;
     public static boolean replaceBaseNezuko = true;
+    public static boolean replaceBaseAlliedDemons = true;
     public static boolean preventYorichiTypeZeroNaturalSpawns = true;
     public static double genericDemonSpawnRate = 0.4;
     public static double genericDemonSlayerSpawnRate = 0.1;
@@ -285,6 +293,7 @@ public class EnhancedSpawnConfig {
         disableTweaksDemons = DISABLE_TWEAKS_DEMONS.get();
         replaceBaseGenericDemonSlayers = REPLACE_BASE_GENERIC_DEMON_SLAYERS.get();
         replaceBaseNezuko = REPLACE_BASE_NEZUKO.get();
+        replaceBaseAlliedDemons = REPLACE_BASE_ALLIED_DEMONS.get();
         preventYorichiTypeZeroNaturalSpawns = PREVENT_YORICHI_TYPE_ZERO_NATURAL_SPAWNS.get();
         genericDemonSpawnRate = GENERIC_DEMON_SPAWN_RATE.get();
         genericDemonSlayerSpawnRate = GENERIC_DEMON_SLAYER_SPAWN_RATE.get();

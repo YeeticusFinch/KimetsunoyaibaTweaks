@@ -1,6 +1,8 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.RuiBloodDemonArt;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.SoundHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -42,6 +44,7 @@ public class RuiDecapitatedHeadEntity extends Mob implements GeoEntity {
     private boolean returning;
     private int returnTick;
     private Vec3 returnStart = Vec3.ZERO;
+    private boolean headLandSoundPlayed;
 
     public RuiDecapitatedHeadEntity(EntityType<? extends Mob> type, Level level) {
         super(type, level);
@@ -145,6 +148,11 @@ public class RuiDecapitatedHeadEntity extends Mob implements GeoEntity {
             move(MoverType.SELF, getDeltaMovement());
             Vec3 motion = getDeltaMovement();
             if (onGround()) {
+                if (!headLandSoundPlayed && level() instanceof ServerLevel serverLevel) {
+                    headLandSoundPlayed = true;
+                    SoundHelper.playAt(serverLevel, this, ModSounds.HEAD_LAND.get(),
+                        net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
+                }
                 setDeltaMovement(motion.x * 0.62D, 0.0D, motion.z * 0.62D);
             } else {
                 setDeltaMovement(motion.x * 0.99D, motion.y, motion.z * 0.99D);

@@ -3,6 +3,7 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities.client;
 import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
 import com.lerdorf.kimetsunoyaibamultiplayer.client.ShimmerCompat;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BloodLanceEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.ModItems;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -41,7 +42,7 @@ public final class BloodLanceRenderer extends EntityRenderer<BloodLanceEntity> {
                              MultiBufferSource bufferSource, int packedLight) {
         poseStack.pushPose();
         poseStack.scale(1.5F, 1.5F, 1.5F);
-        Vec3 velocity = entity.getDeltaMovement();
+        Vec3 velocity = KNYGravity.getWorldVelocity(entity);
         if (velocity.lengthSqr() > 1.0E-8D) {
             Vector3f target = new Vector3f((float) velocity.x, (float) velocity.y,
                 (float) velocity.z).normalize();

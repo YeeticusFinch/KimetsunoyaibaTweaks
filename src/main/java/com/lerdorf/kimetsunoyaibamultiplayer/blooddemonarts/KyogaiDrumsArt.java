@@ -10,6 +10,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.AbilityScheduler
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.MovementHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.compat.GravityApiCompat;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.KyogaiClawEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.KyogaiEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.KNYGravity;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.field.GravityField;
@@ -73,8 +74,10 @@ public final class KyogaiDrumsArt {
     private static final double FACING_SAFE_DOT = Math.sqrt(0.5D);
     private static final int ROOM_TELEPORT_RETRIES = 10;
     private static final int ROOM_TELEPORT_ATTEMPTS = 80;
+    private static final double MAX_TARGET_TELEPORT_DISTANCE = 64.0D;
     private static final double CLAW_SURFACE_RANGE = 30.0D;
     private static final Map<UUID, FieldState> ACTIVE_FIELDS = new HashMap<>();
+    private static final String NEXT_QUEST_ART_TICK = "KnYKyogaiNextDrumArtTick";
     private KyogaiDrumsArt() {
     }
 
@@ -122,6 +125,33 @@ public final class KyogaiDrumsArt {
                 sound, SoundSource.HOSTILE, 1.0F, 0.9F + entity.getRandom().nextFloat() * 0.2F);
             ability.execute(entity, serverLevel);
         }, DRUM_HIT_TICKS);
+    }
+
+    /** Uses Kyogai's drum abilities from his quest combat AI. */
+    public static void tryUseQuestDrumArt(LivingEntity entity, ServerLevel level) {
+        long now = level.getGameTime();
+        if (now < entity.getPersistentData().getLong(NEXT_QUEST_ART_TICK)) {
+            return;
+        }
+        entity.getPersistentData().putLong(NEXT_QUEST_ART_TICK, now + 70L
+            + entity.getRandom().nextInt(50));
+        switch (entity.getRandom().nextInt(5)) {
+            case 0 -> executeDrum(entity, level, "drum_right_shoulder",
+                ModSounds.DRUM_RIGHT_SHOULDER.get(),
+                KyogaiDrumsArt::rightShoulder);
+            case 1 -> executeDrum(entity, level, "drum_left_shoulder",
+                ModSounds.DRUM_LEFT_SHOULDER.get(),
+                KyogaiDrumsArt::leftShoulder);
+            case 2 -> executeDrum(entity, level, "drum_right_leg",
+                ModSounds.DRUM_RIGHT_LEG.get(),
+                KyogaiDrumsArt::forward);
+            case 3 -> executeDrum(entity, level, "drum_left_leg",
+                ModSounds.DRUM_LEFT_LEG.get(),
+                KyogaiDrumsArt::backward);
+            default -> executeDrum(entity, level, "drum_naval",
+                ModSounds.DRUM_NAVEL.get(),
+                KyogaiDrumsArt::navel);
+        }
     }
 
     private static void rightShoulder(LivingEntity entity, ServerLevel level) {
@@ -379,9 +409,14 @@ public final class KyogaiDrumsArt {
     }
 
     private static void teleportTarget(LivingEntity entity, ServerLevel level) {
+        // Kyogai's NPC AI must never use the player-target teleport form.
+        if (entity instanceof KyogaiEntity) {
+            return;
+        }
         LivingEntity target = findCrosshairTarget(entity, level);
-        if (target != null) {
-            teleportToRoom(target, level);
+        if (target != null
+            && target.distanceToSqr(entity) <= MAX_TARGET_TELEPORT_DISTANCE * MAX_TARGET_TELEPORT_DISTANCE) {
+            teleportToRoom(target, level, entity, MAX_TARGET_TELEPORT_DISTANCE);
         }
     }
 
@@ -409,13 +444,23 @@ public final class KyogaiDrumsArt {
     }
 
     private static void teleportToRoom(LivingEntity entity, ServerLevel level) {
+        teleportToRoom(entity, level, null, Double.MAX_VALUE);
+    }
+
+    private static void teleportToRoom(LivingEntity entity, ServerLevel level,
+                                       LivingEntity user, double maxDistanceFromUser) {
         BlockPos origin = entity.blockPosition();
+        double maxDistanceSqr = maxDistanceFromUser * maxDistanceFromUser;
         for (int retry = 0; retry < ROOM_TELEPORT_RETRIES; retry++) {
             for (int attempt = 0; attempt < ROOM_TELEPORT_ATTEMPTS; attempt++) {
                 int x = origin.getX() + level.random.nextInt(101) - 50;
                 int y = origin.getY() + level.random.nextInt(21) - 10;
                 int z = origin.getZ() + level.random.nextInt(101) - 50;
                 BlockPos candidate = new BlockPos(x, y, z);
+                if (user != null
+                    && user.distanceToSqr(x + 0.5D, y, z + 0.5D) > maxDistanceSqr) {
+                    continue;
+                }
                 if (!isSafeRoom(level, entity, candidate)) {
                     continue;
                 }
@@ -485,7 +530,8 @@ public final class KyogaiDrumsArt {
 
     private static Vec3 lookWorld(LivingEntity entity) {
         if (!KNYGravity.isEnabled()) {
-            return entity.getLookAngle().normalize();
+            return com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                .lookDirection(entity).normalize();
         }
         return GravityDirectionHelper.getLookDirection(entity).normalize();
     }

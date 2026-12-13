@@ -1,6 +1,8 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.util;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.api.SwordMetadataRegistry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 
@@ -28,6 +30,12 @@ public final class DualWieldHelper {
             return false;
         }
 
+        // Beast/Inosuke swords are dual-wield weapons even when a metadata
+        // entry has not been registered for one of the compatible namespaces.
+        if (isBeastSword(mainHand) && isBeastSword(offHand)) {
+            return true;
+        }
+
         SwordMetadataRegistry.SwordMetadata mainMeta = SwordMetadataRegistry.getMetadata(mainHand.getItem());
         SwordMetadataRegistry.SwordMetadata offMeta = SwordMetadataRegistry.getMetadata(offHand.getItem());
         if (mainMeta == null || offMeta == null) {
@@ -45,5 +53,14 @@ public final class DualWieldHelper {
         }
 
         return mainStyle.equals(offStyle);
+    }
+
+    private static boolean isBeastSword(ItemStack stack) {
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (id == null) {
+            return false;
+        }
+        return "nichirinsword_beast".equals(id.getPath())
+            || "nichirinsword_inosuke".equals(id.getPath());
     }
 }

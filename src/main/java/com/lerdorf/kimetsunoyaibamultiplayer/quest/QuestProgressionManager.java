@@ -105,7 +105,8 @@ public final class QuestProgressionManager {
     private static final TagKey<EntityType<?>> WOMAN =
         TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("forge", "woman"));
     private static final ResourceLocation VILLAGE_SWAMP = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "village_swamp");
-    private static final ResourceLocation HOUSE_TAMAYO = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_tamayo");
+    private static final ResourceLocation HOUSE_TAMAYO =
+        ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "tamayo_house");
     private static final ResourceLocation SUSAMARU_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "susamaru");
     private static final ResourceLocation YAHABA_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "yahaba");
     private static final String SWORDSMITH_VILLAGE_LOCATION_ID = "swordsmith_village";
@@ -114,7 +115,7 @@ public final class QuestProgressionManager {
     private static final String SWORDSMITH_NAV_STRUCTURE_Z = "KnYSwordsmithVillageNavStructureZ";
     private static final String SWORDSMITH_NAV_KAKUSHI_TAG = "KnYSwordsmithVillageGuideKakushi";
     private static final int SWORDSMITH_NAV_MESSAGE_COOLDOWN_TICKS = 20 * 30;
-    private static final double SWORDSMITH_KAKUSHI_SEARCH_RADIUS = 48.0D;
+    private static final double SWORDSMITH_KAKUSHI_SEARCH_RADIUS = 500.0D;
     private static final double SWORDSMITH_KAKUSHI_SPAWN_GUARD_RADIUS = 20.0D;
     private static final ResourceLocation KAKUSHI_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "kakushi");
     private static final ResourceLocation SWORDSMITH_VILLAGE_DIMENSION =
@@ -150,12 +151,12 @@ public final class QuestProgressionManager {
 
         // Process any queued delayed messages
         QuestScenarioActions.processDelayedMessages(player);
-        tickSwordsmithVillageNavigation(player);
 
         QuestRuntimeContext context = getOrInitializeContext(player, role);
         if (context == null) {
             return;
         }
+        TsuzumiMansionScenario.tickPendingSupportNpcCleanup(player);
 
         QuestStepDefinition step = context.step();
         if (!player.getPersistentData().getBoolean(ACTIVE_STEP_STARTED)) {
@@ -791,6 +792,30 @@ public final class QuestProgressionManager {
         return players;
     }
 
+    public static List<ServerPlayer> getPlayersSharingAsakusa(ServerPlayer source, double radius) {
+        List<ServerPlayer> players = new ArrayList<>();
+        if (source == null || !(source.level() instanceof ServerLevel serverLevel)) {
+            return players;
+        }
+        QuestRuntimeContext sourceContext = getOrInitializeContext(
+            source, MeditationMenuService.resolveRoleForProgression(source));
+        if (!isCruelAsakusa(sourceContext)) {
+            return players;
+        }
+        double radiusSqr = radius * radius;
+        for (ServerPlayer candidate : serverLevel.players()) {
+            if (candidate.distanceToSqr(source) > radiusSqr) {
+                continue;
+            }
+            QuestRuntimeContext candidateContext = getOrInitializeContext(
+                candidate, MeditationMenuService.resolveRoleForProgression(candidate));
+            if (isCruelAsakusa(candidateContext)) {
+                players.add(candidate);
+            }
+        }
+        return players;
+    }
+
     public static void tickPermanenceSlayersBloodVillageAmbush(ServerPlayer player, QuestRuntimeContext context) {
         if (!isPermanenceSlayersBloodVillageAmbushActive(context)) {
             return;
@@ -1378,9 +1403,9 @@ public final class QuestProgressionManager {
         if (isInSwordsmithVillage(player)) {
             MarkerResult villageMarker = resolveSwordsmithVillageWorldMarker(player);
             if (villageMarker != null) {
-                sendCrowMarker(player, villageMarker);
+                sendCrowMarker(player, villageMarker, waypointSoundForSpeaker(speaker));
                 player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + villageMarker.name() + " is at "
-                    + formatCrowQuestCoordinates(villageMarker.position(), villageMarker.targetLocation())));
+                    + formatMarkerCoordinates(villageMarker)));
                 return true;
             }
         }
@@ -1388,9 +1413,9 @@ public final class QuestProgressionManager {
         // First check meditation menu selection for waypoint
         MarkerResult meditationMarker = resolveMeditationMenuMarker(player, role);
         if (meditationMarker != null) {
-            sendCrowMarker(player, meditationMarker);
+            sendCrowMarker(player, meditationMarker, waypointSoundForSpeaker(speaker));
             player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + meditationMarker.name() + " is at "
-                + formatCrowQuestCoordinates(meditationMarker.position(), meditationMarker.targetLocation())));
+                + formatMarkerCoordinates(meditationMarker)));
             if (meditationMarker.extraCrowMessage() != null && !meditationMarker.extraCrowMessage().isBlank()) {
                 player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + meditationMarker.extraCrowMessage()));
             }
@@ -1405,7 +1430,22 @@ public final class QuestProgressionManager {
         }
 
         if (isPermanenceFirstTaste(context)) {
-            return handlePermanenceFirstTasteCrowInteract(player, context);
+            return handlePermanenceFirstTasteCrowInteract(player, context, speaker);
+        }
+
+        Boolean requiredDay = context.step().requiredTimeOfDay();
+        if (requiredDay != null && !isStepStartTimeSatisfied(player, context.step())) {
+            player.sendSystemMessage(Component.literal(requiredDay
+                ? "§6[" + speaker + "] §fThis quest step can begin during the daytime. Please wait until day."
+                : "§6[" + speaker + "] §fThis quest step can begin at night. Please wait until nighttime."));
+            return true;
+        }
+
+        if (isTsuzumiZenitsuStep(context)
+            && !TsuzumiMansionScenario.isMansionLocated(player)) {
+            player.sendSystemMessage(Component.literal(
+                "§6[" + speaker + "] §fTsuzumi Mansion is still being located... please wait."));
+            return true;
         }
 
         Vec3 targetLocation = resolveQuestMarkerTargetLocation(player, context);
@@ -1414,7 +1454,7 @@ public final class QuestProgressionManager {
             if ("encounter_swamp_demon".equals(context.step().id()) || "kill_swamp_demon".equals(context.step().id())) {
                 BlockPos targetPos = resolveSwampDemonPosition(player);
                 if (targetPos != null) {
-                    targetLocation = Vec3.atBottomCenterOf(targetPos);
+                    targetLocation = Vec3.atCenterOf(targetPos);
                 }
             }
         }
@@ -1426,12 +1466,17 @@ public final class QuestProgressionManager {
 
         ModNetworking.sendToPlayer(new SetCrowQuestMarkerPacket(
             targetLocation,
-            20 * 60
+            20 * 60,
+            -1,
+            waypointSoundForSpeaker(speaker)
         ), player);
         BlockPos targetPos = resolveMarkerTarget(player, context);
         if (targetPos != null) {
             player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + context.step().title() + " is at "
-                + formatCrowQuestCoordinates(targetPos, targetLocation)));
+                + (isTsuzumiZenitsuStep(context)
+                    && !TsuzumiMansionScenario.isZenitsuLoadedForWaypoint(player)
+                    ? targetPos.getX() + " ~ " + targetPos.getZ()
+                    : formatCrowQuestCoordinates(player, context, targetPos, targetLocation))));
         } else {
             player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + context.step().title() + " is nearby."));
         }
@@ -1500,11 +1545,23 @@ public final class QuestProgressionManager {
         return new MarkerResult("Swordsmith Village Exit", entry);
     }
 
-    private static void sendCrowMarker(ServerPlayer player, MarkerResult marker) {
+    private static int waypointSoundForSpeaker(String speaker) {
+        return switch (speaker == null ? "" : speaker) {
+            case "Meditation" -> SetCrowQuestMarkerPacket.SOUND_MEDITATION;
+            case "Orochi" -> SetCrowQuestMarkerPacket.SOUND_OROCHI;
+            case "Eye Familiar" -> SetCrowQuestMarkerPacket.SOUND_EYE;
+            case "Princess", "Princess Poodle" -> SetCrowQuestMarkerPacket.SOUND_PRINCESS;
+            case "Crow", "Kasugai Crow" -> SetCrowQuestMarkerPacket.SOUND_CROW;
+            default -> SetCrowQuestMarkerPacket.SOUND_CROW;
+        };
+    }
+
+    private static void sendCrowMarker(ServerPlayer player, MarkerResult marker, int soundType) {
         ModNetworking.sendToPlayer(new SetCrowQuestMarkerPacket(
             marker.targetLocation(),
             20 * 60,
-            marker.trackedEntityId()
+            marker.trackedEntityId(),
+            soundType
         ), player);
     }
 
@@ -1584,7 +1641,16 @@ public final class QuestProgressionManager {
             .orElse(null);
 
         if (currentStructure != null) {
-            Mob kakushi = ensureSwordsmithGuideKakushi(serverLevel, currentStructure);
+            // Prefer any existing Kakushi near the player before attempting
+            // to create the structure guide. This prevents repeated crow
+            // interactions from spawning duplicate guides.
+            Mob kakushi = findNearestKakushi(serverLevel, player.blockPosition(),
+                SWORDSMITH_KAKUSHI_SEARCH_RADIUS);
+            if (kakushi != null) {
+                configureSwordsmithGuideKakushi(kakushi);
+            } else {
+                kakushi = ensureSwordsmithGuideKakushi(serverLevel, currentStructure);
+            }
             if (kakushi == null) {
                 return new MarkerResult("Swordsmith Village Kakushi", currentStructure.center);
             }
@@ -1661,7 +1727,8 @@ public final class QuestProgressionManager {
         ModNetworking.sendToPlayer(new SetCrowQuestMarkerPacket(
             Vec3.atBottomCenterOf(kakushi.blockPosition()),
             20 * 60,
-            kakushi.getId()
+            kakushi.getId(),
+            SetCrowQuestMarkerPacket.SOUND_NONE
         ), player);
         player.sendSystemMessage(Component.literal(
             "§6[Crow] §fShow your Scarlet Ore to the Kakushi to be transported to the Swordsmith Village."
@@ -1801,6 +1868,44 @@ public final class QuestProgressionManager {
             return position.getX() + " ~ " + position.getZ();
         }
         return "";
+    }
+
+    private static String formatCrowQuestCoordinates(ServerPlayer player,
+                                                     QuestRuntimeContext context,
+                                                     BlockPos position,
+                                                     Vec3 targetLocation) {
+        if (shouldUseApproximateHeight(player, context, position)) {
+            return position.getX() + " ~ " + position.getZ();
+        }
+        return formatCrowQuestCoordinates(position, targetLocation);
+    }
+
+    private static boolean shouldUseApproximateHeight(ServerPlayer player,
+                                                      QuestRuntimeContext context,
+                                                      BlockPos position) {
+        if (position == null || position.getY() <= player.level().getMinBuildHeight()) {
+            return true;
+        }
+
+        // Entity destinations are exact only when the entity is currently
+        // available to the server/client tracking range.
+        if (!context.step().targetKey().isBlank()) {
+            return QuestScenarioActions.findNearestQuestEntityCenter(
+                player, context.step().targetKey(), 400.0D) == null;
+        }
+
+        // A structure destination outside loaded/simulation chunks has no
+        // trustworthy height yet. Let the client resolve the vertical level.
+        return player.level() instanceof ServerLevel level && !level.isLoaded(position);
+    }
+
+    private static String formatMarkerCoordinates(MarkerResult marker) {
+        if (marker.trackedEntityId() >= 0 && marker.targetLocation() != null) {
+            return (int) Math.floor(marker.targetLocation().x) + " "
+                + (int) Math.floor(marker.targetLocation().y) + " "
+                + (int) Math.floor(marker.targetLocation().z);
+        }
+        return formatCrowQuestCoordinates(marker.position(), marker.targetLocation());
     }
 
     private record MarkerResult(String name, BlockPos position, Vec3 targetLocation, String extraCrowMessage,
@@ -2433,10 +2538,16 @@ public final class QuestProgressionManager {
 
         BlockPos targetPos = resolveMarkerTarget(player, context);
         if (targetPos != null) {
-            return Vec3.atBottomCenterOf(targetPos);
+            return Vec3.atCenterOf(targetPos);
         }
 
         return null;
+    }
+
+    private static boolean isTsuzumiZenitsuStep(QuestRuntimeContext context) {
+        return "cruel".equals(context.group().id())
+            && "tsuzumi_mansion".equals(context.stage().id())
+            && "meet_zenitsu".equals(context.step().id());
     }
 
     private static boolean shouldRespawnMissingKazumiForMarker(QuestRuntimeContext context) {
@@ -2516,7 +2627,15 @@ public final class QuestProgressionManager {
     }
 
     private static boolean isQuestGroupComplete(ServerPlayer player, QuestGroupDefinition group) {
-        return false;
+        if (player == null || group == null || group.stages().isEmpty()) {
+            return false;
+        }
+        for (QuestStageDefinition stage : group.stages()) {
+            if (!hasCompletedQuestStage(player, group.id(), stage.id())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static int initialStageIndex(ServerPlayer player, QuestGroupDefinition group) {
@@ -2720,21 +2839,25 @@ public final class QuestProgressionManager {
         return String.join("; ", lookups);
     }
 
-    private static boolean handlePermanenceFirstTasteCrowInteract(ServerPlayer player, QuestRuntimeContext context) {
+    private static boolean handlePermanenceFirstTasteCrowInteract(ServerPlayer player,
+                                                                  QuestRuntimeContext context,
+                                                                  String speaker) {
         sendPermanenceFirstTasteProgress(player, null);
 
         BlockPos targetPos = resolveDemonHuntMarker(player);
         if (targetPos == null) {
-            sendMissingMarkerDiagnosis(player, "Crow", context,
+            sendMissingMarkerDiagnosis(player, speaker, context,
                 "a nearby vanilla village to use as hunting grounds");
             return true;
         }
 
         ModNetworking.sendToPlayer(new SetCrowQuestMarkerPacket(
             Vec3.atBottomCenterOf(targetPos),
-            20 * 60
+            20 * 60,
+            -1,
+            waypointSoundForSpeaker(speaker)
         ), player);
-        player.sendSystemMessage(Component.literal("§6[Crow] §fNight Hunting Grounds are at "
+        player.sendSystemMessage(Component.literal("§6[" + speaker + "] §fNight Hunting Grounds are at "
             + targetPos.getX() + " ~ " + targetPos.getZ()));
         return true;
     }

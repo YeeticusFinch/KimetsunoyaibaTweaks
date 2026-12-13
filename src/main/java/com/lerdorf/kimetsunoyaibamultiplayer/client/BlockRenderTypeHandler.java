@@ -24,6 +24,10 @@ public class BlockRenderTypeHandler {
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.CHEST_OF_DRAWERS_2.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.SWORD_RACK.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.BIRDHOUSE.get(), RenderType.cutout());
+            // The cage texture is an opaque lattice over transparent pixels.
+            // Cutout keeps the lattice visible instead of blending its dark
+            // pixels into the world and making the block appear invisible.
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.FAMILIAR_CAGE.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.LOTUS.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.SIDEWAYS_LANTERN_1.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.SIDEWAYS_LANTERN_2.get(), RenderType.cutout());
@@ -32,8 +36,11 @@ public class BlockRenderTypeHandler {
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.LANTERN_TSUZUMI.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.HANGING_LAMP.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.DIM_ORANGE_LAMP.get(), RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.RED_LANTERN.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.BAMBOO_SIDEWAYS_FENCE.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.DARK_BAMBOO_SIDEWAYS_FENCE.get(), RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.RED_FASCIA.get(), RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.RED_FASCIA_FULL.get(), RenderType.cutout());
 
             // Set all wisteria petals variants to use cutout rendering (for transparency)
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.WISTERIA_PETALS_PINK.get(), RenderType.cutout());

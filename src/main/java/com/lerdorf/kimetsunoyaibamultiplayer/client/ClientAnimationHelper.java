@@ -47,6 +47,8 @@ public class ClientAnimationHelper {
                     modifierLayer.addModifierLast(new PlayerHeadFacingArmModifier(clientPlayer, animationName));
                 }
                 animationStack.addAnimLayer(layerPriority, modifierLayer);
+                AnimationSyncHandler.recordLocalAnimation(
+                    clientPlayer.getUUID(), animationName, modifierLayer, layerPriority);
                 return modifierLayer;
             }
         } catch (Exception e) {
@@ -64,6 +66,7 @@ public class ClientAnimationHelper {
                 Thread.sleep(delayTicks * 50); // 50ms per tick
                 // Stop the animation by setting it to null
                 layer.setAnimation(null);
+                AnimationSyncHandler.clearLocalAnimation(layer);
             } catch (InterruptedException e) {
                 // Cancellation interrupted
             }

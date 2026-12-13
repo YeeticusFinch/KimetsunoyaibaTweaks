@@ -269,7 +269,8 @@ public class EnhancedLoveForms {
     private static Vec3 getLoveThirdFormAim(LivingEntity entity) {
         final double minimumDownwardAngle = Math.toRadians(5.0D);
         final double minimumDownwardY = -Math.sin(minimumDownwardAngle);
-        Vec3 look = entity.getLookAngle().normalize();
+        Vec3 look = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .lookDirection(entity).normalize();
         Vec3 horizontal = new Vec3(look.x, 0.0D, look.z);
         if (horizontal.lengthSqr() < 1.0E-6D) {
             float yawRadians = (float) Math.toRadians(-entity.getYRot());
@@ -819,7 +820,8 @@ public class EnhancedLoveForms {
                 		// Jump up (0.6 seconds)
                 		MovementHelper.lookAtTarget(entity);
 							MovementHelper.setVelocity(entity,
-									entity.getLookAngle().normalize().scale(-0.2).add(0, 0.5f, 0));
+									com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                                        .lookDirection(entity).normalize().scale(-0.2).add(0, 0.5f, 0));
  						if (currentTick[0] == 0)
 							level.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
                  				    ModSounds.LOVE_LAUNCH.get(), SoundSource.PLAYERS, 1.0f, 1.2f);
@@ -830,7 +832,9 @@ public class EnhancedLoveForms {
                  				    ModSounds.LOVE_TORNADO_ZOOM.get(), SoundSource.PLAYERS, 1.0f, 1.7f);
                 		// Launch forward and attack (2.9 seconds)
                 		MovementHelper.lookAtTarget(entity);
-                		Vec3 vel = new Vec3(entity.getLookAngle().x, Math.min(entity.getLookAngle().y, -0.01), entity.getLookAngle().z);
+                        Vec3 look = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                            .lookDirection(entity);
+                		Vec3 vel = new Vec3(look.x, Math.min(look.y, -0.01), look.z);
                 		MovementHelper.setVelocity(entity, vel.scale(0.8f));
                 		
                  		if (level instanceof ServerLevel serverLevel && currentTick[0] % 2 == 0) {
@@ -904,7 +908,7 @@ public class EnhancedLoveForms {
 
                 // Spawn love sword slashes visual effect
                 Vec3 spawnPos = entity.position().add(0, entity.getEyeHeight(), 0); // Eye level
-                Vec3 lookVec = entity.getLookAngle();
+                Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
 
                 final ServerLevel serverLevel = level instanceof ServerLevel ? (ServerLevel)level : null;
                 final String modelKey = "love";
@@ -1227,7 +1231,7 @@ public class EnhancedLoveForms {
                 final float originalHeadYaw = entity.getYHeadRot();
                 final float originalBodyYaw = entity.yBodyRot;
                 final Vec3 origin = entity.getEyePosition();
-                Vec3 forward = entity.getLookAngle();
+                Vec3 forward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
                 if (forward.lengthSqr() < 1.0E-6D) {
                     forward = new Vec3(0.0D, 0.0D, 1.0D);
                 } else {
@@ -1440,7 +1444,7 @@ public class EnhancedLoveForms {
 
             		// Build orthonormal basis (forward, right, up)
             		vecs[0] = entity.position();
-            		vecs[1] = entity.getLookAngle(); // Forward vector
+             		vecs[1] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity); // Forward vector
             		vecs[2] = new Vec3(Math.sin(yawStart + Math.PI/2), 0, Math.cos(yawStart + Math.PI/2)).normalize(); // Right vector (90° from forward on horizontal plane)
             		vecs[3] = vecs[2].cross(vecs[1]).normalize(); // Up vector (right × forward, perpendicular to both)
                     
@@ -1453,7 +1457,7 @@ public class EnhancedLoveForms {
 
                     		// Build orthonormal basis (forward, right, up)
                     		vecs[0] = entity.position();
-                    		vecs[1] = entity.getLookAngle(); // Forward vector
+                     		vecs[1] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity); // Forward vector
                     		if (vecs[1].y > 0) vecs[1] = new Vec3(vecs[1].x, 0, vecs[1].z);
                     		vecs[2] = new Vec3(Math.sin(yaw + Math.PI/2), 0, Math.cos(yaw + Math.PI/2)).normalize(); // Right vector (90° from forward on horizontal plane)
                     		vecs[3] = vecs[2].cross(vecs[1]).scale(-1).normalize(); // Up vector (right × forward, perpendicular to both)
@@ -1577,7 +1581,7 @@ public class EnhancedLoveForms {
                 // Prevent normal attack swing
                 setCancelAttackSwing(entity, true);
                 
-                final Vec3 mainTargetPos = entity.position().add(entity.getLookAngle().scale(15));
+                final Vec3 mainTargetPos = entity.position().add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(15));
                 LivingEntity mainTargetEntity = null;
                 final net.minecraft.world.entity.Mob mob = entity instanceof net.minecraft.world.entity.Mob ? (net.minecraft.world.entity.Mob)entity : null;
                 
@@ -1602,7 +1606,7 @@ public class EnhancedLoveForms {
 
         		// Build orthonormal basis (forward, right, up)
         		vecs[0] = entity.position();
-        		vecs[1] = entity.getLookAngle(); // Forward vector
+         		vecs[1] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity); // Forward vector
         		vecs[2] = new Vec3(Math.sin(yawStart + Math.PI/2), 0, Math.cos(yawStart + Math.PI/2)).normalize(); // Right vector (90° from forward on horizontal plane)
         		vecs[3] = vecs[2].cross(vecs[1]).normalize(); // Up vector (right × forward, perpendicular to both)
         		
@@ -1640,7 +1644,7 @@ public class EnhancedLoveForms {
 
                 		// Build orthonormal basis (forward, right, up)
                 		vecs[0] = entity.position();
-                		vecs[1] = entity.getLookAngle(); // Forward vector
+                 		vecs[1] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity); // Forward vector
                 		if (vecs[1].y > 0) vecs[1] = new Vec3(vecs[1].x, 0, vecs[1].z);
                 		vecs[2] = new Vec3(Math.sin(yaw + Math.PI/2), 0, Math.cos(yaw + Math.PI/2)).normalize(); // Right vector (90° from forward on horizontal plane)
                 		vecs[3] = vecs[2].cross(vecs[1]).scale(-1).normalize(); // Up vector (right × forward, perpendicular to both)
@@ -1680,7 +1684,7 @@ public class EnhancedLoveForms {
                     		else
                     			MovementHelper.lookAt(entity,  mainTargetPos);
                     	}
-                		MovementHelper.setVelocity(entity, entity.getLookAngle().normalize().scale(-0.65).add(0, 1.5f, 0));
+                 		MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).normalize().scale(-0.65).add(0, 1.5f, 0));
                 	}
                 	else if (currentTick[0] < 25) {
                 		// Hover and aim
@@ -1895,14 +1899,14 @@ public class EnhancedLoveForms {
                   if (currentTick[0] == 0) {
                     	level.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
                   				ModSounds.LOVE_BIG_SLASH_MEOW.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
-                  		MovementHelper.setVelocity(entity, entity.getLookAngle().scale(0.5f).add(0, 1, 0));
+                   		MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(0.5f).add(0, 1, 0));
                 		entity.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 40, 3));
                 	}
                 	
                  	if (currentTick[0] == 12 || currentTick[0] == 20 || currentTick[0] == 28) {
                 		// Damage the idiots in front of you
                 		if (serverLevel != null) {
-                			Vec3 centerPos = entity.getEyePosition().add(entity.getLookAngle().scale(6));
+                			Vec3 centerPos = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity).add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(6));
                 			AABB searchBox = new AABB(centerPos, centerPos).inflate(6.0);
                 			List<LivingEntity> nearby = level.getEntitiesOfClass(
                 				LivingEntity.class, searchBox,
@@ -1937,7 +1941,7 @@ public class EnhancedLoveForms {
                 	}
                 	
                 	if (currentTick[0] > 10 && currentTick[0] % 2 == 0) {
-                		Vec3 hitBoxCenter = entity.getEyePosition().add(entity.getLookAngle().scale(6));
+                 		Vec3 hitBoxCenter = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity).add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).scale(6));
                 		AABB hitBox = new AABB(hitBoxCenter, hitBoxCenter).inflate(6.0);
                         List<Entity> targets = entity.level().getEntities(entity, hitBox, e -> e != entity);
 

@@ -13,6 +13,7 @@
     "ElectrocutedParticlesMixin",
     "BaseSunBreathingSunlightImmunityMixin",
     "BaseFireResistanceSunlightImmunityMixin",
+    "BaseInosukeEntityMixin",
     "ImmvableEffectCategoryMixin",
     "BaseSunlightVehicleMixin",
     "ServerLevelParticleMixin",
@@ -49,6 +50,7 @@
     "LovePlayerRendererMixin",
     "PuppetGeoBoneCaptureMixin",
     "ArachnidLegsHumanoidArmorLayerMixin",
+    "NinthFangHumanoidArmorLayerMixin",
     "ArachnidLegsGeoEntityRendererMixin",
     "DustParticleMixin",
     "EntityRenderDispatcherAccessor",
@@ -58,7 +60,8 @@
     "FearGameRendererMixin",
     "StartupAnimationLoadingOverlayMixin",
     "McaZombieVillagerRendererMixin",
-    "BallOfGenocideCameraMixin"
+    "BallOfGenocideCameraMixin",
+    "client.CreativeInventoryMixin"
   ],
   "injectors": {
     "defaultRequire": 1

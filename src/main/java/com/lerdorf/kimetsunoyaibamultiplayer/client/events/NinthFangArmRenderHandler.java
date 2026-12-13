@@ -64,7 +64,7 @@ public final class NinthFangArmRenderHandler {
         }
     }
 
-    private static boolean isArmHidden(LivingEntity owner) {
+    public static boolean isArmHidden(LivingEntity owner) {
         if (owner.level() == null) {
             return false;
         }

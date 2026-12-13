@@ -3,6 +3,9 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.EnhancedBeastForms;
 import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
 import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.GravityDirectionHelper;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.SoundHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -41,6 +44,9 @@ import java.util.List;
 public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
     private static final int TELEPORT_RETURN_TICKS = 180;
     private static final int MAX_RETURN_TICKS = 600;
+    private static final int GRADUAL_RETURN_TICKS = 20;
+    private static final int SHARP_RETURN_TICKS = 40;
+    private static final int FLYING_SOUND_INTERVAL_TICKS = 3;
     public static final double VISUAL_SPIN_RADIANS_PER_TICK = 1.92D;
     private static final double[] CURVE_RADII = {0.5D, 0.7D, 0.9D, 1.1D};
     private static final EntityDataAccessor<Float> ROTATION_AXIS_X =
@@ -162,22 +168,31 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
             }
 
             Vec3 desired = toOwner.normalize();
-            Vec3 current = this.getDeltaMovement();
+            Vec3 current = GravityDirectionHelper.localToWorld(this, this.getDeltaMovement());
             Vec3 currentDirection = current.lengthSqr() < 1.0E-6D
                 ? desired : current.normalize();
-            Vec3 curvedDirection = currentDirection.lerp(desired, 0.2D);
+            Vec3 curvedDirection = currentDirection.lerp(desired,
+                returnTurnStrength(this.returnTicks));
             if (curvedDirection.lengthSqr() < 1.0E-6D) {
                 curvedDirection = desired;
             }
-            Vec3 velocity = curvedDirection.normalize().scale(1.8D);
-            this.setDeltaMovement(velocity);
-            this.setYRot((float) (Math.atan2(velocity.z, velocity.x) * 180.0D / Math.PI) - 90.0F);
-            this.setXRot((float) (-(Math.atan2(velocity.y,
-                Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z)) * 180.0D / Math.PI)));
+            Vec3 velocityWorld = curvedDirection.normalize().scale(1.8D);
+            Vec3 velocityLocal = GravityDirectionHelper.worldToLocal(this, velocityWorld);
+            this.setDeltaMovement(velocityLocal);
+            this.setYRot((float) (Math.atan2(velocityLocal.z, velocityLocal.x)
+                * 180.0D / Math.PI) - 90.0F);
+            this.setXRot((float) (-(Math.atan2(velocityLocal.y,
+                Math.sqrt(velocityLocal.x * velocityLocal.x
+                    + velocityLocal.z * velocityLocal.z)) * 180.0D / Math.PI)));
         }
 
         super.tick();
         if (!this.level().isClientSide && !this.isRemoved()) {
+            if (this.tickCount % FLYING_SOUND_INTERVAL_TICKS == 0
+                    && this.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                SoundHelper.playAt(serverLevel, this.position(), ModSounds.BLADE_FLYING.get(),
+                    SoundSource.PLAYERS, 32.0D, 1.0F, 1.0F);
+            }
             updateRotationAxis();
             updateVisualCurves();
         }
@@ -186,12 +201,33 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
         }
     }
 
+    /**
+     * Keeps the initial return arc readable, then makes missed returns recover
+     * decisively instead of orbiting around the owner.
+     */
+    private static double returnTurnStrength(int ticks) {
+        if (ticks <= GRADUAL_RETURN_TICKS) {
+            double progress = ticks / (double) GRADUAL_RETURN_TICKS;
+            return 0.04D + progress * 0.08D;
+        }
+        if (ticks <= SHARP_RETURN_TICKS) {
+            double progress = (ticks - GRADUAL_RETURN_TICKS)
+                / (double) (SHARP_RETURN_TICKS - GRADUAL_RETURN_TICKS);
+            return 0.12D + progress * 0.60D;
+        }
+
+        double progress = Math.min(1.0D,
+            (ticks - SHARP_RETURN_TICKS) / (double) SHARP_RETURN_TICKS);
+        return 0.72D + progress * 0.20D;
+    }
+
     private void updateVisualCurves() {
         if (this.visualCurves.isEmpty()) {
             for (int index = 0; index < CURVE_RADII.length; index++) {
                 BeastBezierCurveEntity curve = BeastBezierCurveEntity.create(
                     this.level(), this.position(), currentCurveAxis(), CURVE_RADII[index],
                     0.0D, MAX_RETURN_TICKS + 600);
+                CombatGravityFrame.inheritFixedGravity(curve, this);
                 curve.setWhiteColor(index % 2 == 1);
                 this.level().addFreshEntity(curve);
                 this.visualCurves.add(curve);
@@ -214,7 +250,7 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
     }
 
     private void updateRotationAxis() {
-        Vec3 motion = this.getDeltaMovement();
+        Vec3 motion = GravityDirectionHelper.localToWorld(this, this.getDeltaMovement());
         if (motion.lengthSqr() < 1.0E-6D) {
             return;
         }
@@ -222,7 +258,7 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
         Vec3 axis = getRotationAxis();
         axis = axis.subtract(motion.scale(axis.dot(motion)));
         if (axis.lengthSqr() < 1.0E-6D) {
-            axis = motion.cross(new Vec3(0.0D, 1.0D, 0.0D));
+            axis = motion.cross(GravityDirectionHelper.getLocalUp(this));
             if (axis.lengthSqr() < 1.0E-6D) {
                 axis = motion.cross(new Vec3(1.0D, 0.0D, 0.0D));
             }
@@ -299,7 +335,7 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
     private void beginReturn(Vec3 initialVelocity) {
         if (this.bouncedBack || this.restored) {
             if (this.bouncedBack && initialVelocity != null) {
-                this.setDeltaMovement(initialVelocity);
+                this.setDeltaMovement(GravityDirectionHelper.worldToLocal(this, initialVelocity));
             }
             return;
         }
@@ -310,20 +346,19 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
         Vec3 returnDirection = initialVelocity != null && initialVelocity.lengthSqr() > 1.0E-6D
             ? initialVelocity.normalize()
             : owner == null
-            ? this.getDeltaMovement().reverse().normalize()
-            : owner.position().add(0, owner.getBbHeight() * 0.65D, 0).subtract(this.position()).normalize();
+            ? GravityDirectionHelper.localToWorld(this, this.getDeltaMovement()).reverse().normalize()
+            : owner.getEyePosition().subtract(this.position()).normalize();
         if (returnDirection.lengthSqr() < 1.0E-6D) {
-            returnDirection = new Vec3(0, 0, 1);
+            returnDirection = GravityDirectionHelper.localToWorld(this, new Vec3(0.0D, 0.0D, 1.0D));
         }
-        this.setDeltaMovement(returnDirection.scale(1.8D));
-        this.level().playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK,
-            SoundSource.PLAYERS, 0.9F, 1.2F);
+        this.setDeltaMovement(GravityDirectionHelper.worldToLocal(this, returnDirection.scale(1.8D)));
     }
 
     private Vec3 randomTangentialVelocity(Vec3 incoming) {
         final Vec3[] result = {new Vec3(0.0D, 1.0D, 0.0D)};
         CombatGravityFrame.run(this, () -> {
-            Vec3 localIncoming = CombatGravityFrame.local(incoming);
+            // Projectile velocity is already stored in local coordinates.
+            Vec3 localIncoming = incoming;
             Vec3 side = localIncoming.cross(new Vec3(0.0D, 1.0D, 0.0D));
             if (side.lengthSqr() < 1.0E-6D) {
                 side = new Vec3(level().random.nextDouble() - 0.5D, 0.0D,
@@ -333,7 +368,7 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
             Vec3 localVelocity = side.scale(level().random.nextBoolean() ? 1.0D : -1.0D)
                 .add(0.0D, 0.35D + level().random.nextDouble() * 0.65D, 0.0D)
                 .normalize().scale(1.25D + level().random.nextDouble() * 0.55D);
-            result[0] = CombatGravityFrame.world(localVelocity);
+            result[0] = GravityDirectionHelper.localToWorld(this, localVelocity);
         });
         return result[0];
     }
@@ -342,7 +377,7 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
         final Vec3[] result = {new Vec3(0.0D, 1.0D, 0.0D)};
         Vec3 normal = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
         CombatGravityFrame.run(this, () -> {
-            Vec3 localNormal = CombatGravityFrame.local(normal);
+            Vec3 localNormal = GravityDirectionHelper.worldToLocal(this, normal);
             localNormal = new Vec3(localNormal.x, Math.max(0.0D, localNormal.y), localNormal.z);
             Vec3 tangent = new Vec3(level().random.nextDouble() - 0.5D, 0.0D,
                 level().random.nextDouble() - 0.5D);
@@ -354,13 +389,14 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
             if (localVelocity.lengthSqr() < 1.0E-6D) {
                 localVelocity = new Vec3(0.0D, 1.0D, 0.0D);
             }
-            result[0] = CombatGravityFrame.world(localVelocity.normalize().scale(1.4D));
+            result[0] = GravityDirectionHelper.localToWorld(this,
+                localVelocity.normalize().scale(1.4D));
         });
         return result[0];
     }
 
     private Vec3 returnBlockBounceVelocity(BlockHitResult hit) {
-        Vec3 current = this.getDeltaMovement();
+        Vec3 current = GravityDirectionHelper.localToWorld(this, this.getDeltaMovement());
         Vec3 faceNormal = Vec3.atLowerCornerOf(hit.getDirection().getNormal()).normalize();
         Vec3 reflected = current.subtract(faceNormal.scale(2.0D * current.dot(faceNormal)));
         Vec3 tangent = current.subtract(faceNormal.scale(current.dot(faceNormal)));
@@ -371,7 +407,7 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
             tangent = tangent.subtract(faceNormal.scale(tangent.dot(faceNormal)));
         }
         if (tangent.lengthSqr() < 1.0E-6D) {
-            tangent = faceNormal.cross(new Vec3(0.0D, 1.0D, 0.0D));
+            tangent = faceNormal.cross(GravityDirectionHelper.getLocalUp(this));
             if (tangent.lengthSqr() < 1.0E-6D) {
                 tangent = faceNormal.cross(new Vec3(1.0D, 0.0D, 0.0D));
             }
@@ -398,7 +434,8 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
             this.returnTicks = 0;
         }
         this.setNoGravity(true);
-        this.teleportTo(livingOwner.getX(), livingOwner.getEyeY(), livingOwner.getZ());
+        Vec3 ownerEye = livingOwner.getEyePosition();
+        this.teleportTo(ownerEye.x, ownerEye.y, ownerEye.z);
         this.setDeltaMovement(Vec3.ZERO);
     }
 
@@ -449,8 +486,8 @@ public class BeastSwordProjectileEntity extends ThrowableItemProjectile {
         if (!placed) {
             dropStackAt(sword, owner.getX(), owner.getY(), owner.getZ());
         }
-        owner.level().playSound(null, owner.blockPosition(), SoundEvents.PLAYER_ATTACK_STRONG,
-            SoundSource.PLAYERS, 0.7F, 1.5F);
+        owner.level().playSound(null, owner.blockPosition(), ModSounds.BEAST_BLADE_CATCH.get(),
+            SoundSource.PLAYERS, 1.0F, 1.0F);
         this.discard();
     }
 

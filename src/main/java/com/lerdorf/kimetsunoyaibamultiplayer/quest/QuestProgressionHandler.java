@@ -1,12 +1,16 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.quest;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
+import com.lerdorf.kimetsunoyaibamultiplayer.blocks.BirdhouseBlock;
+import com.lerdorf.kimetsunoyaibamultiplayer.blocks.FamiliarCageBlock;
+import com.lerdorf.kimetsunoyaibamultiplayer.blocks.entity.FamiliarCageBlockEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.CustomProgressionConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.Config;
 import com.lerdorf.kimetsunoyaibamultiplayer.Log;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.EyeFamiliarEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.GeckolibCrowEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.OrochiEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.PrincessEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.meditation.MeditationMenuService;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -146,6 +150,7 @@ public final class QuestProgressionHandler {
 
             String speaker = target instanceof OrochiEntity ? "Orochi"
                 : target instanceof EyeFamiliarEntity ? "Eye Familiar"
+                : target instanceof PrincessEntity ? "Princess Poodle"
                 : "Crow";
             if (QuestProgressionManager.handleQuestEntityInteract(player, role, speaker)) {
                 event.setCanceled(true);
@@ -193,7 +198,27 @@ public final class QuestProgressionHandler {
 
     @SubscribeEvent
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof ServerPlayer player) || !player.isShiftKeyDown()) {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+
+        if (CustomProgressionConfig.isCustomProgressionEnabled()
+            && event.getLevel().getBlockState(event.getPos()).getBlock() instanceof BirdhouseBlock birdhouse
+            && event.getLevel().getBlockState(event.getPos()).getValue(BirdhouseBlock.FULL)) {
+            if (handleCrowWaypointBlockClick(event, player)) {
+                return;
+            }
+        }
+
+        if (CustomProgressionConfig.isCustomProgressionEnabled()
+            && event.getLevel().getBlockState(event.getPos()).getBlock() instanceof FamiliarCageBlock
+            && event.getLevel().getBlockEntity(event.getPos()) instanceof FamiliarCageBlockEntity cage
+            && isKasugaiCrowTag(cage.getFamiliarTag())
+            && handleCrowWaypointBlockClick(event, player)) {
+            return;
+        }
+
+        if (!player.isShiftKeyDown()) {
             return;
         }
 
@@ -205,6 +230,22 @@ public final class QuestProgressionHandler {
         if (tryDismountOwnedOrochi(player, event)) {
             return;
         }
+    }
+
+    private static boolean handleCrowWaypointBlockClick(PlayerInteractEvent.RightClickBlock event,
+                                                         ServerPlayer player) {
+        PlayerRole role = MeditationMenuService.resolveRoleForProgression(player);
+        if (!QuestProgressionManager.handleQuestEntityInteract(player, role, "Crow")) {
+            return false;
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        return true;
+    }
+
+    private static boolean isKasugaiCrowTag(net.minecraft.nbt.CompoundTag tag) {
+        return tag != null
+            && "kimetsunoyaiba:kasugai_crow".equals(tag.getString("id"));
     }
 
     @SubscribeEvent

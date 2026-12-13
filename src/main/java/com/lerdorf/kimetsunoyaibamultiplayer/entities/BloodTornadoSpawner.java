@@ -27,7 +27,8 @@ public final class BloodTornadoSpawner {
         if (tornado == null) {
             return null;
         }
-        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(tornado);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(
+            tornado, owner);
         tornado.initializeExplosive(position, direction, owner, lifetime);
         level.addFreshEntity(tornado);
         if (owner != null) {
@@ -45,7 +46,8 @@ public final class BloodTornadoSpawner {
         if (tornado == null) {
             return null;
         }
-        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(tornado);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(
+            tornado, owner);
         if (noGravity) {
             tornado.initializeNoGravity(position, direction, owner, lifetime);
         } else {

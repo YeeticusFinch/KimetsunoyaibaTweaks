@@ -44,8 +44,12 @@ public final class BoneWhipRenderer extends FleshVineRenderer<BoneWhipEntity> {
             Vec3 start = path.get(i);
             Vec3 end = path.get(i + 1);
             Vec3 tangent = end.subtract(start).normalize();
-            Vec3 reference = Math.abs(tangent.y) < 0.9D ? new Vec3(0.0D, 1.0D, 0.0D)
-                : new Vec3(1.0D, 0.0D, 0.0D);
+            Vec3 reference = entity.getUp();
+            if (Math.abs(tangent.dot(reference)) >= 0.9D) {
+                reference = Math.abs(tangent.x) < 0.9D
+                    ? new Vec3(1.0D, 0.0D, 0.0D)
+                    : new Vec3(0.0D, 0.0D, 1.0D);
+            }
             Vec3 side = tangent.cross(reference).normalize();
             Vec3 binormal = tangent.cross(side).normalize();
             float progress = i / (float) Math.max(1, path.size() - 2);

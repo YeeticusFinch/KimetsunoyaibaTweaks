@@ -443,7 +443,9 @@ public class NichirinSwordBlack extends BreathingSwordItem {
 
             if (!player.getCooldowns().isOnCooldown(this)) {
                 if (!level.isClientSide) {
-                    variation.getEffect().execute(player, level, form.getFormId());
+                    if (!variation.execute(player, level, form.getFormId())) {
+                        return InteractionResultHolder.fail(stack);
+                    }
                     BreathingFormAnnouncementHelper.announceCustomForm(
                         player, variation.getDisplayName(), technique.getTechniqueColor());
                     int cooldownTicks = VermilionEyeEffect.applyCooldownReductionTicks(player, cooldownSeconds * 20);
@@ -470,7 +472,9 @@ public class NichirinSwordBlack extends BreathingSwordItem {
 
             if (!player.getCooldowns().isOnCooldown(this)) {
                 if (!level.isClientSide) {
-                    form.execute(player, level);
+                    if (!form.execute(player, level)) {
+                        return InteractionResultHolder.fail(stack);
+                    }
                     BreathingFormAnnouncementHelper.announceCustomForm(
                         player, form.getDisplayName(), technique.getTechniqueColor());
                     int cooldownTicks = VermilionEyeEffect.applyCooldownReductionTicks(player, cooldownSeconds * 20);

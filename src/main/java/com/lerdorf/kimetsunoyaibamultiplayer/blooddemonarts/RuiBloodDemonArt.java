@@ -18,6 +18,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.items.BloodDemonArtItem;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.AnimationSyncPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.RuiHeadCameraPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.SoundHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
@@ -134,7 +136,9 @@ public final class RuiBloodDemonArt {
         playAttackAnimation(caster, whipAnimation(caster, vertical), 10);
         boolean spawned = spawnBasicThread(caster, target, 0.0D, vertical ? 1.0D : 0.0D, vertical);
         if (spawned) {
-            BloodDemonArtM1AttackHandler.performRuiM1Attack(caster, target.getUUID());
+            SoundHelper.playAt((ServerLevel) caster.level(), caster, ModSounds.THWIP.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
+            BloodDemonArtM1AttackHandler.performRuiM1Attack(caster, target.getUUID(), false);
         }
         return spawned;
     }
@@ -151,11 +155,13 @@ public final class RuiBloodDemonArt {
         playAttackAnimation(caster, whipAnimation(caster, vertical), 12);
         boolean spawned = false;
         for (int index = -1; index <= 1; index++) {
-            spawned |= spawnM1Thread(caster, target, index * 0.18D, 0.0D, vertical);
+            spawned |= spawnM1Thread(caster, target, index * 0.18D, 0.0D, vertical, true);
         }
         if (spawned) {
+            SoundHelper.playAt((ServerLevel) caster.level(), caster, ModSounds.THWIP.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
             BloodDemonArtM1AttackHandler.performRuiM1Attack(caster,
-                target == null ? null : target.getUUID());
+                target == null ? null : target.getUUID(), true);
         }
         return spawned;
     }
@@ -309,7 +315,9 @@ public final class RuiBloodDemonArt {
             caster.getPersistentData().putBoolean(AXIS_TAG, vertical);
             playAttackAnimation(caster, whipAnimation(caster, vertical), 10);
             if (spawnBasicThread(caster, null, 0.0D, vertical ? 1.0D : 0.0D, vertical)) {
-                BloodDemonArtM1AttackHandler.performRuiM1Attack(caster, null);
+            SoundHelper.playAt((ServerLevel) caster.level(), caster, ModSounds.THWIP.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
+            BloodDemonArtM1AttackHandler.performRuiM1Attack(caster, null, false);
             }
         }
     }
@@ -321,6 +329,7 @@ public final class RuiBloodDemonArt {
 
     private static void executeSilkBarrage(LivingEntity caster, Level level, int formId) {
         armGuardState(caster, formId);
+        playAbilitySound(caster, ModSounds.SILK_BARRAGE, 20.0D);
         LivingEntity target = resolveTarget(caster, RANGE);
         playAttackAnimation(caster, "sword_to_left", 14);
         AbilityScheduler.scheduleOnce(caster, () -> {
@@ -337,6 +346,7 @@ public final class RuiBloodDemonArt {
 
     private static void executeWebSnatch(LivingEntity caster, Level level, int formId) {
         armGuardState(caster, formId);
+        playAbilitySound(caster, ModSounds.WEB_SNATCH, 20.0D);
         LivingEntity target = resolveTarget(caster, RANGE);
         playAttackAnimation(caster, "punch_right", 14);
         boolean snareVariant = isSilkSnatchSnare(caster.getMainHandItem());
@@ -355,6 +365,7 @@ public final class RuiBloodDemonArt {
         armGuardState(caster, formId);
         playAttackAnimation(caster, "beast2", 10);
         AbilityScheduler.scheduleOnce(caster, () -> playAttackAnimation(caster, "cancel", 1), 10);
+        playAbilitySound(caster, ModSounds.DICING_WEB_WALL, 32.0D);
         spawnWeb(caster, null, RuiWebEntity.Pattern.DICING_WALL, 50);
     }
 
@@ -362,6 +373,7 @@ public final class RuiBloodDemonArt {
         armGuardState(caster, formId);
         Vec3 targetPoint = resolveTargetPoint(caster, 50.0D);
         playAttackAnimation(caster, "summon", 20);
+        playAbilitySound(caster, ModSounds.CUTTING_THREAD_CAGE, 20.0D);
         RuiWebEntity cage = RuiWebEntity.createCage(caster.level(), caster, targetPoint,
             isRedThreads(caster), damageFor(caster));
         caster.level().addFreshEntity(cage);
@@ -370,7 +382,10 @@ public final class RuiBloodDemonArt {
     private static void executeContortingThreads(LivingEntity caster, Level level, int formId) {
         armGuardState(caster, formId);
         Vec3 targetPoint = resolveTargetPoint(caster, 40.0D);
-        Vec3 forward = caster.getLookAngle().normalize();
+        playAbilitySound(caster, ModSounds.CONTORTING_THREADS, 20.0D);
+        playAbilitySoundAt(caster, caster.position().add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(caster).normalize().scale(20.0D)),
+            ModSounds.CONTORTING_THREADS, 20.0D);
+        Vec3 forward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(caster).normalize();
         Vec3 right = new Vec3(0.0D, 1.0D, 0.0D).cross(forward);
         if (right.lengthSqr() < 1.0E-6D) {
             right = new Vec3(1.0D, 0.0D, 0.0D);
@@ -409,6 +424,7 @@ public final class RuiBloodDemonArt {
         armGuardState(caster, formId);
         Vec3 targetPoint = resolveTargetPoint(caster, 60.0D);
         playAttackAnimation(caster, "summon", 20);
+        playAbilitySoundAt(caster, targetPoint, ModSounds.MURDEROUS_EYE_BASKET, 30.0D);
         RuiWebEntity basket = RuiWebEntity.createEyeBasket(caster.level(), caster, targetPoint,
             isRedThreads(caster), damageFor(caster));
         caster.level().addFreshEntity(basket);
@@ -417,12 +433,15 @@ public final class RuiBloodDemonArt {
     private static void executeCuttingThreadRotation(LivingEntity caster, Level level, int formId) {
         armGuardState(caster, formId);
         playAttackAnimation(caster, "double_sword_overhead", 24);
+        playAbilitySound(caster, ModSounds.CUTTING_THREAD_ROTATION, 32.0D);
         spawnWeb(caster, null, RuiWebEntity.Pattern.ROTATION, 40);
     }
 
     private static void executeDecapitateSelf(LivingEntity caster, Level level, int formId) {
         armGuardState(caster, formId);
-        tryStartDecapitateSelf(caster);
+        if (tryStartDecapitateSelf(caster)) {
+            playAbilitySound(caster, ModSounds.RUI_DECAPITATE_SELF, 20.0D);
+        }
     }
 
     /** Gives every Rui technique and M1 thread attack the same brief clash window. */
@@ -576,6 +595,23 @@ public final class RuiBloodDemonArt {
         }
     }
 
+    private static void playAbilitySound(LivingEntity entity,
+                                         net.minecraftforge.registries.RegistryObject<net.minecraft.sounds.SoundEvent> sound,
+                                         double radius) {
+        if (entity.level() instanceof ServerLevel serverLevel) {
+            SoundHelper.playAt(serverLevel, entity, sound.get(), net.minecraft.sounds.SoundSource.PLAYERS, radius);
+        }
+    }
+
+    private static void playAbilitySoundAt(LivingEntity source, Vec3 position,
+                                           net.minecraftforge.registries.RegistryObject<net.minecraft.sounds.SoundEvent> sound,
+                                           double radius) {
+        if (source.level() instanceof ServerLevel serverLevel) {
+            SoundHelper.playAt(serverLevel, position, sound.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, radius, 1.0F, 1.0F);
+        }
+    }
+
     private static void stopHeadlessAnimation(LivingEntity owner) {
         if (owner instanceof AbstractDemonEntity demon) {
             demon.playGeckoAnimation("idle", 1);
@@ -617,10 +653,26 @@ public final class RuiBloodDemonArt {
     }
 
     private static boolean spawnM1Thread(LivingEntity caster, LivingEntity target,
-                                          double offsetX, double offsetY, boolean whipVertical) {
-        return spawnThread(caster, target, offsetX, offsetY, false,
-            true, whipVertical, whipVertical ? Math.PI * 0.5D : 0.0D,
-            false, false, Vec3.ZERO, 1.0F, M1_RANGE, damageFor(caster));
+                                          double offsetX, double offsetY, boolean whipVertical,
+                                          boolean heavy) {
+        boolean spawned = spawnThread(caster, target, offsetX, offsetY, false,
+                true, whipVertical, whipVertical ? Math.PI * 0.5D : 0.0D,
+                false, false, Vec3.ZERO, 1.0F, M1_RANGE, damageFor(caster));
+        if (spawned) {
+            // The entity with the highest id is the ribbon just created.
+            Entity latest = null;
+            for (Entity entity : caster.level().getEntities(caster,
+                caster.getBoundingBox().inflate(M1_RANGE), candidate -> candidate instanceof SilkRibbonEntity
+                    && candidate.getUUID() != null)) {
+                if (latest == null || entity.getId() > latest.getId()) {
+                    latest = entity;
+                }
+            }
+            if (latest instanceof SilkRibbonEntity ribbon) {
+                ribbon.setHeavyThread(heavy);
+            }
+        }
+        return spawned;
     }
 
     private static boolean spawnBasicThread(LivingEntity caster, LivingEntity target,
@@ -695,7 +747,7 @@ public final class RuiBloodDemonArt {
 
     /** The shared head-side anchor used by Rui's threads that return to the caster. */
     public static Vec3 getThreadAnchor(LivingEntity caster) {
-        Vec3 forward = caster.getLookAngle().normalize();
+        Vec3 forward = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(caster).normalize();
         Vec3 right = new Vec3(0.0D, 1.0D, 0.0D).cross(forward);
         if (right.lengthSqr() < 1.0E-6D) {
             right = new Vec3(1.0D, 0.0D, 0.0D);
@@ -749,7 +801,7 @@ public final class RuiBloodDemonArt {
 
     private static Vec3 resolveTargetPoint(LivingEntity caster, double range) {
         Vec3 start = caster.getEyePosition();
-        Vec3 look = caster.getLookAngle().normalize();
+        Vec3 look = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(caster).normalize();
         Vec3 end = start.add(look.scale(range));
         BlockHitResult blockHit = caster.level().clip(new ClipContext(
             start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));

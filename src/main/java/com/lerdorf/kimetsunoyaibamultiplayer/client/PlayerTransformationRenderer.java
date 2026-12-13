@@ -36,7 +36,11 @@ import java.util.UUID;
     value = Dist.CLIENT,
     bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class PlayerTransformationRenderer {
+    private static final int[] BIOKINESES_FRAGMENT_GROUP_COUNTS =
+        {136, 136, 112, 112, 112, 112};
     private static final Map<UUID, TransformationState> TRANSFORMATIONS = new HashMap<>();
+    private static final Map<UUID, Integer> BIOKINESES_EMERGENCY_PHASES = new HashMap<>();
+    private static final Map<UUID, long[]> BIOKINESES_DESTROYED_FRAGMENTS = new HashMap<>();
     private static final Map<PlayerRenderer, ModelSwap> ACTIVE_SWAPS = new IdentityHashMap<>();
     private static final Map<String, PlayerModel<AbstractClientPlayer>> FIRST_PERSON_MODELS =
         new HashMap<>();
@@ -46,7 +50,7 @@ public final class PlayerTransformationRenderer {
     }
 
     public static void setTransformation(UUID playerUUID, ResourceLocation appearanceId,
-                                         int skinIndex) {
+                                          int skinIndex) {
         if (appearanceId == null) {
             TRANSFORMATIONS.remove(playerUUID);
         } else {
@@ -60,6 +64,74 @@ public final class PlayerTransformationRenderer {
             PunchyCompat.setUseMinecraftHands(
                 appearanceId != null);
         }
+    }
+
+    public static void setBiokinesesEmergency(UUID playerUUID, boolean active, int phase) {
+        setBiokinesesEmergency(playerUUID, active, phase, null);
+    }
+
+    public static void setBiokinesesEmergency(UUID playerUUID, boolean active, int phase,
+                                              long[] destroyedFragments) {
+        if (active) {
+            BIOKINESES_EMERGENCY_PHASES.put(playerUUID, Math.max(0, phase));
+            BIOKINESES_DESTROYED_FRAGMENTS.put(playerUUID,
+                destroyedFragments == null ? new long[0] : destroyedFragments.clone());
+        } else {
+            BIOKINESES_EMERGENCY_PHASES.remove(playerUUID);
+            BIOKINESES_DESTROYED_FRAGMENTS.remove(playerUUID);
+        }
+    }
+
+    public static boolean isBiokinesesEmergency(AbstractClientPlayer player) {
+        return player != null && BIOKINESES_EMERGENCY_PHASES.containsKey(player.getUUID());
+    }
+
+    public static int getBiokinesesEmergencyPhase(AbstractClientPlayer player) {
+        return player == null
+            ? -1 : BIOKINESES_EMERGENCY_PHASES.getOrDefault(player.getUUID(), -1);
+    }
+
+    public static boolean isBiokinesesFragmentDestroyed(AbstractClientPlayer player,
+                                                         String boneName) {
+        if (!isBiokinesesEmergency(player) || boneName == null) {
+            return false;
+        }
+
+        int group;
+        if (boneName.startsWith("head_bb_main_")) {
+            group = 0;
+        } else if (boneName.startsWith("torso_bb_main_")) {
+            group = 1;
+        } else if (boneName.startsWith("right_arm_bb_main_")) {
+            group = 2;
+        } else if (boneName.startsWith("left_arm_bb_main_")) {
+            group = 3;
+        } else if (boneName.startsWith("right_leg_bb_main_")) {
+            group = 4;
+        } else if (boneName.startsWith("left_leg_bb_main_")) {
+            group = 5;
+        } else {
+            return false;
+        }
+
+        int separator = boneName.lastIndexOf('_');
+        if (separator < 0 || separator + 1 >= boneName.length()) {
+            return false;
+        }
+        int number;
+        try {
+            number = Integer.parseInt(boneName.substring(separator + 1));
+        } catch (NumberFormatException exception) {
+            return false;
+        }
+        int index = number - 1;
+        for (int previousGroup = 0; previousGroup < group; previousGroup++) {
+            index += BIOKINESES_FRAGMENT_GROUP_COUNTS[previousGroup];
+        }
+        long[] destroyed = BIOKINESES_DESTROYED_FRAGMENTS.get(player.getUUID());
+        return number >= 1 && number <= BIOKINESES_FRAGMENT_GROUP_COUNTS[group] && destroyed != null
+            && index / Long.SIZE < destroyed.length
+            && (destroyed[index / Long.SIZE] & (1L << (index % Long.SIZE))) != 0L;
     }
 
     /**
@@ -246,9 +318,10 @@ public final class PlayerTransformationRenderer {
 
     public static EntityRenderer<?> getGeoRenderer(Entity entity) {
         if (!(entity instanceof AbstractClientPlayer player)
-            || Config.transformationRenderMode
-                != Config.TransformationRenderMode.GEO_REPLACED_ENTITY_RENDERER
-            || TRANSFORMATIONS.get(player.getUUID()) == null) {
+            || (!isBiokinesesEmergency(player)
+                && (Config.transformationRenderMode
+                    != Config.TransformationRenderMode.GEO_REPLACED_ENTITY_RENDERER
+                    || TRANSFORMATIONS.get(player.getUUID()) == null))) {
             return null;
         }
         return GEO_RENDERER;

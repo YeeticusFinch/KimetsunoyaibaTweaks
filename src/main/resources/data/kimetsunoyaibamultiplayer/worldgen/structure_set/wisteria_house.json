@@ -1,0 +1,18 @@
+{
+  "structures": [
+    {
+      "structure": "kimetsunoyaibamultiplayer:wisteria_house",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 517392841,
+    "spacing": 40,
+    "separation": 13,
+    "exclusion_zone": {
+      "other_set": "kimetsunoyaibamultiplayer:headquarters",
+      "chunk_count": 13
+    }
+  }
+}

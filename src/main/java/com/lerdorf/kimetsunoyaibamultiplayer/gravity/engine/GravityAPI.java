@@ -39,6 +39,15 @@ public final class GravityAPI {
         getGravityCapability(entity).ifPresent(cap -> cap.setBaseGravityDirection(direction));
     }
 
+    /**
+     * Synchronizes the capability's previous/current direction markers without
+     * applying a direction transition. This is used when a spawned visual is
+     * created directly in its inherited gravity basis.
+     */
+    public static void forceApplyGravityChange(Entity entity) {
+        getGravityCapability(entity).ifPresent(GravityCapabilityImpl::forceApplyGravityChange);
+    }
+
     public static void resetGravity(Entity entity) {
         getGravityCapability(entity).ifPresent(GravityCapabilityImpl::reset);
     }

@@ -16,26 +16,44 @@ public class SetCrowQuestMarkerPacket {
     private final double z;
     private final int durationTicks;
     private final int trackedEntityId;
+    private final int soundType;
+
+    public static final int SOUND_CROW = 0;
+    public static final int SOUND_MEDITATION = 1;
+    public static final int SOUND_OROCHI = 2;
+    public static final int SOUND_PRINCESS = 3;
+    public static final int SOUND_EYE = 4;
+    public static final int SOUND_NONE = 5;
 
     public SetCrowQuestMarkerPacket(Vec3 target, int durationTicks) {
-        this(target.x, target.y, target.z, durationTicks, -1);
+        this(target.x, target.y, target.z, durationTicks, -1, SOUND_NONE);
     }
 
     public SetCrowQuestMarkerPacket(Vec3 target, int durationTicks, int trackedEntityId) {
-        this(target.x, target.y, target.z, durationTicks, trackedEntityId);
+        this(target.x, target.y, target.z, durationTicks, trackedEntityId, SOUND_CROW);
+    }
+
+    public SetCrowQuestMarkerPacket(Vec3 target, int durationTicks, int trackedEntityId, int soundType) {
+        this(target.x, target.y, target.z, durationTicks, trackedEntityId, soundType);
     }
 
     public SetCrowQuestMarkerPacket(double x, double y, double z, int durationTicks) {
-        this(x, y, z, durationTicks, -1);
+        this(x, y, z, durationTicks, -1, SOUND_NONE);
     }
 
     public SetCrowQuestMarkerPacket(double x, double y, double z, int durationTicks,
                                     int trackedEntityId) {
+        this(x, y, z, durationTicks, trackedEntityId, SOUND_CROW);
+    }
+
+    public SetCrowQuestMarkerPacket(double x, double y, double z, int durationTicks,
+                                    int trackedEntityId, int soundType) {
         this.x = x;
         this.y = y;
         this.z = z;
         this.durationTicks = durationTicks;
         this.trackedEntityId = trackedEntityId;
+        this.soundType = soundType;
     }
 
     public SetCrowQuestMarkerPacket(FriendlyByteBuf buf) {
@@ -44,6 +62,7 @@ public class SetCrowQuestMarkerPacket {
         this.z = buf.readDouble();
         this.durationTicks = buf.readVarInt();
         this.trackedEntityId = buf.readVarInt();
+        this.soundType = buf.readVarInt();
     }
 
     public void toBytes(FriendlyByteBuf buf) {
@@ -52,6 +71,7 @@ public class SetCrowQuestMarkerPacket {
         buf.writeDouble(z);
         buf.writeVarInt(durationTicks);
         buf.writeVarInt(trackedEntityId);
+        buf.writeVarInt(soundType);
     }
 
     public boolean handle(Supplier<NetworkEvent.Context> supplier) {
@@ -64,7 +84,8 @@ public class SetCrowQuestMarkerPacket {
                     new Vec3(x, y, z),
                     minecraft.level.getGameTime(),
                     durationTicks,
-                    trackedEntityId
+                    trackedEntityId,
+                    soundType
                 );
             }
         }));

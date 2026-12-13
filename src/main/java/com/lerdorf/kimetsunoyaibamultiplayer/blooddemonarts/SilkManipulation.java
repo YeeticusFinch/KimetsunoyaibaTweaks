@@ -7,6 +7,10 @@ import com.lerdorf.kimetsunoyaibamultiplayer.api.KnYAPI;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.DissolutionCocoonEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.DaughterEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.SilkRibbonEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.SoundHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -73,6 +77,7 @@ public final class SilkManipulation {
     // ==================== Form implementations ====================
 
     private static void executeSilkSpray(LivingEntity caster, Level level, int formId) {
+        playSound(caster, ModSounds.SILK_SPRAY);
         Vec3 start = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(caster)
             .add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(caster).scale(0.6D))
             .subtract(0.0D, 0.25D, 0.0D);
@@ -92,6 +97,7 @@ public final class SilkManipulation {
     }
 
     private static void executeAcidSpray(LivingEntity caster, Level level, int formId) {
+        playSound(caster, ModSounds.SILK_ACID_SPRAY);
         Vec3 baseAim = resolveAimDirection(caster, ACID_SPRAY_RANGE);
         Vec3 start = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(caster)
             .add(baseAim.scale(0.6D)).subtract(0.0D, 0.25D, 0.0D);
@@ -120,6 +126,7 @@ public final class SilkManipulation {
     }
 
     private static void executeDissolutionCocoon(LivingEntity caster, Level level, int formId) {
+        playSound(caster, ModSounds.DISSOLUTION_COCOON_LAUNCH);
         Vec3 start = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(caster)
             .add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(caster).scale(0.6D))
             .subtract(0.0D, 0.15D, 0.0D);
@@ -198,5 +205,12 @@ public final class SilkManipulation {
         net.minecraft.server.level.ServerLevel serverLevel = (net.minecraft.server.level.ServerLevel) level;
         com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.sendParticles(serverLevel, net.minecraft.core.particles.ParticleTypes.CLOUD,
             handPos.x, handPos.y, handPos.z, 6, 0.15D, 0.15D, 0.15D, 0.01D);
+    }
+
+    private static void playSound(LivingEntity caster,
+                                  net.minecraftforge.registries.RegistryObject<net.minecraft.sounds.SoundEvent> sound) {
+        if (caster.level() instanceof ServerLevel serverLevel) {
+            SoundHelper.playAt(serverLevel, caster, sound.get(), SoundSource.PLAYERS, 20.0D);
+        }
     }
 }

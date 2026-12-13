@@ -87,7 +87,9 @@ public class CustomBreathingExecutor {
             }
 
             // Execute the breathing form effect (formId is auto-injected)
-            selectedForm.execute(npc, npc.level());
+            if (!selectedForm.execute(npc, npc.level())) {
+                return false;
+            }
 
             // Set cooldown (convert seconds to ticks: seconds * 20)
             int cooldownTicks = selectedForm.getCooldownSeconds() * 20;

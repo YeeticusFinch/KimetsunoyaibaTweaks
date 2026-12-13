@@ -47,7 +47,8 @@ public final class MeditationMenuService {
         new MeditationMenuData.LocationEntry("house_kocho", "Kocho House", "Waypoint for kimetsunoyaiba:house_kocho.", false),
         new MeditationMenuData.LocationEntry("graveyard", "Graveyard", "Waypoint for kimetsunoyaiba:graveyard.", false),
         new MeditationMenuData.LocationEntry("house_rengoku", "Rengoku House", "Waypoint for kimetsunoyaiba:house_rengoku.", false),
-        new MeditationMenuData.LocationEntry("house_tamayo", "Tamayo House", "Waypoint for kimetsunoyaiba:house_tamayo.", false),
+        new MeditationMenuData.LocationEntry("house_tamayo", "Tamayo House",
+            "Waypoint for kimetsunoyaibamultiplayer:tamayo_house.", false),
         new MeditationMenuData.LocationEntry("house_tanjiro", "Tanjiro House", "Waypoint for kimetsunoyaiba:house_tanjiro.", false),
         new MeditationMenuData.LocationEntry("house_ubuyashiki", "Ubuyashiki House", "Waypoint for kimetsunoyaiba:house_ubuyashiki.", false),
         new MeditationMenuData.LocationEntry("house_urokodaki", "Urokodaki House", "Waypoint for kimetsunoyaiba:house_urokodaki.", false)
@@ -59,37 +60,10 @@ public final class MeditationMenuService {
     }
 
     public static void openFor(ServerPlayer player) {
-        if (!CustomProgressionConfig.isCustomProgressionEnabled()) {
-            return;
-        }
         ModNetworking.sendToPlayer(new OpenMeditationMenuPacket(buildFor(player)), player);
     }
 
     public static MeditationMenuData buildFor(ServerPlayer player) {
-        if (!CustomProgressionConfig.isCustomProgressionEnabled()) {
-            return new MeditationMenuData(
-                PlayerRole.CIVILIAN.getDisplayName(),
-                "None",
-                "None",
-                "0",
-                "0",
-                "None",
-                List.of(),
-                List.of(),
-                List.of(),
-                List.of(),
-                0,
-                List.of(),
-                "",
-                "",
-                 false,
-                 false, 0, 0, 0, "", "",
-                DemonEyesHelper.DEFAULT_DEMON_EYES_INDEX,
-                DemonEyesHelper.DEFAULT_DEMON_EYES_HUE,
-                SwordDisplayConfig.SwordDisplayPosition.HIP.name(), 0, 0, 0, 0, 0, 0, 0
-            );
-        }
-
         PlayerRole role = resolveRoleForProgression(player);
         String rank = resolveRank(player, role);
         String slayerRank = resolveSlayerRank(player, role);
@@ -104,14 +78,16 @@ public final class MeditationMenuService {
         int sheathTextureIndex = SheathCosmeticsHelper.getTextureIndex(player);
 
         List<MeditationMenuData.InfoSection> infoSections = buildInfoSections(player, role);
-        List<MeditationMenuData.QuestEntry> quests = QuestProgressionManager.buildQuestEntries(player, role);
+        List<MeditationMenuData.QuestEntry> quests = CustomProgressionConfig.isCustomProgressionEnabled()
+            ? QuestProgressionManager.buildQuestEntries(player, role) : List.of();
         if (role == PlayerRole.DEMON && DemonRankingConfig.isEnabled()) {
             List<MeditationMenuData.QuestEntry> withBloodyBattle = new ArrayList<>();
             withBloodyBattle.addAll(quests);
             withBloodyBattle.add(buildBloodyBattleEntry(player));
             quests = withBloodyBattle;
         }
-        List<MeditationMenuData.LocationEntry> locations = buildLocations(role);
+        List<MeditationMenuData.LocationEntry> locations = CustomProgressionConfig.isCustomProgressionEnabled()
+            ? buildLocations(role) : List.of();
         List<MeditationMenuData.PassiveSkillEntry> passiveSkills = PassiveSkillManager.buildEntries(player, role);
         int passiveSkillPoints = PassiveSkillManager.getAvailableSkillPoints(player, role);
         List<MeditationMenuData.BuffEntry> buffs = buildBuffEntries(player);
@@ -146,6 +122,7 @@ public final class MeditationMenuService {
 
         return new MeditationMenuData(role.getDisplayName(), rank, slayerRank, muzanBlood, humansConsumed, kizukiRank,
             infoSections, quests, locations, passiveSkills, passiveSkillPoints, buffs, selectedType, selectedId, demonPlayer,
+            CustomProgressionConfig.isCustomProgressionEnabled(),
             slayerExperience.visible(), slayerExperience.total(), slayerExperience.progress(),
             slayerExperience.required(), slayerExperience.nextRank(), slayerExperience.questRequirement(),
             demonEyesIndex, demonEyesHue, sheathPosition.name(), sheathTextureIndex,
@@ -253,6 +230,9 @@ public final class MeditationMenuService {
     }
 
     private static SlayerExperienceProgress buildSlayerExperience(ServerPlayer player, PlayerRole role) {
+        if (!CustomProgressionConfig.isCustomProgressionEnabled()) {
+            return SlayerExperienceProgress.HIDDEN;
+        }
         if (role != PlayerRole.DEMON_SLAYER) {
             return SlayerExperienceProgress.HIDDEN;
         }

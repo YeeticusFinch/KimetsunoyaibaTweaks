@@ -96,6 +96,6 @@ For all entities that get hit by the whirling blades during this form, so all en
 
 When each sword item gets launched, play the vanilla projectile launch sound effect
 
-Each sword should play the beast_whirling_blade_single sound effect on that blade, on repeat, and the sound effect should be following that projectile as it flies through the air.
+Each sword should play the blade_flying sound effect on that blade, on repeat, and the sound effect should be following that projectile as it flies through the air. The blade_flying event randomly chooses one of its 14 short variants.
 
 Each time the user catches a returning sword (so each time a sword is returned to the user's hand/incentory), it should play the beast_blade_catch sound effect on the user.

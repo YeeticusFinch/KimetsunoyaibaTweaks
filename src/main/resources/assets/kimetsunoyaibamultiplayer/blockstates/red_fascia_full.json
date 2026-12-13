@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "kimetsunoyaibamultiplayer:block/red_fascia_full"
+    },
+    "facing=east": {
+      "model": "kimetsunoyaibamultiplayer:block/red_fascia_full",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "kimetsunoyaibamultiplayer:block/red_fascia_full",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "kimetsunoyaibamultiplayer:block/red_fascia_full",
+      "y": 270
+    }
+  }
+}

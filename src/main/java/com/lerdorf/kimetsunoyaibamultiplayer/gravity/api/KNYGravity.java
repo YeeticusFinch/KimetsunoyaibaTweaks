@@ -7,6 +7,8 @@ import net.minecraft.world.phys.Vec3;
 public final class KNYGravity {
     /** Persistent data tag marking entities that KNY gravity fields should affect. */
     public static final String GRAVITY_AFFECTED_TAG = "knymp_gravity_affected";
+    /** Persistent data tag for visuals/projectiles locked to their spawn gravity. */
+    public static final String GRAVITY_LOCKED_TAG = "knymp_gravity_locked";
 
     private KNYGravity() {
     }
@@ -77,8 +79,31 @@ public final class KNYGravity {
      * projectiles and summons).
      */
     public static boolean isGravityAffected(Entity entity) {
+        if (entity != null && entity.getPersistentData().getBoolean(GRAVITY_LOCKED_TAG)) {
+            return false;
+        }
         return canChangeGravity(entity)
             || (isEnabled() && entity != null && entity.getPersistentData().getBoolean(GRAVITY_AFFECTED_TAG));
+    }
+
+    /**
+     * Gives an entity a fixed gravity basis without allowing gravity fields to
+     * replace it. The internal capability is synchronized immediately so its
+     * first tick does not interpret the entity's still-zero position delta as
+     * its launch velocity.
+     */
+    public static void lockGravityTo(Entity entity, Direction direction) {
+        if (entity == null || direction == null || !isEnabled()) {
+            return;
+        }
+        entity.getPersistentData().putBoolean(GRAVITY_LOCKED_TAG, true);
+        entity.getPersistentData().remove(GRAVITY_AFFECTED_TAG);
+        com.lerdorf.kimetsunoyaibamultiplayer.compat.GravityApiCompat
+            .setBaseGravityDirection(entity, direction);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.engine.GravityAPI
+            .setBaseGravityDirection(entity, direction);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.engine.GravityAPI
+            .forceApplyGravityChange(entity);
     }
 
     /**

@@ -190,6 +190,15 @@ public class ModBlocks {
             .lightLevel(state -> 13)
             .noOcclusion()));
 
+    public static final RegistryObject<Block> RED_LANTERN = registerBlock("red_lantern",
+        () -> new HangingLampBlock(BlockBehaviour.Properties.copy(Blocks.LANTERN)
+            .mapColor(MapColor.COLOR_RED)
+            .sound(SoundType.LANTERN)
+            .strength(0.3f)
+            .lightLevel(state -> 10)
+            .emissiveRendering((state, level, pos) -> true)
+            .noOcclusion()));
+
     public static final RegistryObject<Block> WISTERIA_STAIRS = registerBlock("wisteria_stairs",
         () -> new StairBlock(Blocks.OAK_PLANKS.defaultBlockState(), BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
             .mapColor(MapColor.WOOD)
@@ -254,6 +263,20 @@ public class ModBlocks {
 
     public static final RegistryObject<Block> FUSUMA_BARS = registerBlock("fusuma_bars",
         () -> new FusumaBarsBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(1.0f, 10.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> RED_FASCIA = registerBlock("red_fascia",
+        () -> new RedFasciaBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(1.0f, 10.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> RED_FASCIA_FULL = registerBlock("red_fascia_full",
+        () -> new RedFasciaFullBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
             .mapColor(MapColor.WOOD)
             .sound(SoundType.WOOD)
             .strength(1.0f, 10.0f)
@@ -1108,8 +1131,11 @@ public class ModBlocks {
             .noOcclusion()));
 
     public static final RegistryObject<Block> FAMILIAR_CAGE = registerBlockWithoutItem("familiar_cage",
-        () -> new FamiliarCageBlock(BlockBehaviour.Properties.copy(Blocks.SPAWNER)
-            .strength(5.0f, 6.0f)
+        () -> new FamiliarCageBlock(BlockBehaviour.Properties.copy(Blocks.GLASS)
+            // The cage is a lightweight interaction block, not a spawner.
+            // Glass properties also keep it breakable by hand and avoid inheriting
+            // the spawner's "requires correct tool" behavior.
+            .strength(0.25f, 6.0f)
             .noOcclusion()));
 
     // Training gourds

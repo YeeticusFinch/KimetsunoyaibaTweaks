@@ -1,3 +1,19 @@
+1.6.5710
+- Upgraded the sounds for Enhanced Thunder Breathing
+- Upgraded the sounds for the spider family BDAs (Rui's Filukineses, Daughter's Silk Manipulation, and Mother's Spider Puppetry)
+- Fixed glitch with kakushi quest marker constantly spamming both chat and noise
+- Fixed an animation glitch with the `/transform` command in geckolib mode
+- Fixes with the Asakusa (tamayo house) quest
+- Fixed Kyogai not aggroing on the player
+- Fixed the Tsuzumi Mansion quest
+- Added the Wisteria House structure
+- Added sub categories to the creative tab to organize the creative tab
+- Fixed the rendering height with the chest of drawers
+- Added new Tamayo and Yushiro entities
+- Added Tamayo's blood demon art
+- Fixed the glitch where huge and gargantuan training gourds don't render when placed as blocks
+- Fixed using abilities in different gravities (for thunder breathing, beast breathing, and mist breathing)
+
 1.6.5709
 - Upgraded Beast Breathing 9th Fang Extended Bendy Slash
 - Improved the sounds for Biokineses Black Blood Brambles

@@ -36,7 +36,12 @@ public class CrowQuestMarkerHandlerClient {
     }
 
     public static void setQuestMarker(UUID playerId, Vec3 targetLocation, long currentTime,
-                                      long durationTicks, int trackedEntityId) {
+                                       long durationTicks, int trackedEntityId) {
+        setQuestMarker(playerId, targetLocation, currentTime, durationTicks, trackedEntityId, 0);
+    }
+
+    public static void setQuestMarker(UUID playerId, Vec3 targetLocation, long currentTime,
+                                       long durationTicks, int trackedEntityId, int soundType) {
         if (!EntityConfig.crowEnhancementsEnabled) {
             return;
         }
@@ -45,19 +50,44 @@ public class CrowQuestMarkerHandlerClient {
             playerId, targetLocation, currentTime, durationTicks, trackedEntityId);
         CrowQuestMarkerHandler.addQuestMarker(playerId, marker);
 
-        // Play random crow sound to indicate waypoint was set
+        // Play the sound associated with the source that requested the waypoint.
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.player.getUUID().equals(playerId)) {
-            // Pick a random crow sound
-            SoundEvent[] crowSounds = {
-                ModSounds.CROW1.get(),
-                ModSounds.CROW2.get(),
-                ModSounds.CROW3.get()
-            };
-            SoundEvent randomCrowSound = crowSounds[mc.player.getRandom().nextInt(crowSounds.length)];
-
-            mc.level.playSound(mc.player, mc.player.blockPosition(),
-                randomCrowSound, SoundSource.NEUTRAL, 1.0f, 1.0f);
+        if (soundType != 5 && mc.player != null && mc.player.getUUID().equals(playerId)) {
+            SoundEvent sound;
+            float pitch;
+            switch (soundType) {
+                case 1 -> {
+                    sound = SoundEvents.AMBIENT_CAVE.value();
+                    pitch = 2.0F;
+                }
+                case 2 -> {
+                    sound = SoundEvents.CAT_HISS;
+                    pitch = 1.2F;
+                }
+                case 3 -> {
+                    sound = SoundEvents.WOLF_AMBIENT;
+                    pitch = 1.0F;
+                }
+                case 4 -> {
+                    sound = SoundEvents.ELDER_GUARDIAN_AMBIENT;
+                    pitch = 1.1F;
+                }
+                default -> {
+                    sound = ModSounds.CROW1.get();
+                    pitch = 1.0F;
+                }
+            }
+            if (sound != null) {
+                // Crow waypoints use one of this mod's three crow sounds.
+                if (soundType == 0) {
+                    SoundEvent[] crowSounds = {
+                        ModSounds.CROW1.get(), ModSounds.CROW2.get(), ModSounds.CROW3.get()
+                    };
+                    sound = crowSounds[mc.player.getRandom().nextInt(crowSounds.length)];
+                }
+                mc.level.playSound(mc.player, mc.player.blockPosition(),
+                    sound, SoundSource.NEUTRAL, 1.0f, pitch);
+            }
         }
 
         if (Config.logDebug) {
@@ -82,9 +112,10 @@ public class CrowQuestMarkerHandlerClient {
         if (parsedQuestLocation != null) {
             Vec3 questLocation = parsedQuestLocation.location();
             if (!parsedQuestLocation.explicitHeight()) {
-                int x = (int) Math.floor(questLocation.x);
-                int z = (int) Math.floor(questLocation.z);
-                int targetY = resolveQuestTargetY(mc, x, z);
+                // An omitted height means the waypoint should stay level with
+                // the player, rather than selecting the roof/surface height
+                // at the destination.
+                int targetY = (int) Math.floor(mc.player.getY());
                 questLocation = new Vec3(questLocation.x, targetY, questLocation.z);
             }
 

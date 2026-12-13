@@ -108,6 +108,30 @@ public final class CombatGravityFrame {
         }
     }
 
+    /**
+     * Applies an owner's current gravity to a summoned visual even when the
+     * summon is created from a callback that is not currently inside the
+     * owner's frame.
+     */
+    public static void inheritVisual(Entity entity, Entity owner) {
+        if (entity == null || owner == null || !KNYGravity.isEnabled()) {
+            return;
+        }
+        entity.getPersistentData().putBoolean(KNYGravity.GRAVITY_AFFECTED_TAG, true);
+        KNYGravity.setBaseGravityDirection(entity, KNYGravity.getGravityDirection(owner));
+    }
+
+    /**
+     * Gives a spawned projectile/visual the owner's current gravity basis and
+     * keeps it there. Unlike inheritVisual(), gravity fields cannot retarget it.
+     */
+    public static void inheritFixedGravity(Entity entity, Entity owner) {
+        if (entity == null || owner == null || !KNYGravity.isEnabled()) {
+            return;
+        }
+        KNYGravity.lockGravityTo(entity, KNYGravity.getGravityDirection(owner));
+    }
+
     public static boolean active() {
         return ACTIVE.get() != null;
     }
@@ -250,20 +274,29 @@ public final class CombatGravityFrame {
     // Look / rotation reads (authored local basis)
     // ------------------------------------------------------------------
 
+    /**
+     * Read the entity's look direction in the active combat frame.
+     *
+     * Entity#getLookAngle is derived from vanilla yaw/pitch and is not reliably
+     * gravity-relative when the gravity provider rotates an entity. Rebuild the
+     * direction from its stored local rotation, rotate it into world space using
+     * that entity's gravity, then express it in this frame's local basis.
+     */
+    public static Vec3 lookDirection(Entity entity) {
+        Vec3 worldLook = GravityDirectionHelper.getLookDirection(entity).normalize();
+        return active() ? toLocal(worldLook, currentDirection()).normalize() : worldLook;
+    }
+
+    /** @deprecated Prefer {@link #lookDirection(Entity)} for clarity. */
+    @Deprecated
     public static Vec3 look(Entity entity) {
-        if (!active()) {
-            return entity.getLookAngle();
-        }
-        Direction actual = KNYGravity.getGravityDirection(entity);
-        return local(RotationUtil.vecPlayerToWorld(entity.getLookAngle(), actual)).normalize();
+        return lookDirection(entity);
     }
 
     public static Vec3 view(Entity entity, float partialTick) {
-        if (!active()) {
-            return entity.getViewVector(partialTick);
-        }
-        Direction actual = KNYGravity.getGravityDirection(entity);
-        return local(RotationUtil.vecPlayerToWorld(entity.getViewVector(partialTick), actual));
+        // Ability consumers need the same gravity-correct direction whether they
+        // ask for the current look or a view vector.
+        return lookDirection(entity);
     }
 
     public static float yaw(Entity entity) {
@@ -301,7 +334,7 @@ public final class CombatGravityFrame {
         if (!active() || actual == currentDirection()) {
             return entity.getRotationVector();
         }
-        Vec3 localLook = toLocal(RotationUtil.vecPlayerToWorld(entity.getLookAngle(), actual), currentDirection());
+        Vec3 localLook = lookDirection(entity);
         return angles(localLook);
     }
 

@@ -8,6 +8,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.api.KnYAPI;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.MovementHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.effects.ModEffects;
 import com.lerdorf.kimetsunoyaibamultiplayer.effects.PuppetryHandler;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.SoundHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.MotherEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.combat.BloodDemonArtM1AttackHandler;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.BloodDemonArtItem;
@@ -122,7 +124,10 @@ public final class DemonwebPuppetry {
     }
 
     private static void executeWebTraversal(LivingEntity caster, Level level, int formId) {
-        activateWebTraversal(caster);
+        if (activateWebTraversal(caster) && level instanceof ServerLevel serverLevel) {
+            SoundHelper.playAt(serverLevel, caster, ModSounds.WEB_TRAVERSAL.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
+        }
     }
 
     private static void executePuppetry(LivingEntity caster, Level level, int formId) {
@@ -591,6 +596,8 @@ public final class DemonwebPuppetry {
         LivingEntity owner = getManifestationOwner(serverLevel, data);
         if (owner != null && isValidManifestationTarget(owner, target)
             && PuppetryHandler.applyPuppetry(target, owner, PUPPETRY_DURATION_TICKS)) {
+            SoundHelper.playAt(serverLevel, target, ModSounds.SPIDER_PUPPET.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 20.0D);
             data.putBoolean(MANIFESTATION_TRIGGERED_KEY, true);
             attacker.discard();
         }

@@ -191,6 +191,9 @@
   "rice_spirit_dash": {
     "sounds": ["kimetsunoyaibamultiplayer:rice_spirit_dash"]
   },
+  "rice_spirit_slash": {
+    "sounds": ["kimetsunoyaibamultiplayer:rice_spirit_slash"]
+  },
   "rice_spirit_electric_damage": {
     "sounds": ["kimetsunoyaibamultiplayer:rice_spirit_electric_damage"]
   },
@@ -212,6 +215,12 @@
   "distant_thunder_slash": {
     "sounds": ["kimetsunoyaibamultiplayer:distant_thunder_slash"]
   },
+  "distant_thunder_slash_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:distant_thunder_slash_miss"]
+  },
+  "distant_thunder_slash_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:distant_thunder_slash_hit"]
+  },
   "heat_lightning_charging": {
     "sounds": ["kimetsunoyaibamultiplayer:heat_lightning_charging"]
   },
@@ -220,6 +229,9 @@
   },
   "heat_lightning_heat_slash": {
     "sounds": ["kimetsunoyaibamultiplayer:heat_lightning_heat_slash"]
+  },
+  "heat_lightning_burning_pain": {
+    "sounds": ["kimetsunoyaibamultiplayer:heat_lightning_burning_pain"]
   },
   "heat_lightning_paralyzing_damage": {
     "sounds": ["kimetsunoyaibamultiplayer:heat_lightning_paralyzing_damage"]
@@ -230,8 +242,20 @@
   "rumble_and_flash_takeoff": {
     "sounds": ["kimetsunoyaibamultiplayer:rumble_and_flash_takeoff"]
   },
+  "rumble_and_flash_dark_cloud": {
+    "sounds": ["kimetsunoyaibamultiplayer:rumble_and_flash_dark_cloud"]
+  },
+  "rumble_and_flash_dash": {
+    "sounds": ["kimetsunoyaibamultiplayer:rumble_and_flash_dash"]
+  },
   "rumble_and_flash_strong_slash": {
     "sounds": ["kimetsunoyaibamultiplayer:rumble_and_flash_strong_slash"]
+  },
+  "rumble_and_flash_slash_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:rumble_and_flash_slash_miss"]
+  },
+  "rumble_and_flash_slash_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:rumble_and_flash_slash_hit"]
   },
   "rumble_and_flash_leftover_lightning": {
     "sounds": ["kimetsunoyaibamultiplayer:rumble_and_flash_leftover_lightning"]
@@ -241,5 +265,221 @@
   },
   "thunder_god_ultimate_slash": {
     "sounds": ["kimetsunoyaibamultiplayer:thunder_god_ultimate_slash"]
+  },
+  "flaming_thunder_god_chargeup": {
+    "sounds": ["kimetsunoyaibamultiplayer:flaming_thunder_god_chargeup"]
+  },
+  "flaming_thunder_god_dragon_slash": {
+    "sounds": ["kimetsunoyaibamultiplayer:flaming_thunder_god_dragon_slash"]
+  },
+  "contorting_threads": {
+    "sounds": ["kimetsunoyaibamultiplayer:contorting_threads"]
+  },
+  "silk_barrage": {
+    "sounds": ["kimetsunoyaibamultiplayer:silk_barrage"]
+  },
+  "web_snatch": {
+    "sounds": ["kimetsunoyaibamultiplayer:web_snatch"]
+  },
+  "web_snatch_hit": {
+    "sounds": [
+      "kimetsunoyaibamultiplayer:web_snatch_hit0",
+      "kimetsunoyaibamultiplayer:web_snatch_hit1"
+    ]
+  },
+  "cutting_thread_cage": {
+    "sounds": ["kimetsunoyaibamultiplayer:cutting_thread_cage"]
+  },
+  "cutting_thread_rotation": {
+    "sounds": ["kimetsunoyaibamultiplayer:cutting_thread_rotation"]
+  },
+  "dicing_web_wall": {
+    "sounds": ["kimetsunoyaibamultiplayer:dicing_web_wall"]
+  },
+  "thwip": {
+    "sounds": [
+      "kimetsunoyaibamultiplayer:thwip0",
+      "kimetsunoyaibamultiplayer:thwip1",
+      "kimetsunoyaibamultiplayer:thwip2"
+    ]
+  },
+  "thread_hit": {
+    "sounds": [
+      "kimetsunoyaibamultiplayer:thread_hit0",
+      "kimetsunoyaibamultiplayer:thread_hit1",
+      "kimetsunoyaibamultiplayer:thread_hit2"
+    ]
+  },
+  "heavy_thread_hit": {
+    "sounds": [
+      "kimetsunoyaibamultiplayer:heavy_thread_hit0",
+      "kimetsunoyaibamultiplayer:heavy_thread_hit1",
+      "kimetsunoyaibamultiplayer:heavy_thread_hit2"
+    ]
+  },
+  "murderous_eye_basket": {
+    "sounds": ["kimetsunoyaibamultiplayer:murderous_eye_basket"]
+  },
+  "rui_decapitate_self": {
+    "sounds": ["kimetsunoyaibamultiplayer:rui_decapitate_self"]
+  },
+  "head_land": {
+    "sounds": ["kimetsunoyaibamultiplayer:head_land"]
+  },
+  "silk_spray": {
+    "sounds": [
+      "kimetsunoyaibamultiplayer:silk_spray0",
+      "kimetsunoyaibamultiplayer:silk_spray1",
+      "kimetsunoyaibamultiplayer:silk_spray2",
+      "kimetsunoyaibamultiplayer:silk_spray_3"
+    ]
+  },
+  "dissolution_cocoon_launch": {
+    "sounds": ["kimetsunoyaibamultiplayer:dissolution_cocoon_launch"]
+  },
+  "dissolution_cocoon_wrap": {
+    "sounds": ["kimetsunoyaibamultiplayer:dissolution_cocoon_wrap"]
+  },
+  "dissolution_cocoon_break": {
+    "sounds": ["kimetsunoyaibamultiplayer:dissolution_cocoon_break"]
+  },
+  "silk_acid_spray": {
+    "sounds": ["kimetsunoyaibamultiplayer:silk_acid_spray"]
+  },
+  "spider_puppet": {
+    "sounds": [
+      "kimetsunoyaibamultiplayer:spider_puppet0",
+      "kimetsunoyaibamultiplayer:spider_puppet1"
+    ]
+  },
+  "web_traversal": {
+    "sounds": [
+      "kimetsunoyaibamultiplayer:web_traversal0",
+      "kimetsunoyaibamultiplayer:web_traversal1",
+      "kimetsunoyaibamultiplayer:web_traversal2"
+    ]
+  },
+  "beast_pierce_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_pierce_miss"]
+  },
+  "beast_pierce_dual_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_pierce_dual_miss"]
+  },
+  "beast_pierce_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_pierce_hit"]
+  },
+  "beast_pierce_dual_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_pierce_dual_hit"]
+  },
+  "beast_dash": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_dash"]
+  },
+  "beast_slice_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_slice_miss"]
+  },
+  "beast_slice_dual_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_slice_dual_miss"]
+  },
+  "beast_slice_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_slice_hit"]
+  },
+  "beast_slice_dual_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_slice_dual_hit"]
+  },
+  "beast_devour_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_devour_miss"]
+  },
+  "beast_devour_dual_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_devour_dual_miss"]
+  },
+  "beast_devour_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_devour_hit"]
+  },
+  "beast_devour_dual_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_devour_dual_hit"]
+  },
+  "beast_dice_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_dice_miss"]
+  },
+  "beast_dice_dual_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_dice_dual_miss"]
+  },
+  "beast_dice_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_dice_hit"]
+  },
+  "beast_dice_dual_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_dice_dual_hit"]
+  },
+  "beast_crazy_cutting": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_crazy_cutting"]
+  },
+  "beast_cut_hit": {
+    "sounds": [
+      "kimetsunoyaibamultiplayer:beast_cut_hit0",
+      "kimetsunoyaibamultiplayer:beast_cut_hit1",
+      "kimetsunoyaibamultiplayer:beast_cut_hit2"
+    ]
+  },
+  "palisade_strike": {
+    "sounds": ["kimetsunoyaibamultiplayer:palisade_strike"]
+  },
+  "palisade_strike_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:palisade_strike_hit"]
+  },
+  "palisade_sawing": {
+    "sounds": ["kimetsunoyaibamultiplayer:palisade_sawing"]
+  },
+  "palisade_final_slash": {
+    "sounds": ["kimetsunoyaibamultiplayer:palisade_final_slash"]
+  },
+  "spatial_awareness": {
+    "sounds": ["kimetsunoyaibamultiplayer:spatial_awareness"]
+  },
+  "beast_take_off": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_take_off"]
+  },
+  "beast_dislocating": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_dislocating"]
+  },
+  "beast_nine_hit": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_nine_hit"]
+  },
+  "beast_nine_miss": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_nine_miss"]
+  },
+  "beast_whirling_blade_single": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_whirling_blade_single"]
+  },
+  "beast_whirling_blade_double": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_whirling_blade_double"]
+  },
+  "beast_whirling_hit": {
+    "sounds": [
+      "kimetsunoyaibamultiplayer:beast_whirling_hit0",
+      "kimetsunoyaibamultiplayer:beast_whirling_hit1",
+      "kimetsunoyaibamultiplayer:beast_whirling_hit2"
+    ]
+  },
+  "beast_blade_catch": {
+    "sounds": ["kimetsunoyaibamultiplayer:beast_blade_catch"]
+  },
+  "blade_flying": {
+    "attenuation_distance": 32,
+    "sounds": [
+      "kimetsunoyaibamultiplayer:blade_flying0",
+      "kimetsunoyaibamultiplayer:blade_flying1",
+      "kimetsunoyaibamultiplayer:blade_flying2",
+      "kimetsunoyaibamultiplayer:blade_flying3",
+      "kimetsunoyaibamultiplayer:blade_flying4",
+      "kimetsunoyaibamultiplayer:blade_flying5",
+      "kimetsunoyaibamultiplayer:blade_flying6",
+      "kimetsunoyaibamultiplayer:blade_flying7",
+      "kimetsunoyaibamultiplayer:blade_flying8",
+      "kimetsunoyaibamultiplayer:blade_flying9",
+      "kimetsunoyaibamultiplayer:blade_flying10",
+      "kimetsunoyaibamultiplayer:blade_flying11",
+      "kimetsunoyaibamultiplayer:blade_flying12",
+      "kimetsunoyaibamultiplayer:blade_flying13"
+    ]
   }
 }

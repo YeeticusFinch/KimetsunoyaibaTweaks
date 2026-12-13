@@ -13,6 +13,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.network.ModNetworking;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.MobSwordSlashPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.ImpactParticleOptions;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.AttackDamageHelper;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.ModSounds;
+import com.lerdorf.kimetsunoyaibamultiplayer.sounds.SoundHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -91,13 +93,17 @@ public final class BloodDemonArtM1AttackHandler {
 
     /** Applies Rui's close-range M1 area damage without replacing his thread animation. */
     public static boolean performRuiM1Attack(LivingEntity attacker, UUID excludedTargetId) {
+        return performRuiM1Attack(attacker, excludedTargetId, false);
+    }
+
+    public static boolean performRuiM1Attack(LivingEntity attacker, UUID excludedTargetId, boolean heavy) {
         var previousGravityFrame = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.enter(attacker);
         try {
             if (!markHandledThisTick(attacker)) {
                 return false;
             }
 
-            damageTargets(attacker, 0.0D, excludedTargetId);
+            damageTargets(attacker, 0.0D, excludedTargetId, heavy, true);
             return true;
         } finally {
             com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.restore(previousGravityFrame);
@@ -173,6 +179,11 @@ public final class BloodDemonArtM1AttackHandler {
     }
 
     private static int damageTargets(LivingEntity attacker, double knockback, UUID excludedTargetId) {
+        return damageTargets(attacker, knockback, excludedTargetId, false, false);
+    }
+
+    private static int damageTargets(LivingEntity attacker, double knockback, UUID excludedTargetId,
+                                     boolean heavy, boolean playThreadSound) {
         Vec3 eyePos = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.position(attacker)
             .add(0.0D, attacker.getEyeHeight(), 0.0D);
         Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(attacker).normalize();
@@ -202,6 +213,11 @@ public final class BloodDemonArtM1AttackHandler {
             }
 
             Damager.hurt(attacker, target, damage, false, true);
+            if (playThreadSound && attacker.level() instanceof ServerLevel serverLevel) {
+                SoundHelper.playAt(serverLevel, target,
+                    (heavy ? ModSounds.HEAVY_THREAD_HIT : ModSounds.THREAD_HIT).get(),
+                    SoundSource.PLAYERS, 16.0D);
+            }
             if (knockback > 0.0D) {
                 target.knockback(knockback,
                     com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.x(attacker) - com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.x(target),

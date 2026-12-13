@@ -134,7 +134,7 @@ public class EnhancedMistForms {
 				// from the left click attacks)
 				setCancelAttackSwing(entity, true);
 				
-				Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity); // this is a unit vector pointing in the entity's direction
+				Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity); // this is a unit vector pointing in the entity's direction
 				
 				// Apply damage to targets in front
 				Vec3 startPos = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.position(entity).add(0, entity.getEyeHeight(), 0);
@@ -232,8 +232,12 @@ public class EnhancedMistForms {
 				setCancelAttackSwing(entity, true);
 
 				// Launch player forward a little bit
-				Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity);
-				MovementHelper.setVelocity(entity, lookVec.scale(3).multiply(1, 0.3f, 1));
+				// Keep the complete gravity-relative look vector intact. Scaling only its
+				// local Y component tilts the dash away from the player's forward direction
+				// whenever gravity is not DOWN (and also changes pitched aim).
+				Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                    .look(entity).normalize();
+				MovementHelper.setVelocity(entity, lookVec.scale(3.0D));
 
 				// Set attack state for damage dealing
 				GuardStateHelper.setAttackState(entity, 9.0);
@@ -336,7 +340,7 @@ public class EnhancedMistForms {
                 final int[] slashCounter = { 0 };
 
 				AbilityScheduler.scheduleRepeating(entity, () -> {
-					Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity);
+					Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
 					int currentTick = tickCounter[0]++;
 
 					// Attack every slashInterval ticks
@@ -599,16 +603,17 @@ public class EnhancedMistForms {
     public static void shiftingFlowSlash(Level level, LivingEntity entity, float range, float damage) {
     	playEntityAnimation(entity, "kamusari3");
 		// Find safe teleport position up to 40 blocks away
-		Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity);
-		if (lookVec.y > 0)
-			lookVec = lookVec.multiply(1, 0.3f, 1);
+		// Use the full gravity-relative look vector, as Eight-Layered Mist does.
+		// Dampening local Y changes the forward direction under non-DOWN gravity.
+		Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .look(entity).normalize();
 		Vec3 startPos = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity);
 		Vec3 targetPos = startPos.add(lookVec.scale(range));
 
 		// Raycast to find first non-passable block (authored local -> world for the clip)
 		BlockHitResult hitResult = level.clip(new ClipContext(
-				com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(startPos.add(0, entity.getEyeHeight(), 0)),
-				com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(targetPos.add(0, entity.getEyeHeight(), 0)),
+				com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(startPos),
+				com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.world(targetPos),
 				ClipContext.Block.COLLIDER,
 				ClipContext.Fluid.NONE, entity));
 
@@ -739,10 +744,13 @@ public class EnhancedMistForms {
                 //entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, totalTicks, 3)); // High speed
                 
                 AbilityScheduler.scheduleRepeating(entity, () -> {
-					Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity);
-					if (lookVec.y > 0)
-						lookVec = lookVec.multiply(1, 0, 1);
-					lookVec = lookVec.scale(1.7).add(0, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.velocity(entity).y, 0);
+					Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                        .look(entity).normalize();
+					// Preserve the gravity-relative forward vector; add existing vertical
+					// momentum separately instead of flattening the look vector.
+					lookVec = lookVec.scale(1.7D).add(0.0D,
+                        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+                            .velocity(entity).y, 0.0D);
 					int currentTick = tickCounter[0]++;
 					
 					// Launch player forward a little bit
@@ -915,7 +923,7 @@ public class EnhancedMistForms {
                 	
                 	if (currentTick[0] < 7) { // Jump upwards and backwards
                 		MovementHelper.lookAtTarget(entity);
-                		MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity).normalize().scale(-0.2).add(0, 0.5f, 0));
+                		MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).normalize().scale(-0.2).add(0, 0.5f, 0));
                 	}
                 	else if (currentTick[0] < 17) { // Hover
                 		MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.velocity(entity).multiply(1, 0, 1));
@@ -928,7 +936,10 @@ public class EnhancedMistForms {
                 		if (currentTick[0] < 22) { // Forward movement 
                 			
                 			MovementHelper.lookAtTarget(entity);
-                			MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity).normalize().scale(0.9).multiply(1, 0.5, 1));
+                            // Charge along the full gravity-relative look direction;
+                            // scaling local Y independently skews forward under rotated gravity.
+                 			MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api
+                                .CombatGravityFrame.lookDirection(entity).normalize().scale(0.9D));
 
                 		} else { // Hover
                 			MovementHelper.setVelocity(entity, com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.velocity(entity).multiply(1, 0, 1));
@@ -950,7 +961,7 @@ public class EnhancedMistForms {
 							// Use layer 4000 with 3x speed for ultra-fast attacks
 							playEntityAnimationOnLayer(entity, animations[animIndex], 10, 3.0f, 4000);
 	
-							Vec3 attackerPos = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.position(entity).add(0, entity.getEyeHeight(), 0).add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity).normalize().scale(3));
+							Vec3 attackerPos = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.position(entity).add(0, entity.getEyeHeight(), 0).add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).normalize().scale(3));
 							// Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity).normalize();
 	
 							AABB attackBox = entity.getBoundingBox().inflate(5);
@@ -1065,7 +1076,7 @@ public class EnhancedMistForms {
                 			bools[1] = true;
                 			// Huge vertical slash ranged attack
                 			vecs[0] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity);
-                			vecs[1] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity).normalize();
+                 			vecs[1] = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity).normalize();
                 			nums[0] =  (float)Math.toRadians(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.yaw(entity));
                 			nums[1] =  (float)Math.toRadians(entity.getXRot());
                 			

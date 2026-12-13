@@ -90,7 +90,8 @@ public class ModEntities {
     public static final RegistryObject<EntityType<KyogaiEntity>> KYOGAI =
         ENTITY_TYPES.register("kyogai",
             () -> EntityType.Builder.of(KyogaiEntity::new, MobCategory.MONSTER)
-                .sized(0.6F, 1.8F)
+                // Match the vanilla iron golem hitbox.
+                .sized(1.4F, 2.7F)
                 .clientTrackingRange(32)
                 .updateInterval(3)
                 .build("kyogai"));
@@ -398,6 +399,17 @@ public class ModEntities {
                 .fireImmune()
                 .build("dark_star_visual"));
 
+    /** Four smooth, target-tracking ribbons used by Visual Dream. */
+    public static final RegistryObject<EntityType<VisualDreamRibbonEntity>> VISUAL_DREAM_RIBBON =
+        ENTITY_TYPES.register("visual_dream_ribbon",
+            () -> EntityType.Builder.<VisualDreamRibbonEntity>of(VisualDreamRibbonEntity::new, MobCategory.MISC)
+                .sized(0.25F, 0.25F)
+                .clientTrackingRange(64)
+                .updateInterval(1)
+                .noSave()
+                .fireImmune()
+                .build("visual_dream_ribbon"));
+
     /**
      * Generic Demon Slayer (male) - Spawns with random nichirin sword and power level.
      * Can use any registered breathing style (base mod, this mod, or addons).
@@ -421,6 +433,24 @@ public class ModEntities {
                 .clientTrackingRange(10)
                 .updateInterval(3)
                 .build("demon_slayer_female"));
+
+    /** Zenitsu: a named breathing slayer with his Nichirin sword and Zenitsu-only Thunder forms. */
+    public static final RegistryObject<EntityType<ZenitsuEntity>> ZENITSU =
+        ENTITY_TYPES.register("zenitsu",
+            () -> EntityType.Builder.of(ZenitsuEntity::new, MobCategory.MISC)
+                .sized(0.6F, 1.8F)
+                .clientTrackingRange(10)
+                .updateInterval(3)
+                .build("zenitsu"));
+
+    /** Inosuke: a dual-wielding named slayer using the enhanced Beast forms. */
+    public static final RegistryObject<EntityType<InosukeEntity>> INOSUKE =
+        ENTITY_TYPES.register("inosuke",
+            () -> EntityType.Builder.of(InosukeEntity::new, MobCategory.MISC)
+                .sized(0.6F, 1.8F)
+                .clientTrackingRange(10)
+                .updateInterval(3)
+                .build("inosuke"));
 
     public static final RegistryObject<EntityType<NamedDemonEntity>> DEMON_EFE =
         ENTITY_TYPES.register("demon_efe",
@@ -557,6 +587,24 @@ public class ModEntities {
                 .clientTrackingRange(10)
                 .updateInterval(2)
                 .build("nezuko"));
+
+    /** Tamayo, a sunlight-sensitive allied demon with Blood Bewitchment. */
+    public static final RegistryObject<EntityType<TamayoEntity>> TAMAYO =
+        ENTITY_TYPES.register("tamayo",
+            () -> EntityType.Builder.of(TamayoEntity::new, MobCategory.MISC)
+                .sized(0.6F, 1.8F)
+                .clientTrackingRange(32)
+                .updateInterval(2)
+                .build("tamayo"));
+
+    /** Yushiro, a sunlight-sensitive allied demon. */
+    public static final RegistryObject<EntityType<YushiroEntity>> YUSHIRO =
+        ENTITY_TYPES.register("yushiro",
+            () -> EntityType.Builder.of(YushiroEntity::new, MobCategory.MISC)
+                .sized(0.6F, 1.8F)
+                .clientTrackingRange(32)
+                .updateInterval(2)
+                .build("yushiro"));
 
     public static final RegistryObject<EntityType<DaughterEntity>> DAUGHTER =
         ENTITY_TYPES.register("daughter",
@@ -713,6 +761,17 @@ public class ModEntities {
                 .fireImmune()
                 .build("spine"));
 
+    /** Destructible sphere used by Tamayo's Flesh Seeds blood demon art. */
+    public static final RegistryObject<EntityType<FleshSeedEntity>> FLESH_SEED =
+        ENTITY_TYPES.register("flesh_seed",
+            () -> EntityType.Builder.<FleshSeedEntity>of(FleshSeedEntity::new, MobCategory.MISC)
+                .sized(1.0F, 1.0F)
+                .clientTrackingRange(64)
+                .updateInterval(1)
+                .noSave()
+                .fireImmune()
+                .build("flesh_seed"));
+
     public static final RegistryObject<EntityType<KunaiEntity>> KUNAI =
         ENTITY_TYPES.register("kunai",
             () -> EntityType.Builder.<KunaiEntity>of(KunaiEntity::new, MobCategory.MISC)
@@ -802,6 +861,9 @@ public class ModEntities {
             event.put(RUI_DECAPITATED_HEAD.get(), RuiDecapitatedHeadEntity.createAttributes().build());
             event.put(DISSOLUTION_COCOON.get(), DissolutionCocoonEntity.createAttributes().build());
             event.put(NEZUKO.get(), NezukoEntity.createAttributes().build());
+            event.put(TAMAYO.get(), TamayoEntity.createAttributes().build());
+            event.put(YUSHIRO.get(), YushiroEntity.createAttributes().build());
+            event.put(FLESH_SEED.get(), FleshSeedEntity.createAttributes().build());
 
             // Register attributes for Kanae and Kanawo
             event.put(KANAE.get(), KanaeEntity.createAttributes().build());
@@ -848,6 +910,8 @@ public class ModEntities {
             // Register attributes for generic demon slayers (male and female)
             event.put(DEMON_SLAYER.get(), DemonSlayerEntity.createAttributes().build());
             event.put(DEMON_SLAYER_FEMALE.get(), DemonSlayerEntity.createAttributes().build());
+            event.put(ZENITSU.get(), ZenitsuEntity.createAttributes().build());
+            event.put(INOSUKE.get(), InosukeEntity.createAttributes().build());
 
             event.put(DEMON_EFE.get(), NamedDemonEntity.createAttributes().build());
             event.put(DEMON_ARI.get(), NamedDemonEntity.createAttributes().build());

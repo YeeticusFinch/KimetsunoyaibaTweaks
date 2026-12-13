@@ -138,13 +138,17 @@ public final class BiokinesesRenderHandler {
 
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (PlayerTransformationRenderer.isBiokinesesEmergency(player)) {
+            event.setCanceled(true);
+            return;
+        }
         if (event.getHand() != net.minecraft.world.InteractionHand.OFF_HAND) {
             return;
         }
         if (event.isCanceled()) {
             return;
         }
-        LocalPlayer player = Minecraft.getInstance().player;
         ItemStack virtualStack = getVirtualOffhandStack(player);
         if (virtualStack.isEmpty()) {
             return;

@@ -8,6 +8,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.effects.ModEffects;
 import com.lerdorf.kimetsunoyaibamultiplayer.quest.QuestProgressionManager;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -26,6 +27,8 @@ import java.util.Optional;
 @Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE)
 public class RaidTriggerHandler {
 
+    private static final ResourceLocation TSUZUMI_MANSION = ResourceLocation.fromNamespaceAndPath(
+        "kimetsunoyaibamultiplayer", "tsuzumi_mansion");
     private static final int RAID_PROXIMITY_CHECK_RADIUS = 200;
     private static final int KILLING_INTENT_MIN_SECONDS = 20;
     private static final int KILLING_INTENT_MAX_SECONDS = 40;
@@ -88,6 +91,10 @@ public class RaidTriggerHandler {
         if (cached.isEmpty()) return;
 
         StructureLocationCache.CachedStructure s = cached.get();
+
+        // Tsuzumi Mansion is a scripted quest dungeon and must not host
+        // either demon or Demon Slayer omen raids.
+        if (TSUZUMI_MANSION.equals(s.structureId)) return;
 
         // Only trigger at civilian structures
         if (!CivilianStructureRegistry.isCivilianStructure(s.structureId)) return;

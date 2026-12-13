@@ -133,9 +133,12 @@ public final class CrowQuestMarkerRenderer {
             WorldLineRenderUtil.WHITE, 0.9F, 0.035F);
 
         Vec3 previousHelix = null;
-        for (int i = 0; i <= 20; i++) {
-            double y = target.y + i * 0.5D;
-            double angle = (time + i * 18.0D) * 0.1D;
+        final int helixSegments = 96;
+        final double helixTurns = 3.0D;
+        for (int i = 0; i <= helixSegments; i++) {
+            double progress = (double) i / helixSegments;
+            double y = target.y + progress * 10.0D;
+            double angle = time * 0.1D + progress * Math.PI * 2.0D * helixTurns;
             Vec3 point = new Vec3(target.x + Math.cos(angle) * 0.5D, y,
                 target.z + Math.sin(angle) * 0.5D);
             if (previousHelix != null) {

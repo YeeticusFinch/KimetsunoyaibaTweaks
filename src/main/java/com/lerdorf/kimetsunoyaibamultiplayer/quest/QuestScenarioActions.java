@@ -9,6 +9,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.MugenDoorEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.OrochiEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.SwampDemonEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.StructureMarkerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.MovementHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.raids.CivilianStructureRegistry;
 import com.lerdorf.kimetsunoyaibamultiplayer.raids.StructureLocationCache;
@@ -24,6 +25,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -75,8 +78,18 @@ public final class QuestScenarioActions {
     private static final String TAMAYO_HOUSE_TEST_END_TICK = "KnYTamayoHouseTestEndTick";
     private static final String TAMAYO_MEDICINE_DIALOGUE_STARTED = "KnYTamayoMedicineDialogueStarted";
     private static final String TAMAYO_MEDICINE_DIALOGUE_START_TICK = "KnYTamayoMedicineDialogueStartTick";
+    private static final String TAMAYO_RECEPTION_DIALOGUE_STARTED = "KnYTamayoReceptionDialogueStarted";
+    private static final String TAMAYO_RECEPTION_DIALOGUE_START_TICK = "KnYTamayoReceptionDialogueStartTick";
+    private static final String TAMAYO_AMBUSH_PRELUDE_STARTED = "KnYTamayoAmbushPreludeStarted";
+    private static final String TAMAYO_AMBUSH_PRELUDE_START_TICK = "KnYTamayoAmbushPreludeStartTick";
+    private static final String TAMAYO_RETURN_TRAPDOOR_REACHED = "KnYTamayoReturnTrapdoorReached";
+    private static final String TAMAYO_RETURN_WAYPOINT_TRAPDOOR_REACHED =
+        "KnYTamayoReturnWaypointTrapdoorReached";
+    private static final String TAMAYO_BASEMENT_TRAPDOOR_REACHED = "KnYTamayoBasementTrapdoorReached";
     private static final String TAMAYO_HOUSE_FAILURE_HANDLED = "KnYTamayoHouseFailureHandled";
     private static final long TAMAYO_MEDICINE_DIALOGUE_COMPLETE_TICKS = 55L * 8L + 10L;
+    private static final long TAMAYO_RECEPTION_DIALOGUE_COMPLETE_TICKS = 55L * 7L;
+    private static final long TAMAYO_AMBUSH_PRELUDE_COMPLETE_TICKS = 45L * 3L;
     private static final String BASE_MOD_NAMESPACE = "kimetsunoyaiba";
     private static final String MOD_NAMESPACE = "kimetsunoyaibamultiplayer";
 
@@ -84,11 +97,15 @@ public final class QuestScenarioActions {
     private static final ResourceLocation VANILLA_VILLAGE = ResourceLocation.fromNamespaceAndPath("minecraft", "village");
     private static final ResourceLocation MINESHAFT = ResourceLocation.fromNamespaceAndPath("minecraft", "mineshaft");
     private static final ResourceLocation KAMANUE_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "kamanue");
-    private static final ResourceLocation TAMAYO_HOUSE = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_tamayo");
-    private static final ResourceLocation TAMAYO_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "tamayo");
-    private static final ResourceLocation YUSHIRO_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "yushiro");
+    private static final ResourceLocation TAMAYO_HOUSE =
+        ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "tamayo_house");
+    private static final ResourceLocation TAMAYO_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "tamayo");
+    private static final ResourceLocation YUSHIRO_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "yushiro");
+    private static final ResourceLocation BASE_TAMAYO_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "tamayo");
+    private static final ResourceLocation BASE_YUSHIRO_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "yushiro");
     private static final ResourceLocation SUSAMARU_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "susamaru");
     private static final ResourceLocation YAHABA_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "yahaba");
+    private static final double TAMAYO_MARKER_RADIUS = 128.0D;
     private static final ResourceLocation SWAMP_DEMON_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "swamp_demon");
     private static final ResourceLocation SATOKOS_BOW = ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "satokos_bow");
     private static final String KIDNAPPERS_BOG_MAIN_SWAMP_DEMON_TARGET = "swamp_demon_kidnappers_bog";
@@ -1305,8 +1322,8 @@ public final class QuestScenarioActions {
         return findNearestStructure(level, origin, structureId, 100);
     }
 
-    private static BlockPos findNearestStructure(ServerLevel level, BlockPos origin,
-                                                 ResourceLocation structureId, int chunkRadius) {
+    public static BlockPos findNearestStructure(ServerLevel level, BlockPos origin,
+                                                ResourceLocation structureId, int chunkRadius) {
         BlockPos nearest = level.findNearestMapStructure(
             QuestStructureTags.tagFor(structureId), origin, chunkRadius, false);
         if (nearest == null) {
@@ -1483,34 +1500,78 @@ public final class QuestScenarioActions {
         return placeTamayoHouse(serverLevel, anchor, rotation);
     }
 
-    public static BlockPos getTamayoHousePoint(ServerPlayer player, TamayoHousePoint point) {
-        BlockPos anchor = getStoredTamayoHouseAnchor(player);
-        if (anchor == null) {
-            if (player.level() instanceof ServerLevel serverLevel) {
-                anchor = findTamayoHouseAnchor(serverLevel, player.blockPosition());
-                if (anchor != null) {
-                    player.getPersistentData().putInt(TAMAYO_HOUSE_X, anchor.getX());
-                    player.getPersistentData().putInt(TAMAYO_HOUSE_Y, anchor.getY());
-                    player.getPersistentData().putInt(TAMAYO_HOUSE_Z, anchor.getZ());
-                    player.getPersistentData().putInt(TAMAYO_HOUSE_ROTATION, inferTamayoHouseRotation(serverLevel, anchor));
-                }
-            }
-        }
-        if (anchor == null) {
-            return null;
-        }
-
-        int rotation = player.getPersistentData().getInt(TAMAYO_HOUSE_ROTATION);
-        int[] rotated = rotateOffset(point.offsetX, point.offsetZ, rotation);
-        return new BlockPos(anchor.getX() + rotated[0], anchor.getY() + point.offsetY, anchor.getZ() + rotated[1]);
+    public static void ensureTamayoAndYushiroAtReception(ServerPlayer player, QuestRuntimeContext context) {
+        BlockPos target = findTamayoHouseMarker(player, "living_room");
+        ensureTamayoAndYushiroAt(player, target);
+        spaceTamayoAndYushiro(player, target);
+        holdTamayoHouseNpcAtReception(player, "tamayo", target);
+        holdTamayoHouseNpcAtReception(player, "yushiro", target);
+        tickAsakusaNpcPeace(player, context);
     }
 
-    public static void ensureTamayoAndYushiroAtReception(ServerPlayer player, QuestRuntimeContext context) {
-        BlockPos target = getTamayoHousePoint(player, TamayoHousePoint.RECEPTION);
-        ensureTamayoAndYushiroAt(player, target);
-        moveTamayoHouseNpc(player, "tamayo", target, "KnYTamayoReceptionStartTick", 6.0D);
-        moveTamayoHouseNpc(player, "yushiro", target, "KnYYushiroReceptionStartTick", 6.0D);
-        tickAsakusaNpcPeace(player, context);
+    private static void spaceTamayoAndYushiro(ServerPlayer player, BlockPos target) {
+        if (!(player.level() instanceof ServerLevel serverLevel) || target == null) {
+            return;
+        }
+        Entity tamayo = findNearestQuestNpc(serverLevel, target, "tamayo", 100.0D);
+        Entity yushiro = findNearestQuestNpc(serverLevel, target, "yushiro", 100.0D);
+        if (tamayo == null || yushiro == null
+            || tamayo.distanceToSqr(yushiro) >= 1.0D) {
+            return;
+        }
+
+        // Keep both reception NPCs close to the marker, but never stacked on
+        // the same block. Their AI is disabled for this scene, so fixed
+        // offsets are preferable to letting them pathfind into one another.
+        tamayo.teleportTo(target.getX() - 0.75D, target.getY(), target.getZ() + 0.5D);
+        yushiro.teleportTo(target.getX() + 1.75D, target.getY(), target.getZ() + 0.5D);
+    }
+
+    private static void holdTamayoHouseNpcAtReception(ServerPlayer player, String npcKey, BlockPos target) {
+        if (!(player.level() instanceof ServerLevel serverLevel) || target == null) {
+            return;
+        }
+        Entity npc = findNearestQuestNpc(serverLevel, target, npcKey, 100.0D);
+        if (npc == null) {
+            return;
+        }
+
+        // Reception NPCs are stationary scene actors. Do not let their normal
+        // AI choose a path away from the living-room marker.
+        if (npc.distanceToSqr(target.getX() + 0.5D, target.getY() + 0.5D, target.getZ() + 0.5D) > 36.0D) {
+            npc.teleportTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D);
+        }
+        if (npc instanceof Mob mob) {
+            mob.getNavigation().stop();
+            mob.setTarget(null);
+            mob.setNoAi(true);
+            mob.setDeltaMovement(Vec3.ZERO);
+        }
+
+        ServerPlayer nearest = serverLevel.players().stream()
+            .filter(candidate -> candidate.distanceToSqr(npc) <= 36.0D)
+            .min(java.util.Comparator.comparingDouble(candidate -> candidate.distanceToSqr(npc)))
+            .orElse(null);
+        if (nearest != null) {
+            double dx = nearest.getX() - npc.getX();
+            double dz = nearest.getZ() - npc.getZ();
+            float yaw = (float) (Math.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+            npc.setYRot(yaw);
+            npc.yRotO = yaw;
+            if (npc instanceof LivingEntity living) {
+                living.setYHeadRot(yaw);
+                living.yHeadRotO = yaw;
+                living.setYBodyRot(yaw);
+                living.yBodyRotO = yaw;
+            }
+        }
+    }
+
+    public static void resetTamayoReceptionDialogue(ServerPlayer player) {
+        player.getPersistentData().remove(TAMAYO_RECEPTION_DIALOGUE_STARTED);
+        player.getPersistentData().remove(TAMAYO_RECEPTION_DIALOGUE_START_TICK);
+        player.getPersistentData().remove("KnYDelayedMessages");
+        player.getPersistentData().remove("KnYDelayedMessageIndex");
     }
 
     private static void ensureTamayoAndYushiroAt(ServerPlayer player, BlockPos target) {
@@ -1519,14 +1580,41 @@ public final class QuestScenarioActions {
     }
 
     public static boolean isTamayoReceptionReady(ServerPlayer player, QuestRuntimeContext context) {
-        BlockPos target = getTamayoHousePoint(player, TamayoHousePoint.RECEPTION);
-        return target != null
-            && isPlayerNear(player, target, 6.0D)
-            && isQuestNpcNear(player, "tamayo", target, 6.0D)
+        BlockPos target = findTamayoHouseMarker(player, "living_room");
+        if (target == null || !isPlayerNear(player, target, 6.0D)) {
+            return false;
+        }
+        for (ServerPlayer involved : QuestProgressionManager.getPlayersSharingAsakusa(player, 256.0D)) {
+            if (!isPlayerNear(involved, target, 6.0D)) {
+                return false;
+            }
+        }
+        boolean npcsReady = isQuestNpcNear(player, "tamayo", target, 6.0D)
             && isQuestNpcNear(player, "yushiro", target, 6.0D);
+        if (!npcsReady) {
+            return false;
+        }
+
+        if (!player.getPersistentData().getBoolean(TAMAYO_RECEPTION_DIALOGUE_STARTED)) {
+            startTamayoReceptionDialogue(player);
+            return false;
+        }
+        return isTamayoReceptionDialogueComplete(player);
     }
 
     public static void sendTamayoReceptionDialogue(ServerPlayer player, QuestRuntimeContext context) {
+        if (!player.getPersistentData().getBoolean(TAMAYO_RECEPTION_DIALOGUE_STARTED)) {
+            startTamayoReceptionDialogue(player);
+        }
+    }
+
+    public static void startTamayoReceptionDialogue(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel serverLevel)
+            || player.getPersistentData().getBoolean(TAMAYO_RECEPTION_DIALOGUE_STARTED)) {
+            return;
+        }
+        player.getPersistentData().putBoolean(TAMAYO_RECEPTION_DIALOGUE_STARTED, true);
+        player.getPersistentData().putLong(TAMAYO_RECEPTION_DIALOGUE_START_TICK, serverLevel.getGameTime());
         sendDelayedMessages(player, List.of(
             Component.literal("§5[Yushiro] §f...A Demon Slayer?"),
             Component.literal("§5[Yushiro] §fWhy did Lady Tamayo allow someone like you here?"),
@@ -1538,21 +1626,71 @@ public final class QuestScenarioActions {
         ), 55);
     }
 
+    private static boolean isTamayoReceptionDialogueComplete(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel serverLevel)
+            || !player.getPersistentData().getBoolean(TAMAYO_RECEPTION_DIALOGUE_STARTED)) {
+            return false;
+        }
+        long startedAt = player.getPersistentData().getLong(TAMAYO_RECEPTION_DIALOGUE_START_TICK);
+        return startedAt > 0L && serverLevel.getGameTime() >= startedAt + TAMAYO_RECEPTION_DIALOGUE_COMPLETE_TICKS;
+    }
+
     public static void tickTamayoBasementBriefing(ServerPlayer player, QuestRuntimeContext context) {
         ensureRestrainedDemonVillager(player, context);
-        BlockPos target = getTamayoHousePoint(player, TamayoHousePoint.BASEMENT);
+        boolean trapdoorReached = player.getPersistentData()
+            .getBoolean(TAMAYO_BASEMENT_TRAPDOOR_REACHED);
+        BlockPos target = tamayoBasementTarget(player);
+        if (target != null && !trapdoorReached) {
+            openTamayoTrapdoor(player);
+        }
         ensureTamayoAndYushiroAt(player, target);
-        moveTamayoHouseNpc(player, "tamayo", target, "KnYTamayoBasementStartTick", 3.0D);
-        moveTamayoHouseNpc(player, "yushiro", target, "KnYYushiroBasementStartTick", 3.0D);
+        if (!trapdoorReached) {
+            moveTamayoHouseNpcSmooth(player, "tamayo", target, "KnYTamayoBasementStartTick");
+            moveTamayoHouseNpcSmooth(player, "yushiro", target, "KnYYushiroBasementStartTick");
+        } else {
+            // The trapdoor is only an intermediate waypoint. Once both NPCs
+            // arrive there, send them to the actual basement marker instead
+            // of holding them at the trapdoor.
+            BlockPos basement = findTamayoHouseMarker(player, "basement");
+            moveTamayoHouseNpcSmooth(player, "tamayo", basement,
+                "KnYTamayoBasementDestinationTick", 200L);
+            moveTamayoHouseNpcSmooth(player, "yushiro", basement,
+                "KnYYushiroBasementDestinationTick", 200L);
+        }
+        BlockPos trapdoor = findTamayoHouseMarker(player, "trapdoor");
+        if (trapdoor != null
+            && isQuestNpcNear(player, "tamayo", trapdoor, 1.5D)
+            && isQuestNpcNear(player, "yushiro", trapdoor, 1.5D)) {
+            player.getPersistentData().putBoolean(TAMAYO_BASEMENT_TRAPDOOR_REACHED, true);
+            player.getPersistentData().remove("KnYTamayoBasementDestinationTick");
+            player.getPersistentData().remove("KnYYushiroBasementDestinationTick");
+        }
         tickAsakusaNpcPeace(player, context);
     }
 
+    public static void beginTamayoBasementVisit(ServerPlayer player, QuestRuntimeContext context) {
+        player.getPersistentData().remove(TAMAYO_BASEMENT_TRAPDOOR_REACHED);
+        player.getPersistentData().remove("KnYTamayoBasementStartTick");
+        player.getPersistentData().remove("KnYYushiroBasementStartTick");
+        player.getPersistentData().remove("KnYTamayoBasementDestinationTick");
+        player.getPersistentData().remove("KnYYushiroBasementDestinationTick");
+        tickTamayoBasementBriefing(player, context);
+    }
+
     public static boolean isTamayoBasementReady(ServerPlayer player, QuestRuntimeContext context) {
-        BlockPos target = getTamayoHousePoint(player, TamayoHousePoint.BASEMENT);
-        return target != null
-            && isPlayerNear(player, target, 3.0D)
-            && isQuestNpcNear(player, "tamayo", target, 3.0D)
-            && isQuestNpcNear(player, "yushiro", target, 3.0D);
+        BlockPos target = findTamayoHouseMarker(player, "basement");
+        if (target == null
+            || !isPlayerNear(player, target, 3.0D)
+            || !isQuestNpcNear(player, "tamayo", target, 3.0D)
+            || !isQuestNpcNear(player, "yushiro", target, 3.0D)) {
+            return false;
+        }
+        for (ServerPlayer involved : QuestProgressionManager.getPlayersSharingAsakusa(player, 256.0D)) {
+            if (!isPlayerNear(involved, target, 3.0D)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static void sendTamayoBasementDialogue(ServerPlayer player, QuestRuntimeContext context) {
@@ -1592,11 +1730,20 @@ public final class QuestScenarioActions {
         player.getPersistentData().putBoolean("KnYDoctorsRequestUnlocked", true);
         player.getPersistentData().remove(TAMAYO_MEDICINE_DIALOGUE_STARTED);
         player.getPersistentData().remove(TAMAYO_MEDICINE_DIALOGUE_START_TICK);
+        player.getPersistentData().remove(TAMAYO_RETURN_TRAPDOOR_REACHED);
+        player.getPersistentData().remove(TAMAYO_RETURN_WAYPOINT_TRAPDOOR_REACHED);
+        player.getPersistentData().remove("KnYTamayoReturnStartTick");
+        player.getPersistentData().remove("KnYYushiroReturnStartTick");
         player.sendSystemMessage(Component.literal("§bSide Quest Unlocked: §fDoctor's Request"));
         sendTamayoAmbushPrelude(player, context);
     }
 
     public static void sendTamayoAmbushPrelude(ServerPlayer player, QuestRuntimeContext context) {
+        if (!(player.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        player.getPersistentData().putBoolean(TAMAYO_AMBUSH_PRELUDE_STARTED, true);
+        player.getPersistentData().putLong(TAMAYO_AMBUSH_PRELUDE_START_TICK, serverLevel.getGameTime());
         sendDelayedMessages(player, List.of(
             Component.literal("§d[Tamayo] §f...Wait."),
             Component.literal("§5[Yushiro] §f...Someone's here."),
@@ -1605,19 +1752,61 @@ public final class QuestScenarioActions {
     }
 
     public static void tickTamayoReturnToReception(ServerPlayer player, QuestRuntimeContext context) {
-        BlockPos target = getTamayoHousePoint(player, TamayoHousePoint.RECEPTION);
+        if (!isTamayoAmbushPreludeComplete(player)) {
+            tickAsakusaNpcPeace(player, context);
+            return;
+        }
+        BlockPos target = tamayoReturnTarget(player);
         ensureTamayoAndYushiroAt(player, target);
-        moveTamayoHouseNpc(player, "tamayo", target, "KnYTamayoReturnStartTick", 3.0D);
-        moveTamayoHouseNpc(player, "yushiro", target, "KnYYushiroReturnStartTick", 3.0D);
+        moveTamayoHouseNpcSmooth(player, "tamayo", target, "KnYTamayoReturnStartTick", 200L);
+        moveTamayoHouseNpcSmooth(player, "yushiro", target, "KnYYushiroReturnStartTick", 200L);
+        BlockPos trapdoor = findTamayoHouseMarker(player, "trapdoor");
+        if (trapdoor != null
+            && QuestProgressionManager.getPlayersSharingAsakusa(player, 256.0D).stream()
+                .allMatch(involved -> isPlayerNear(involved, trapdoor, 2.0D))) {
+            player.getPersistentData().putBoolean(TAMAYO_RETURN_WAYPOINT_TRAPDOOR_REACHED, true);
+        }
+        BlockPos livingRoom = findTamayoHouseMarker(player, "living_room");
+        if (livingRoom != null
+            && QuestProgressionManager.getPlayersSharingAsakusa(player, 256.0D).stream()
+                .allMatch(involved -> isPlayerNear(involved, livingRoom, 2.0D))) {
+            player.getPersistentData().putBoolean(TAMAYO_RETURN_WAYPOINT_TRAPDOOR_REACHED, true);
+            player.getPersistentData().putBoolean(TAMAYO_RETURN_TRAPDOOR_REACHED, true);
+        }
+        if (!player.getPersistentData().getBoolean(TAMAYO_RETURN_TRAPDOOR_REACHED)
+            && trapdoor != null
+            && isQuestNpcNear(player, "tamayo", trapdoor, 1.5D)
+            && isQuestNpcNear(player, "yushiro", trapdoor, 1.5D)) {
+            player.getPersistentData().putBoolean(TAMAYO_RETURN_TRAPDOOR_REACHED, true);
+            player.getPersistentData().remove("KnYTamayoReturnStartTick");
+            player.getPersistentData().remove("KnYYushiroReturnStartTick");
+        }
         tickAsakusaNpcPeace(player, context);
     }
 
     public static boolean isTamayoReturnReady(ServerPlayer player, QuestRuntimeContext context) {
-        BlockPos target = getTamayoHousePoint(player, TamayoHousePoint.RECEPTION);
-        return target != null
-            && isPlayerNear(player, target, 3.0D)
-            && isQuestNpcNear(player, "tamayo", target, 3.0D)
-            && isQuestNpcNear(player, "yushiro", target, 3.0D);
+        if (!isTamayoAmbushPreludeComplete(player)) {
+            return false;
+        }
+        BlockPos livingRoom = findTamayoHouseMarker(player, "living_room");
+        if (livingRoom == null) {
+            return false;
+        }
+        for (ServerPlayer involved : QuestProgressionManager.getPlayersSharingAsakusa(player, 256.0D)) {
+            if (!isPlayerNear(involved, livingRoom, 2.0D)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isTamayoAmbushPreludeComplete(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel serverLevel)
+            || !player.getPersistentData().getBoolean(TAMAYO_AMBUSH_PRELUDE_STARTED)) {
+            return false;
+        }
+        long startedAt = player.getPersistentData().getLong(TAMAYO_AMBUSH_PRELUDE_START_TICK);
+        return startedAt > 0L && serverLevel.getGameTime() >= startedAt + TAMAYO_AMBUSH_PRELUDE_COMPLETE_TICKS;
     }
 
     public static void startSusamaruYahabaAttack(ServerPlayer player, QuestRuntimeContext context) {
@@ -1642,6 +1831,7 @@ public final class QuestScenarioActions {
 
         ensureTamayoAndYushiroAtReception(player, context);
         spawnSusamaruAndYahaba(player, context);
+        guideSusamaruAndYahaba(player);
     }
 
     public static void markTamayoHouseTargetKilled(ServerPlayer player, LivingEntity victim) {
@@ -1704,12 +1894,14 @@ public final class QuestScenarioActions {
         }
 
         BlockPos[] points = new BlockPos[] {
-            getTamayoHousePoint(player, TamayoHousePoint.RECEPTION),
-            getTamayoHousePoint(player, TamayoHousePoint.BASEMENT),
-            getTamayoHousePoint(player, TamayoHousePoint.DEMON_VILLAGER),
-            getTamayoHousePoint(player, TamayoHousePoint.ATTACK_SPAWN),
-            getTamayoHousePoint(player, TamayoHousePoint.EXPLOSION),
-            getTamayoHousePoint(player, TamayoHousePoint.TRAPDOOR)
+            findTamayoHouseMarker(player, "entrance"),
+            findTamayoHouseMarker(player, "front_door"),
+            findTamayoHouseMarker(player, "living_room"),
+            findTamayoHouseMarker(player, "trapdoor"),
+            findTamayoHouseMarker(player, "basement"),
+            findTamayoHouseMarker(player, "cage"),
+            findTamayoHouseMarker(player, "window"),
+            findTamayoHouseMarker(player, "front_steps")
         };
 
         for (BlockPos point : points) {
@@ -1733,23 +1925,6 @@ public final class QuestScenarioActions {
     public static void stopTamayoHouseTest(ServerPlayer player) {
         player.getPersistentData().remove(TAMAYO_HOUSE_TEST_ACTIVE);
         player.getPersistentData().remove(TAMAYO_HOUSE_TEST_END_TICK);
-    }
-
-    public static BlockPos getTamayoHouseLocalPosition(ServerPlayer player) {
-        return getCurrentStructureLocalPosition(player);
-    }
-
-    public static BlockPos findNearestTamayoHousePoint(ServerPlayer player, TamayoHousePoint point) {
-        if (!(player.level() instanceof ServerLevel serverLevel) || point == null) {
-            return null;
-        }
-        BlockPos anchor = findTamayoHouseAnchor(serverLevel, player.blockPosition());
-        if (anchor == null) {
-            return null;
-        }
-        int rotation = inferTamayoHouseRotation(serverLevel, anchor);
-        int[] rotated = rotateOffset(point.offsetX, point.offsetZ, rotation);
-        return new BlockPos(anchor.getX() + rotated[0], anchor.getY() + point.offsetY, anchor.getZ() + rotated[1]);
     }
 
     public static BlockPos getCurrentStructureLocalPosition(ServerPlayer player) {
@@ -1794,8 +1969,17 @@ public final class QuestScenarioActions {
         player.getPersistentData().remove("KnYYushiroReceptionStartTick");
         player.getPersistentData().remove("KnYTamayoBasementStartTick");
         player.getPersistentData().remove("KnYYushiroBasementStartTick");
+        player.getPersistentData().remove("KnYTamayoBasementDestinationTick");
+        player.getPersistentData().remove("KnYYushiroBasementDestinationTick");
         player.getPersistentData().remove("KnYTamayoReturnStartTick");
         player.getPersistentData().remove("KnYYushiroReturnStartTick");
+        player.getPersistentData().remove(TAMAYO_RECEPTION_DIALOGUE_STARTED);
+        player.getPersistentData().remove(TAMAYO_RECEPTION_DIALOGUE_START_TICK);
+        player.getPersistentData().remove(TAMAYO_AMBUSH_PRELUDE_STARTED);
+        player.getPersistentData().remove(TAMAYO_AMBUSH_PRELUDE_START_TICK);
+        player.getPersistentData().remove(TAMAYO_RETURN_TRAPDOOR_REACHED);
+        player.getPersistentData().remove(TAMAYO_RETURN_WAYPOINT_TRAPDOOR_REACHED);
+        player.getPersistentData().remove(TAMAYO_BASEMENT_TRAPDOOR_REACHED);
         player.getPersistentData().remove("KnYTamayoHouseExplosionDone");
         clearAsakusaAttackers(player);
     }
@@ -1832,23 +2016,91 @@ public final class QuestScenarioActions {
         }
     }
 
-    public enum TamayoHousePoint {
-        RECEPTION(15, 21, 17),
-        BASEMENT(13, 15, 17),
-        DEMON_VILLAGER(18, 15, 17),
-        ATTACK_SPAWN(34, 20, 18),
-        EXPLOSION(22, 21, 14),
-        TRAPDOOR(11, 20, 20);
-
-        private final int offsetX;
-        private final int offsetY;
-        private final int offsetZ;
-
-        TamayoHousePoint(int offsetX, int offsetY, int offsetZ) {
-            this.offsetX = offsetX;
-            this.offsetY = offsetY;
-            this.offsetZ = offsetZ;
+    public static BlockPos findTamayoHouseMarker(ServerPlayer player, String markerId) {
+        if (!(player.level() instanceof ServerLevel serverLevel) || markerId == null) {
+            return null;
         }
+        BlockPos anchor = getStoredTamayoHouseAnchor(player);
+        if (anchor == null) {
+            anchor = findTamayoHouseAnchor(serverLevel, player.blockPosition());
+        }
+        if (anchor == null) {
+            return null;
+        }
+        BlockPos searchCenter = anchor;
+        StructureMarkerEntity marker = serverLevel.getEntitiesOfClass(
+                StructureMarkerEntity.class,
+                new AABB(searchCenter).inflate(TAMAYO_MARKER_RADIUS, 256.0D, TAMAYO_MARKER_RADIUS),
+                candidate -> candidate.isAlive() && markerId.equals(candidate.getMarkerId()))
+            .stream()
+            .min(Comparator.comparingDouble(entity -> entity.distanceToSqr(
+                searchCenter.getX() + 0.5D, searchCenter.getY() + 0.5D, searchCenter.getZ() + 0.5D)))
+            .orElse(null);
+        if (marker != null) {
+            return marker.blockPosition();
+        }
+
+        /*
+         * The Tamayo house structure was authored with fixed local points
+         * rather than StructureMarkerEntity instances. Keep supporting real
+         * markers when a world has them, but use the documented local points
+         * for generated/older copies of the structure that do not.
+         */
+        return fallbackTamayoHouseMarker(serverLevel, searchCenter, markerId);
+    }
+
+    public static BlockPos resolveTamayoTravelMarker(ServerPlayer player, QuestRuntimeContext context) {
+        BlockPos entrance = findTamayoHouseMarker(player, "entrance");
+        if (entrance != null && !hasReachedTamayoEntrance(player, context)) {
+            return entrance;
+        }
+        return findTamayoHouseMarker(player, "front_door");
+    }
+
+    public static boolean hasReachedTamayoEntrance(ServerPlayer player, QuestRuntimeContext context) {
+        BlockPos entrance = findTamayoHouseMarker(player, "entrance");
+        if (entrance == null) {
+            return false;
+        }
+        boolean reachedEntrance = isPlayerNear(player, entrance, 6.0D)
+            || StructureLocationCache.getStructureAt((ServerLevel) player.level(), player.blockPosition())
+                .map(cached -> TAMAYO_HOUSE.equals(cached.structureId)).orElse(false);
+        return reachedEntrance;
+    }
+
+    public static BlockPos tamayoBasementMarker(ServerPlayer player) {
+        return tamayoBasementTarget(player);
+    }
+
+    public static BlockPos tamayoReturnMarker(ServerPlayer player) {
+        return tamayoReturnWaypointTarget(player);
+    }
+
+    private static BlockPos tamayoBasementTarget(ServerPlayer player) {
+        BlockPos trapdoor = findTamayoHouseMarker(player, "trapdoor");
+        if (player.getPersistentData().getBoolean(TAMAYO_BASEMENT_TRAPDOOR_REACHED)) {
+            return findTamayoHouseMarker(player, "basement");
+        }
+        boolean reached = trapdoor != null
+            && isQuestNpcNear(player, "tamayo", trapdoor, 1.5D)
+            && isQuestNpcNear(player, "yushiro", trapdoor, 1.5D);
+        return reached
+            ? findTamayoHouseMarker(player, "basement")
+            : trapdoor;
+    }
+
+    private static BlockPos tamayoReturnTarget(ServerPlayer player) {
+        BlockPos trapdoor = findTamayoHouseMarker(player, "trapdoor");
+        return trapdoor != null && !player.getPersistentData().getBoolean(TAMAYO_RETURN_TRAPDOOR_REACHED)
+            ? trapdoor
+            : findTamayoHouseMarker(player, "living_room");
+    }
+
+    private static BlockPos tamayoReturnWaypointTarget(ServerPlayer player) {
+        if (!player.getPersistentData().getBoolean(TAMAYO_RETURN_WAYPOINT_TRAPDOOR_REACHED)) {
+            return findTamayoHouseMarker(player, "trapdoor");
+        }
+        return findTamayoHouseMarker(player, "living_room");
     }
 
     private static BlockPos getStoredTamayoHouseAnchor(ServerPlayer player) {
@@ -1860,6 +2112,46 @@ public final class QuestScenarioActions {
             player.getPersistentData().getInt(TAMAYO_HOUSE_Y),
             player.getPersistentData().getInt(TAMAYO_HOUSE_Z)
         );
+    }
+
+    private static BlockPos fallbackTamayoHouseMarker(ServerLevel serverLevel, BlockPos anchor, String markerId) {
+        int localX;
+        int localY;
+        int localZ;
+        switch (markerId) {
+            case "entrance", "front_door", "living_room", "front_steps" -> {
+                localX = -16;
+                localY = 1;
+                localZ = -16;
+            }
+            case "trapdoor" -> {
+                localX = -11;
+                localY = 1;
+                localZ = -20;
+            }
+            case "basement" -> {
+                localX = -14;
+                localY = -4;
+                localZ = -17;
+            }
+            case "cage" -> {
+                localX = -17;
+                localY = -4;
+                localZ = -17;
+            }
+            case "window" -> {
+                localX = -22;
+                localY = 2;
+                localZ = -12;
+            }
+            default -> {
+                return null;
+            }
+        }
+
+        int rotation = inferTamayoHouseRotation(serverLevel, anchor);
+        int[] rotated = rotateOffset(localX, localZ, rotation);
+        return anchor.offset(rotated[0], localY, rotated[1]);
     }
 
     private static BlockPos findTamayoHouseAnchor(ServerLevel serverLevel, BlockPos origin) {
@@ -2007,12 +2299,8 @@ public final class QuestScenarioActions {
             return;
         }
 
-        BlockPos anchor = getStoredTamayoHouseAnchor(player);
-        if (anchor == null) {
-            anchor = fallbackPos;
-        }
-
-        Entity existing = findNearestEntityByQuestKeyOrType(serverLevel, anchor, npcKey, entityTypeId, 100.0D);
+        Entity existing = findNearestEntityByQuestKeyOrType(
+            serverLevel, fallbackPos, npcKey, entityTypeId, 100.0D);
         if (existing != null) {
             existing.getPersistentData().putString(QUEST_NPC_ID_TAG, npcKey);
             makePersistent(existing);
@@ -2040,7 +2328,7 @@ public final class QuestScenarioActions {
         if (!(player.level() instanceof ServerLevel serverLevel)) {
             return;
         }
-        BlockPos pos = getTamayoHousePoint(player, TamayoHousePoint.DEMON_VILLAGER);
+        BlockPos pos = findTamayoHouseMarker(player, "cage");
         if (pos == null) {
             return;
         }
@@ -2087,7 +2375,7 @@ public final class QuestScenarioActions {
         }
 
         long startedAt = player.getPersistentData().getLong(startTickKey);
-        if (serverLevel.getGameTime() >= startedAt + 600L) {
+        if (serverLevel.getGameTime() >= startedAt + 300L) {
             npc.teleportTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D);
             return;
         }
@@ -2095,6 +2383,60 @@ public final class QuestScenarioActions {
         if (npc instanceof Mob mob) {
             mob.setNoAi(false);
             mob.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, 1.15D);
+        }
+    }
+
+    private static void moveTamayoHouseNpcSmooth(ServerPlayer player, String npcKey, BlockPos target,
+                                                  String startTickKey) {
+        moveTamayoHouseNpcSmooth(player, npcKey, target, startTickKey, Long.MAX_VALUE);
+    }
+
+    private static void moveTamayoHouseNpcSmooth(ServerPlayer player, String npcKey, BlockPos target,
+                                                  String startTickKey, long timeoutTicks) {
+        if (!(player.level() instanceof ServerLevel serverLevel) || target == null) {
+            return;
+        }
+        Entity npc = findNearestQuestNpc(serverLevel, target, npcKey, 160.0D);
+        if (!(npc instanceof Mob mob)) {
+            return;
+        }
+        pacifyTamayoHouseNpc(npc);
+        if (!player.getPersistentData().contains(startTickKey)) {
+            player.getPersistentData().putLong(startTickKey, serverLevel.getGameTime());
+        }
+        if (npc.blockPosition().distSqr(target) <= 2.25D) {
+            mob.getNavigation().stop();
+            return;
+        }
+        long startedAt = player.getPersistentData().getLong(startTickKey);
+        if (timeoutTicks != Long.MAX_VALUE
+            && serverLevel.getGameTime() >= startedAt + timeoutTicks) {
+            mob.teleportTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D);
+            mob.getNavigation().stop();
+            return;
+        }
+        mob.setNoAi(false);
+        mob.getNavigation().moveTo(target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D, 1.0D);
+    }
+
+    private static void openTamayoTrapdoor(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        BlockPos marker = findTamayoHouseMarker(player, "trapdoor");
+        if (marker == null) {
+            return;
+        }
+        BlockPos[] candidates = {marker, marker.below()};
+        for (BlockPos pos : candidates) {
+            var state = level.getBlockState(pos);
+            if (state.getBlock() instanceof TrapDoorBlock
+                && !state.getValue(TrapDoorBlock.OPEN)) {
+                level.setBlock(pos, state.setValue(TrapDoorBlock.OPEN, true), 3);
+                level.playSound(null, pos, SoundEvents.WOODEN_TRAPDOOR_OPEN,
+                    SoundSource.BLOCKS, 1.0F, 1.0F);
+                return;
+            }
         }
     }
 
@@ -2113,9 +2455,9 @@ public final class QuestScenarioActions {
         );
         for (Mob companion : companions) {
             ResourceLocation typeId = ForgeRegistries.ENTITY_TYPES.getKey(companion.getType());
-            if (TAMAYO_ID.equals(typeId)) {
+            if (TAMAYO_ID.equals(typeId) || BASE_TAMAYO_ID.equals(typeId)) {
                 companion.getPersistentData().putString(QUEST_NPC_ID_TAG, "tamayo");
-            } else if (YUSHIRO_ID.equals(typeId)) {
+            } else if (YUSHIRO_ID.equals(typeId) || BASE_YUSHIRO_ID.equals(typeId)) {
                 companion.getPersistentData().putString(QUEST_NPC_ID_TAG, "yushiro");
             }
             clearMobTargeting(companion, null);
@@ -2131,7 +2473,9 @@ public final class QuestScenarioActions {
         return "tamayo".equals(npcKey)
             || "yushiro".equals(npcKey)
             || TAMAYO_ID.equals(typeId)
-            || YUSHIRO_ID.equals(typeId);
+            || BASE_TAMAYO_ID.equals(typeId)
+            || YUSHIRO_ID.equals(typeId)
+            || BASE_YUSHIRO_ID.equals(typeId);
     }
 
     public static void clearMobTargeting(Mob mob, LivingEntity target) {
@@ -2182,7 +2526,11 @@ public final class QuestScenarioActions {
                 new net.minecraft.world.phys.AABB(origin).inflate(radius),
                 entity -> entity.isAlive()
                     && (npcKey.equals(entity.getPersistentData().getString(QUEST_NPC_ID_TAG))
-                    || entityTypeId.equals(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())))
+                    || entityTypeId.equals(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()))
+                    || ("tamayo".equals(npcKey)
+                        && BASE_TAMAYO_ID.equals(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType())))
+                    || ("yushiro".equals(npcKey)
+                        && BASE_YUSHIRO_ID.equals(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()))))
                 )
             .stream()
             .min(Comparator.comparingDouble(entity -> entity.blockPosition().distSqr(origin)))
@@ -2196,7 +2544,7 @@ public final class QuestScenarioActions {
     }
 
     private static void spawnSusamaruAndYahaba(ServerPlayer player, QuestRuntimeContext context) {
-        BlockPos spawnPos = getTamayoHousePoint(player, TamayoHousePoint.ATTACK_SPAWN);
+        BlockPos spawnPos = findTamayoHouseMarker(player, "entrance");
         if (!(player.level() instanceof ServerLevel serverLevel) || spawnPos == null) {
             return;
         }
@@ -2230,6 +2578,42 @@ public final class QuestScenarioActions {
             mob.setTarget(player);
         }
         serverLevel.addFreshEntity(entity);
+        BlockPos window = findTamayoHouseMarker(player, "window");
+        if (window != null && entity instanceof Mob mob) {
+            MovementHelper.lookAt(mob, Vec3.atCenterOf(window));
+        }
+    }
+
+    private static void guideSusamaruAndYahaba(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        BlockPos anchor = getStoredTamayoHouseAnchor(player);
+        if (anchor == null) {
+            anchor = player.blockPosition();
+        }
+        List<Mob> attackers = serverLevel.getEntitiesOfClass(
+            Mob.class,
+            new AABB(anchor).inflate(160.0D),
+            mob -> "susamaru_asakusa".equals(mob.getPersistentData().getString(QUEST_TARGET_ID_TAG))
+                || "yahaba_asakusa".equals(mob.getPersistentData().getString(QUEST_TARGET_ID_TAG)));
+        for (Mob attacker : attackers) {
+            attacker.setTarget(player);
+            boolean pathingFailed = attacker.getNavigation().isStuck();
+            if (!pathingFailed && attacker.distanceToSqr(player) > 4.0D) {
+                pathingFailed = !attacker.getNavigation().moveTo(player, 1.1D);
+            }
+            if (pathingFailed) {
+                BlockPos fallback = findTamayoHouseMarker(player, "window");
+                if (fallback == null) {
+                    fallback = findTamayoHouseMarker(player, "front_steps");
+                }
+                if (fallback != null) {
+                    attacker.getNavigation().moveTo(
+                        fallback.getX() + 0.5D, fallback.getY(), fallback.getZ() + 0.5D, 1.1D);
+                }
+            }
+        }
     }
 
     private static Entity findNearestQuestTarget(ServerLevel serverLevel, BlockPos origin, String targetKey, double radius) {
@@ -2246,7 +2630,7 @@ public final class QuestScenarioActions {
             || player.getPersistentData().getBoolean("KnYTamayoHouseExplosionDone")) {
             return;
         }
-        BlockPos pos = getTamayoHousePoint(player, TamayoHousePoint.EXPLOSION);
+        BlockPos pos = findTamayoHouseMarker(player, "window");
         if (pos == null) {
             return;
         }
@@ -2288,19 +2672,14 @@ public final class QuestScenarioActions {
     }
 
     private static int inferTamayoHouseRotation(ServerLevel serverLevel, BlockPos center) {
-        for (int rotation = 0; rotation < 4; rotation++) {
-            int[] trapdoorOffset = rotateOffset(TamayoHousePoint.TRAPDOOR.offsetX, TamayoHousePoint.TRAPDOOR.offsetZ, rotation);
-            BlockPos trapdoorPos = new BlockPos(
-                center.getX() + trapdoorOffset[0],
-                center.getY() + TamayoHousePoint.TRAPDOOR.offsetY,
-                center.getZ() + trapdoorOffset[1]
-            );
-            if (serverLevel.getBlockState(trapdoorPos).getBlock() instanceof TrapDoorBlock
-                || serverLevel.getBlockState(trapdoorPos.below()).getBlock() instanceof TrapDoorBlock) {
-                return rotation;
-            }
+        StructureLocalContext current = findCurrentStructureLocalContext(serverLevel, center);
+        if (current != null && TAMAYO_HOUSE.equals(current.structureId)) {
+            return current.rotation;
         }
-        return 0;
+        return StructureLocationCache.getStructureAt(serverLevel, center)
+            .filter(cached -> TAMAYO_HOUSE.equals(cached.structureId))
+            .map(cached -> rotationToIndex(cached.rotation))
+            .orElse(0);
     }
 
     private static boolean placeTamayoHouse(ServerLevel level, BlockPos center, int rotation) {

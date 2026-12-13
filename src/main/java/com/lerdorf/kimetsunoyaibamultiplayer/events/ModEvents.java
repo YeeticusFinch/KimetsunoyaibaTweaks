@@ -8,9 +8,11 @@ import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.PlayerBreathingD
 import com.lerdorf.kimetsunoyaibamultiplayer.config.RaidConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.CustomProgressionConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.EyeFamiliarEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.FleshSeedEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.OrochiEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.effects.ModEffects;
+import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.KnYEffects;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.HumanFleshItem;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.ModItems;
 import com.lerdorf.kimetsunoyaibamultiplayer.meditation.PassiveSkillManager;
@@ -31,6 +33,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
@@ -123,6 +126,18 @@ public class ModEvents {
     @SubscribeEvent
     public static void onLivingTick(LivingEvent.LivingTickEvent event) {
         LivingEntity entity = event.getEntity();
+        if (!entity.level().isClientSide()) {
+            Vec3 lockedPosition = FleshSeedEntity.getEnsnarePosition(entity);
+            if (lockedPosition != null) {
+                entity.setPos(lockedPosition.x, lockedPosition.y, lockedPosition.z);
+                entity.setDeltaMovement(Vec3.ZERO);
+                entity.hurtMarked = true;
+                net.minecraft.world.effect.MobEffect immovable = KnYEffects.getImmvableEffect();
+                if (immovable != null) {
+                    entity.addEffect(new MobEffectInstance(immovable, 4, 0, false, false, false));
+                }
+            }
+        }
         if (entity.level().isClientSide() || !FamiliarEntityHelper.isKasugaiCrow(entity)) {
             return;
         }

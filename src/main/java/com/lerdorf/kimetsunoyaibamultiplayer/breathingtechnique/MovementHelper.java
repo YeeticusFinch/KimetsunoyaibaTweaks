@@ -131,7 +131,7 @@ public class MovementHelper {
         Vec3 lookDir = target.subtract(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.eye(entity)).normalize();
         float yaw = (float) Math.toDegrees(Math.atan2(-lookDir.x, lookDir.z));
         //float pitch = (float) Math.toDegrees(-Math.asin(lookDir.y));
-        Vec3 normalized = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.look(entity);
+        Vec3 normalized = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(entity);
         float pitch = (float) Math.toDegrees(-Math.asin(normalized.y));
         setRotation(entity, yaw, pitch);
     }

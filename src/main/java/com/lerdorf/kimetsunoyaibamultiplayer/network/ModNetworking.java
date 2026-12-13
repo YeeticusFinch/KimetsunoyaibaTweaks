@@ -36,6 +36,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.SetDemonEyesPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.SetSheathCosmeticsPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.SheathCosmeticsSyncPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.SelectMeditationTargetPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.RequestMeditationWaypointPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.FinishMeditationPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.SetCrowQuestMarkerPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.WebTraversalInputPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.KyogaiGravityArrowPacket;
@@ -44,7 +46,10 @@ import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.TrainingGourdAction
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.UpdateStructureMarkerPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.DeleteStructureMarkerPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.PlayerTransformationSyncPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.BiokinesesEmergencySyncPacket;
 import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.TenthFangSmokeClearPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.BoneStatusSyncPacket;
+import com.lerdorf.kimetsunoyaibamultiplayer.network.packets.InjuryImpactPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkDirection;
@@ -333,6 +338,13 @@ public class ModNetworking {
                 .consumerMainThread(com.lerdorf.kimetsunoyaibamultiplayer.network.packets.BleedingFlashPacket::handle)
                 .add();
 
+        int injuryImpactPacketId = id();
+        net.messageBuilder(InjuryImpactPacket.class, injuryImpactPacketId)
+                .decoder(InjuryImpactPacket::new)
+                .encoder(InjuryImpactPacket::toBytes)
+                .consumerMainThread(InjuryImpactPacket::handle)
+                .add();
+
         int meditationOpenPacketId = id();
         net.messageBuilder(OpenMeditationMenuPacket.class, meditationOpenPacketId)
                 .decoder(OpenMeditationMenuPacket::new)
@@ -366,6 +378,20 @@ public class ModNetworking {
                 .decoder(SelectMeditationTargetPacket::new)
                 .encoder(SelectMeditationTargetPacket::toBytes)
                 .consumerMainThread(SelectMeditationTargetPacket::handle)
+                .add();
+
+        int finishMeditationPacketId = id();
+        net.messageBuilder(FinishMeditationPacket.class, finishMeditationPacketId)
+                .decoder(FinishMeditationPacket::new)
+                .encoder(FinishMeditationPacket::toBytes)
+                .consumerMainThread(FinishMeditationPacket::handle)
+                .add();
+
+        int meditationWaypointPacketId = id();
+        net.messageBuilder(RequestMeditationWaypointPacket.class, meditationWaypointPacketId)
+                .decoder(RequestMeditationWaypointPacket::new)
+                .encoder(RequestMeditationWaypointPacket::toBytes)
+                .consumerMainThread(RequestMeditationWaypointPacket::handle)
                 .add();
 
         int adjustPassiveSkillPacketId = id();
@@ -641,11 +667,25 @@ public class ModNetworking {
                 .consumerMainThread(PlayerTransformationSyncPacket::handle)
                 .add();
 
+        int biokinesesEmergencyPacketId = id();
+        net.messageBuilder(BiokinesesEmergencySyncPacket.class, biokinesesEmergencyPacketId)
+                .decoder(BiokinesesEmergencySyncPacket::new)
+                .encoder(BiokinesesEmergencySyncPacket::toBytes)
+                .consumerMainThread(BiokinesesEmergencySyncPacket::handle)
+                .add();
+
         int tenthFangSmokeClearPacketId = id();
         net.messageBuilder(TenthFangSmokeClearPacket.class, tenthFangSmokeClearPacketId)
                 .decoder(TenthFangSmokeClearPacket::new)
                 .encoder(TenthFangSmokeClearPacket::encode)
                 .consumerMainThread(TenthFangSmokeClearPacket::handle)
+                .add();
+
+        int boneStatusSyncPacketId = id();
+        net.messageBuilder(BoneStatusSyncPacket.class, boneStatusSyncPacketId)
+                .decoder(BoneStatusSyncPacket::new)
+                .encoder(BoneStatusSyncPacket::encode)
+                .consumerMainThread(BoneStatusSyncPacket::handle)
                 .add();
     }
 

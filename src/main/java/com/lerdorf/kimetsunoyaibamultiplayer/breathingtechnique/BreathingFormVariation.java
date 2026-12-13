@@ -1,12 +1,17 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.util.LocalizationHelper;
+import com.lerdorf.kimetsunoyaibamultiplayer.api.BoneRequirement;
+import com.lerdorf.kimetsunoyaibamultiplayer.injury.BoneStatusManager;
+import com.lerdorf.kimetsunoyaibamultiplayer.effects.PuppetryHandler;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 
 import java.util.Collections;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -37,6 +42,7 @@ public class BreathingFormVariation {
     private final int cooldownSeconds;         // Cooldown (can differ from base form)
     private final FormEffect effect;           // Effect (completely replaces base form effect)
     private final Set<String> applicableSwords; // Sword IDs this variation applies to
+    private final List<BoneRequirement> boneRequirements;
 
     /**
      * Create a breathing form variation.
@@ -55,7 +61,20 @@ public class BreathingFormVariation {
         FormEffect effect,
         Set<String> applicableSwords
     ) {
-        this(name, LocalizationHelper.breathingVariationKey(name), description, cooldownSeconds, effect, applicableSwords);
+        this(name, LocalizationHelper.breathingVariationKey(name), description, cooldownSeconds,
+            effect, applicableSwords, BoneRequirement.defaults().toArray(new BoneRequirement[0]));
+    }
+
+    public BreathingFormVariation(
+        String name,
+        String description,
+        int cooldownSeconds,
+        FormEffect effect,
+        Set<String> applicableSwords,
+        BoneRequirement... boneRequirements
+    ) {
+        this(name, LocalizationHelper.breathingVariationKey(name), description, cooldownSeconds,
+            effect, applicableSwords, boneRequirements);
     }
 
     public BreathingFormVariation(
@@ -66,12 +85,27 @@ public class BreathingFormVariation {
         FormEffect effect,
         Set<String> applicableSwords
     ) {
+        this(name, translationKey, description, cooldownSeconds, effect, applicableSwords,
+            BoneRequirement.defaults().toArray(new BoneRequirement[0]));
+    }
+
+    public BreathingFormVariation(
+        String name,
+        String translationKey,
+        String description,
+        int cooldownSeconds,
+        FormEffect effect,
+        Set<String> applicableSwords,
+        BoneRequirement... boneRequirements
+    ) {
         this.name = name;
         this.translationKey = translationKey;
         this.description = description;
         this.cooldownSeconds = cooldownSeconds;
         this.effect = effect;
         this.applicableSwords = new HashSet<>(applicableSwords);
+        this.boneRequirements = boneRequirements == null
+            ? BoneRequirement.defaults() : List.copyOf(Arrays.asList(boneRequirements));
     }
 
     public String getName() {
@@ -100,6 +134,31 @@ public class BreathingFormVariation {
 
     public Set<String> getApplicableSwords() {
         return Collections.unmodifiableSet(applicableSwords);
+    }
+
+    public List<BoneRequirement> getBoneRequirements() {
+        return boneRequirements;
+    }
+
+    public boolean canUse(LivingEntity entity) {
+        return BoneStatusManager.canUse(entity, boneRequirements);
+    }
+
+    public boolean execute(LivingEntity entity, Level level, int formId) {
+        if (PuppetryHandler.isAbilityUseBlocked(entity) || !canUse(entity)) {
+            return false;
+        }
+        if (formId >= 25001 && formId <= 25011) {
+            BoneStatusManager.healDislocated(entity);
+        }
+        var previousGravityFrame =
+            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.enter(entity);
+        try {
+            effect.execute(entity, level, formId);
+        } finally {
+            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.restore(previousGravityFrame);
+        }
+        return true;
     }
 
     /**

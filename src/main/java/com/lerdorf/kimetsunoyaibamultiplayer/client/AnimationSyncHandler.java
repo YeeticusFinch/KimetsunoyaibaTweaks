@@ -26,7 +26,21 @@ import java.util.Map;
 import java.util.UUID;
 
 public class AnimationSyncHandler {
+    private static final int PLAYER_ANIMATION_PRIORITY = 1000;
     private static final Map<UUID, ActiveAnimation> syncedAnimations = new HashMap<>();
+    private static final Map<UUID, LocalAnimation> localAnimations = new HashMap<>();
+
+    private static final class LocalAnimation {
+        final String name;
+        final ModifierLayer<IAnimation> layer;
+        final int priority;
+
+        LocalAnimation(String name, ModifierLayer<IAnimation> layer, int priority) {
+            this.name = name;
+            this.layer = layer;
+            this.priority = priority;
+        }
+    }
 
     private static class ActiveAnimation {
         ModifierLayer<IAnimation> modifierLayer;
@@ -467,8 +481,8 @@ public class AnimationSyncHandler {
     }
 
     /**
-     * Returns the active high-priority PlayerAnimator animation name when it
-     * was played locally and has not yet gone through the sync packet path.
+     * Returns the active named PlayerAnimator animation when it was played
+     * locally and has not yet gone through the sync packet path.
      */
     public static String getActiveAnimationName(AbstractClientPlayer player) {
         if (player == null) {
@@ -478,6 +492,15 @@ public class AnimationSyncHandler {
         String synced = getActiveAnimationName(player.getUUID());
         if (synced != null) {
             return synced;
+        }
+
+        LocalAnimation local = localAnimations.get(player.getUUID());
+        if (local != null) {
+            IAnimation animation = local.layer.getAnimation();
+            if (animation != null && animation.isActive()) {
+                return local.name;
+            }
+            localAnimations.remove(player.getUUID(), local);
         }
 
         try {
@@ -491,8 +514,10 @@ public class AnimationSyncHandler {
             @SuppressWarnings("unchecked")
             List<Pair<Integer, IAnimation>> layers =
                 (List<Pair<Integer, IAnimation>>) layersField.get(stack);
+            String bestName = null;
+            int bestPriority = Integer.MIN_VALUE;
             for (Pair<Integer, IAnimation> layer : layers) {
-                if (layer.getLeft() < 3000) {
+                if (layer.getLeft() < PLAYER_ANIMATION_PRIORITY) {
                     continue;
                 }
                 IAnimation animation = layer.getRight();
@@ -505,15 +530,33 @@ public class AnimationSyncHandler {
                 if (animation instanceof KeyframeAnimationPlayer playerAnimation) {
                     KeyframeAnimation data = playerAnimation.getData();
                     String name = getAnimationDataName(data);
-                    if (name != null) {
-                        return name;
+                    if (name != null && layer.getLeft() >= bestPriority) {
+                        bestName = name;
+                        bestPriority = layer.getLeft();
                     }
                 }
             }
+            return bestName;
         } catch (Throwable ignored) {
             // PlayerAnimator is optional and its layer internals may vary.
         }
         return null;
+    }
+
+    public static void recordLocalAnimation(
+        UUID playerUUID, String animationName,
+        ModifierLayer<IAnimation> layer, int priority) {
+        if (playerUUID == null || animationName == null || layer == null || priority < 3000) {
+            return;
+        }
+        localAnimations.put(playerUUID, new LocalAnimation(animationName, layer, priority));
+    }
+
+    public static void clearLocalAnimation(ModifierLayer<IAnimation> layer) {
+        if (layer == null) {
+            return;
+        }
+        localAnimations.entrySet().removeIf(entry -> entry.getValue().layer == layer);
     }
 
     private static String getAnimationDataName(KeyframeAnimation data) {
@@ -539,12 +582,17 @@ public class AnimationSyncHandler {
 
     /**
      * Detects locally played PlayerAnimator ability layers as well as
-     * network-tracked layers. Ability animations use the high-priority range;
-     * lower layers are reserved for locomotion and procedural overlays.
+     * network-tracked layers. The base mod uses priority 1000, while lower
+     * layers are reserved for locomotion and procedural overlays.
      */
     public static boolean hasActiveAbilityAnimation(AbstractClientPlayer player) {
-        if (player == null || getActiveAnimationName(player) != null) {
-            return true;
+        if (player == null) {
+            return false;
+        }
+
+        String activeName = getActiveAnimationName(player);
+        if (activeName != null) {
+            return !isLocomotionAnimation(activeName);
         }
 
         try {
@@ -560,7 +608,16 @@ public class AnimationSyncHandler {
                 (List<Pair<Integer, IAnimation>>) layersField.get(stack);
             for (Pair<Integer, IAnimation> layer : layers) {
                 IAnimation animation = layer.getRight();
-                if (layer.getLeft() >= 3000 && animation != null && animation.isActive()) {
+                if (layer.getLeft() >= PLAYER_ANIMATION_PRIORITY
+                    && animation != null && animation.isActive()) {
+                    if (animation instanceof ModifierLayer<?> modifier) {
+                        animation = modifier.getAnimation();
+                    }
+                    if (animation instanceof KeyframeAnimationPlayer playerAnimation
+                        && isLocomotionAnimation(
+                            getAnimationDataName(playerAnimation.getData()))) {
+                        continue;
+                    }
                     return true;
                 }
             }
@@ -569,6 +626,22 @@ public class AnimationSyncHandler {
             // continue normally when its internals differ.
         }
         return false;
+    }
+
+    private static boolean isLocomotionAnimation(String animationName) {
+        if (animationName == null || animationName.isBlank()) {
+            return false;
+        }
+        return "idle".equals(animationName)
+            || "walk".equals(animationName)
+            || "sprint".equals(animationName)
+            || "swim".equals(animationName)
+            || "sit".equals(animationName)
+            || "kneel".equals(animationName)
+            || animationName.startsWith("idle_")
+            || animationName.startsWith("walk_")
+            || animationName.startsWith("sprint_")
+            || animationName.startsWith("swim_");
     }
 
     public static void clearAllAnimations() {
@@ -588,5 +661,6 @@ public class AnimationSyncHandler {
             }
         }
         syncedAnimations.clear();
+        localAnimations.clear();
     }
 }

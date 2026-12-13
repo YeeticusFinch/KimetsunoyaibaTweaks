@@ -483,7 +483,7 @@ public final class PassiveSkillManager {
         }
 
         cancelGuard(player);
-        Vec3 direction = player.getLookAngle();
+        Vec3 direction = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(player);
         Vec3 horizontal = new Vec3(direction.x, 0.0D, direction.z);
         if (horizontal.lengthSqr() < 0.0001D) {
             horizontal = new Vec3(0.0D, 0.0D, 1.0D).yRot(-player.getYRot() * ((float) Math.PI / 180.0F));
@@ -713,7 +713,7 @@ public final class PassiveSkillManager {
 
     private static void damageTargets(ServerPlayer player, int skillLevel, boolean claws, UUID excludedTargetId) {
         Vec3 eyePos = player.position().add(0.0D, player.getEyeHeight(), 0.0D);
-        Vec3 lookVec = player.getLookAngle().normalize();
+        Vec3 lookVec = com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(player).normalize();
         Vec3 frontPos = eyePos.add(lookVec.scale(DEFAULT_AOE_BOX_SIZE / 1.5F));
         AABB attackBox = new AABB(
             frontPos.add(-DEFAULT_AOE_BOX_SIZE / 2.0F, -DEFAULT_AOE_BOX_SIZE / 2.0F, -DEFAULT_AOE_BOX_SIZE / 2.0F),
@@ -788,16 +788,16 @@ public final class PassiveSkillManager {
         int b = color & 0xFF;
         Vec3 impactPos = player.position()
             .add(0.0D, player.getEyeHeight(), 0.0D)
-            .add(player.getLookAngle().normalize().scale(2.0D));
+            .add(com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(player).normalize().scale(2.0D));
         serverLevel.sendParticles(
             new ImpactParticleOptions(r, g, b, 1.0F),
             impactPos.x,
             impactPos.y,
             impactPos.z,
             1,
-            player.getLookAngle().x * 0.02D,
-            player.getLookAngle().y * 0.02D,
-            player.getLookAngle().z * 0.02D,
+            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(player).x * 0.02D,
+            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(player).y * 0.02D,
+            com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.lookDirection(player).z * 0.02D,
             0.12D
         );
     }

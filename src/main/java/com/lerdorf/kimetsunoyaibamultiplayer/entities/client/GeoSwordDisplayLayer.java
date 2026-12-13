@@ -33,6 +33,7 @@ import software.bernie.geckolib.core.animatable.GeoAnimatable;
 import software.bernie.geckolib.renderer.GeoRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
 import software.bernie.geckolib.util.RenderUtils;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.InosukeEntity;
 
 /**
  * Render layer for displaying nichirin swords + sheaths on GeckoLib entities
@@ -112,6 +113,28 @@ public class GeoSwordDisplayLayer<T extends GeoAnimatable> extends GeoRenderLaye
             renderSheathOnly(poseStack, bufferSource, packedLight, entity, mainHand, position, isLeft);
         } else {
             renderSwordWithSheath(poseStack, bufferSource, packedLight, entity, mainHand, position, isLeft);
+        }
+
+        // Inosuke carries two swords. The main hand uses the left display slot
+        // and the off hand uses the right display slot.
+        if (entity instanceof InosukeEntity) {
+            ItemStack offHand = entity.getItemBySlot(EquipmentSlot.OFFHAND);
+            if (SwordParticleMapping.isKimetsunoyaibaSword(offHand)
+                && !SwordParticleMapping.isSheathExempt(offHand)) {
+                ResourceLocation offHandId = BuiltInRegistries.ITEM.getKey(offHand.getItem());
+                SwordDisplayConfig.SwordDisplayPosition offHandPosition =
+                    SwordDisplayConfig.getPositionForSword(offHandId.toString());
+                if (offHandPosition == null) {
+                    offHandPosition = position;
+                }
+                if (inCombat || sheathingTransition) {
+                    renderSheathOnly(poseStack, bufferSource, packedLight,
+                        entity, offHand, offHandPosition, false);
+                } else {
+                    renderSwordWithSheath(poseStack, bufferSource, packedLight,
+                        entity, offHand, offHandPosition, false);
+                }
+            }
         }
 
         renderSuperSeniorExtraSheaths(poseStack, bufferSource, packedLight, entity);

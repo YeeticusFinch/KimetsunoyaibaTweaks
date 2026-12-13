@@ -1,6 +1,5 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.blocks;
 
-import com.lerdorf.kimetsunoyaibamultiplayer.blocks.entity.TrainingGourdBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -26,7 +25,9 @@ import org.jetbrains.annotations.Nullable;
 
 public class TrainingGourdBlock extends BaseEntityBlock {
     public static final IntegerProperty DIFFICULTY = IntegerProperty.create("difficulty", 0, 2);
-    private static final VoxelShape SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 16.0D, 15.0D);
+    private static final VoxelShape NORMAL_SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 16.0D, 15.0D);
+    private static final VoxelShape HUGE_SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 25.6D, 15.0D);
+    private static final VoxelShape GARGANTUAN_SHAPE = Block.box(1.0D, 0.0D, 1.0D, 15.0D, 32.0D, 15.0D);
     private final TrainingGourdSize size;
 
     public TrainingGourdBlock(Properties properties, TrainingGourdSize size) {
@@ -79,17 +80,25 @@ public class TrainingGourdBlock extends BaseEntityBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return usesOffsetRenderer() ? RenderShape.ENTITYBLOCK_ANIMATED : RenderShape.MODEL;
+        // The huge and gargantuan models are oversized but are still ordinary
+        // baked block models. Rendering them through ENTITYBLOCK_ANIMATED made
+        // the placed block depend on a separate renderer path and resulted in
+        // an invisible block, even though the item model rendered correctly.
+        return RenderShape.MODEL;
     }
 
     @Override
     public @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return usesOffsetRenderer() ? new TrainingGourdBlockEntity(pos, state) : null;
+        return null;
     }
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        return switch (size) {
+            case HUGE -> HUGE_SHAPE;
+            case GARGANTUAN -> GARGANTUAN_SHAPE;
+            default -> NORMAL_SHAPE;
+        };
     }
 
     @Override
@@ -103,7 +112,4 @@ public class TrainingGourdBlock extends BaseEntityBlock {
         builder.add(DIFFICULTY);
     }
 
-    private boolean usesOffsetRenderer() {
-        return size == TrainingGourdSize.HUGE || size == TrainingGourdSize.GARGANTUAN;
-    }
 }

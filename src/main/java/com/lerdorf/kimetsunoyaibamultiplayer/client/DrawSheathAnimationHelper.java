@@ -3,7 +3,7 @@ package com.lerdorf.kimetsunoyaibamultiplayer.client;
 import com.lerdorf.kimetsunoyaibamultiplayer.Log;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.AnimationHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.SwordDisplayConfig;
-import com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerEntity;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.BreathingSlayerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordKanrojiAnimated;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordLoveAnimated;
 import net.minecraft.world.entity.LivingEntity;
@@ -163,9 +163,22 @@ public class DrawSheathAnimationHelper {
     }
 
     public static void playDrawAnimation(LivingEntity entity,
-                                        SwordDisplayConfig.SwordDisplayPosition sheathPosition,
-                                        boolean isLeft,
-                                        ItemStack sword) {
+                                         SwordDisplayConfig.SwordDisplayPosition sheathPosition,
+                                         boolean isLeft,
+                                         ItemStack sword) {
+        playDrawAnimation(entity, sheathPosition, isLeft, true, sword, false);
+    }
+
+    /**
+     * Plays an entity draw animation for a specific hand. The bypass flag is
+     * used when two swords must be drawn during the same state transition.
+     */
+    static void playDrawAnimation(LivingEntity entity,
+                                  SwordDisplayConfig.SwordDisplayPosition sheathPosition,
+                                  boolean isLeft,
+                                  boolean isMainHand,
+                                  ItemStack sword,
+                                  boolean bypassCooldown) {
         if (entity == null || sheathPosition == null) {
             Log.debug("[DrawSheath] Entity draw skipped: entity or sheathPosition null");
             return;
@@ -179,22 +192,24 @@ public class DrawSheathAnimationHelper {
         }
 
         // Check cooldown
-        if (!canPlayAnimation(entity)) {
+        if (!bypassCooldown && !canPlayAnimation(entity)) {
             Log.debug("[DrawSheath] Entity draw skipped for {}: cooldown active",
                 entity.getType().getDescriptionId());
             return;
         }
 
-        String animationName = getDrawAnimationName(true, sheathPosition, isLeft);
+        String animationName = getDrawAnimationName(isMainHand, sheathPosition, isLeft);
 
         if (animationName != null) {
-            Log.debug("[DrawSheath] Entity draw: entity={}, anim={}, hand=mainhand, side={}, position={}, sword={}",
-                entity.getType().getDescriptionId(), animationName, isLeft ? "left" : "right",
+            Log.debug("[DrawSheath] Entity draw: entity={}, anim={}, hand={}, side={}, position={}, sword={}",
+                entity.getType().getDescriptionId(), animationName,
+                isMainHand ? "mainhand" : "offhand", isLeft ? "left" : "right",
                 sheathPosition, sword.isEmpty() ? "empty" : sword.getItem().toString());
 
-            if (entity instanceof DemonSlayerEntity demonSlayer) {
-                // Demon slayers are Gecko entities; drive draw/sheath through their synced Gecko animation state.
-                demonSlayer.playGeckoAnimation(animationName, DRAW_ANIM_TICKS);
+            if (entity instanceof BreathingSlayerEntity breathingSlayer) {
+                // All breathing slayers use the synced Gecko controller, not the
+                // player-animation path used by ordinary living entities.
+                breathingSlayer.playGeckoAnimation(animationName, DRAW_ANIM_TICKS);
             } else {
                 // Non-Gecko entities continue using the MobPlayerAnimator path.
                 AnimationHelper.playAnimationOnLayer(
@@ -231,8 +246,20 @@ public class DrawSheathAnimationHelper {
     }
 
     public static void playSheathAnimation(LivingEntity entity,
-                                          SwordDisplayConfig.SwordDisplayPosition sheathPosition,
-                                          boolean isLeft) {
+                                           SwordDisplayConfig.SwordDisplayPosition sheathPosition,
+                                           boolean isLeft) {
+        playSheathAnimation(entity, sheathPosition, isLeft, true, false);
+    }
+
+    /**
+     * Plays an entity sheath animation for a specific hand. The bypass flag
+     * is used when two swords must be sheathed during the same transition.
+     */
+    static void playSheathAnimation(LivingEntity entity,
+                                    SwordDisplayConfig.SwordDisplayPosition sheathPosition,
+                                    boolean isLeft,
+                                    boolean isMainHand,
+                                    boolean bypassCooldown) {
         if (entity == null || sheathPosition == null) {
             Log.debug("[DrawSheath] Entity sheath skipped: entity or sheathPosition null");
             return;
@@ -246,21 +273,23 @@ public class DrawSheathAnimationHelper {
         }
 
         // Check cooldown
-        if (!canPlayAnimation(entity)) {
+        if (!bypassCooldown && !canPlayAnimation(entity)) {
             Log.debug("[DrawSheath] Entity sheath skipped for {}: cooldown active",
                 entity.getType().getDescriptionId());
             return;
         }
 
-        String animationName = getSheathAnimationName(true, sheathPosition, isLeft);
+        String animationName = getSheathAnimationName(isMainHand, sheathPosition, isLeft);
 
         if (animationName != null) {
-            Log.debug("[DrawSheath] Entity sheath: entity={}, anim={}, hand=mainhand, side={}, position={}",
-                entity.getType().getDescriptionId(), animationName, isLeft ? "left" : "right", sheathPosition);
+            Log.debug("[DrawSheath] Entity sheath: entity={}, anim={}, hand={}, side={}, position={}",
+                entity.getType().getDescriptionId(), animationName,
+                isMainHand ? "mainhand" : "offhand", isLeft ? "left" : "right", sheathPosition);
 
-            if (entity instanceof DemonSlayerEntity demonSlayer) {
-                // Demon slayers are Gecko entities; drive draw/sheath through their synced Gecko animation state.
-                demonSlayer.playGeckoAnimation(animationName, SHEATH_ANIM_TICKS);
+            if (entity instanceof BreathingSlayerEntity breathingSlayer) {
+                // All breathing slayers use the synced Gecko controller, not the
+                // player-animation path used by ordinary living entities.
+                breathingSlayer.playGeckoAnimation(animationName, SHEATH_ANIM_TICKS);
             } else {
                 // Non-Gecko entities continue using the MobPlayerAnimator path.
                 AnimationHelper.playAnimationOnLayer(

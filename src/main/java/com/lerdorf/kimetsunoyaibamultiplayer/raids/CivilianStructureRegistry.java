@@ -54,13 +54,18 @@ public class CivilianStructureRegistry {
      */
     private static void initializeStructures() {
         // SMALL STRUCTURES (Houses)
-        registerStructure("house_tamayo", StructureSize.SMALL, "kimetsunoyaiba");
+        registerStructure("tamayo_house", StructureSize.SMALL, "kimetsunoyaibamultiplayer");
         registerStructure("house_tanjiro", StructureSize.SMALL, "kimetsunoyaiba");
         registerStructure("house_ubuyashiki", StructureSize.SMALL, "kimetsunoyaiba");
         registerStructure("house_urokodaki", StructureSize.SMALL, "kimetsunoyaiba");
         registerStructure("house_a", StructureSize.SMALL, "kimetsunoyaiba");
         registerStructure("house_kocho", StructureSize.SMALL, "kimetsunoyaiba");
         registerStructure("house_rengoku", StructureSize.SMALL, "kimetsunoyaiba");
+        registerStructure("wisteria_house", StructureSize.SMALL, "kimetsunoyaibamultiplayer");
+        // Graveyards are also used as Swordsmith Village access points. Keep
+        // them in this registry so structure-aware navigation can resolve the
+        // structure and spawn its guide Kakushi when the player arrives.
+        registerStructure("graveyard", StructureSize.MEDIUM, "kimetsunoyaiba");
 
         // MEDIUM STRUCTURES (Temples, special structures)
         // Note: mugen_train is medium-sized
@@ -71,7 +76,8 @@ public class CivilianStructureRegistry {
         // Fix typo: swamp
         registerStructure("village_swamp", StructureSize.LARGE, "kimetsunoyaiba");
         registerStructure("village_yukak", StructureSize.LARGE, "kimetsunoyaiba");
-        registerStructure("tsuzumi_mansion", StructureSize.LARGE, "kimetsunoyaibamultiplayer");
+        // Tsuzumi Mansion is a scripted quest dungeon, not a civilian raid
+        // location. Raids must never start inside it.
 
         // Vanilla villages (all LARGE)
         registerVanillaVillage("village_plains");

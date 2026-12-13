@@ -3,6 +3,7 @@ package com.lerdorf.kimetsunoyaibamultiplayer.items;
 import com.lerdorf.kimetsunoyaibamultiplayer.KimetsunoyaibaMultiplayer;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.CreepingRuin;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
+import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.BloodBewitchment;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.DemonwebPuppetry;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.RuiBloodDemonArt;
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.VindicatorsBane;
@@ -246,6 +247,18 @@ public class ModItems {
             0x6FA2B7, 0xDAF1F8, // Deeper mist-blue body, pale cyan spots
             new Item.Properties().stacksTo(64)));
 
+    public static final RegistryObject<Item> ZENITSU_SPAWN_EGG = ITEMS.register("zenitsu_spawn_egg",
+        () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+            com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.ZENITSU,
+            0xF2B51D, 0xD9D3C5,
+            new Item.Properties().stacksTo(64)));
+
+    public static final RegistryObject<Item> INOSUKE_SPAWN_EGG = ITEMS.register("inosuke_spawn_egg",
+        () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+            com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.INOSUKE,
+            0x5B4636, 0xB7C6D1,
+            new Item.Properties().stacksTo(64)));
+
     public static final RegistryObject<Item> KYOGAI_SPAWN_EGG = ITEMS.register("kyogai_spawn_egg",
         () -> new net.minecraftforge.common.ForgeSpawnEggItem(
             com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.KYOGAI,
@@ -468,6 +481,16 @@ public class ModItems {
             com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.NEZUKO,
             0x8b3b44, 0xf3a2b4,
             new Item.Properties().stacksTo(64)));
+    public static final RegistryObject<Item> TAMAYO_SPAWN_EGG = ITEMS.register("tamayo_spawn_egg",
+        () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+            com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.TAMAYO,
+            0xE8C5C8, 0x6B2940,
+            new Item.Properties().stacksTo(64)));
+    public static final RegistryObject<Item> YUSHIRO_SPAWN_EGG = ITEMS.register("yushiro_spawn_egg",
+        () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+            com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.YUSHIRO,
+            0xB9D8E8, 0x38506B,
+            new Item.Properties().stacksTo(64)));
 
     public static final RegistryObject<Item> CREEPER_DEMON_ART = ITEMS.register("creeper_demon_art",
         () -> new BloodDemonArtItem(CreepingRuin.ART_ID, new Item.Properties().stacksTo(1)));
@@ -480,6 +503,9 @@ public class ModItems {
     public static final RegistryObject<Item> COMBUSTIBLE_BLOOD = ITEMS.register("combustible_blood",
         () -> new BloodDemonArtItem(com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.CombustibleBlood.ART_ID,
             7.0F, 1.6F, new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> BLOOD_BEWITCHMENT = ITEMS.register("blood_bewitchment",
+        () -> new BloodDemonArtItem(BloodBewitchment.ART_ID, 0.0F, 1.6F,
+            new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> DAUGHTER_DEMON_ART = ITEMS.register("daughter_demon_art",
         () -> new DaughterDemonArtItem(com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.SilkManipulation.ART_ID,
             4.0F, 1.6F, new Item.Properties().stacksTo(1)));
@@ -837,7 +863,8 @@ public class ModItems {
                       com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.HANGING_LAMP.get(),
                       com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.DIM_ORANGE_LAMP.get(),
                       com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.LANTERN_TSUZUMI.get(),
-                     com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.SEPULCHRAL_PILLAR.get(),
+                      com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.RED_LANTERN.get(),
+                      com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.SEPULCHRAL_PILLAR.get(),
                      com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.SEPULCHRAL_PILLAR_BASE.get(),
                      com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.WISTERIA_STAIRS.get(),
                     com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.WISTERIA_SLAB.get(),
@@ -850,7 +877,9 @@ public class ModItems {
                       com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.DARK_BAMBOO_BLOCK.get(),
                       com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.DARK_BAMBOO_BLOCK_DARKER.get(),
                      com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.FUSUMA_BARS.get(),
-                    com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.FUSUMA_WINDOW_2.get(),
+                     com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.RED_FASCIA.get(),
+                     com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.RED_FASCIA_FULL.get(),
+                     com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.FUSUMA_WINDOW_2.get(),
                      com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.BIRDHOUSE.get(),
                      com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.LOTUS.get(),
                       com.lerdorf.kimetsunoyaibamultiplayer.blocks.ModBlocks.DARK_BAMBOO_FUSUMA.get(),
@@ -981,6 +1010,8 @@ public class ModItems {
                 addItems(output,
                     MUICHIRO_SPAWN_EGG.get(),
                      MUICHIRO_FP_SPAWN_EGG.get(),
+                     ZENITSU_SPAWN_EGG.get(),
+                     INOSUKE_SPAWN_EGG.get(),
                      KYOGAI_SPAWN_EGG.get(),
                      KANROJI_SPAWN_EGG.get(),
                     KANAE_SPAWN_EGG.get(),
@@ -1000,9 +1031,11 @@ public class ModItems {
                     DEMON_VILLAGER_SPAWN_EGG.get(),
                     DEMON_PILLAGER_SPAWN_EGG.get(),
                     DEMON_VINDICATOR_SPAWN_EGG.get(),
-                     SWAMP_DEMON_SPAWN_EGG.get(),
-                     NEZUKO_SPAWN_EGG.get(),
-                     DAUGHTER_SPAWN_EGG.get(),
+                      SWAMP_DEMON_SPAWN_EGG.get(),
+                      NEZUKO_SPAWN_EGG.get(),
+                      TAMAYO_SPAWN_EGG.get(),
+                      YUSHIRO_SPAWN_EGG.get(),
+                      DAUGHTER_SPAWN_EGG.get(),
                       MOTHER_SPAWN_EGG.get(),
                       RUI_SPAWN_EGG.get(),
                        RUI_FATHER_SPAWN_EGG.get(),
@@ -1022,17 +1055,22 @@ public class ModItems {
                       MUGEN_DEMON_1_SPAWN_EGG.get(),
                       CREEPER_DEMON_ART.get(),
                     VINDICATOR_DEMON_ART.get(),
-                    SWAMP_DEMON_ART.get(),
-                     COMBUSTIBLE_BLOOD.get(),
-                     DAUGHTER_DEMON_ART.get(),
-                      MOTHER_DEMON_ART.get(),
-                      RUI_DEMON_ART.get(),
-                      BIOKINESES.get()
-                 );
-                addOptionalSpawnEggs(output);
+                      SWAMP_DEMON_ART.get(),
+                      COMBUSTIBLE_BLOOD.get(),
+                      BLOOD_BEWITCHMENT.get(),
+                       DAUGHTER_DEMON_ART.get(),
+                       MOTHER_DEMON_ART.get(),
+                       RUI_DEMON_ART.get(),
+                       BIOKINESES.get(),
+                       CUSTOM_DEMON_ART.get()
+                  );
+                 addOptionalSpawnEggs(output);
 
-                addItems(output,
-                    BLOOD_OF_MUZAN.get(),
+                 com.lerdorf.kimetsunoyaibamultiplayer.alchemy.ModAlchemyItems
+                     .addItemsToCreativeTab(output);
+
+                 addItems(output,
+                     BLOOD_OF_MUZAN.get(),
                     OMEN_OF_MUZAN_POTION_1.get(),
                     OMEN_OF_MUZAN_POTION_2.get(),
                     OMEN_OF_MUZAN_POTION_3.get(),

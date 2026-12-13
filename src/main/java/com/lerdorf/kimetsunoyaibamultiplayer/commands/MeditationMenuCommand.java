@@ -44,10 +44,6 @@ public final class MeditationMenuCommand {
     }
 
     private static int openDirect(ServerPlayer player) {
-        if (!CustomProgressionConfig.isCustomProgressionEnabled()) {
-            player.sendSystemMessage(Component.literal("§cCustom progression is disabled."));
-            return 0;
-        }
         MeditationPromptHandler.clearPendingPrompt(player);
         MeditationMenuService.openFor(player);
         return 1;

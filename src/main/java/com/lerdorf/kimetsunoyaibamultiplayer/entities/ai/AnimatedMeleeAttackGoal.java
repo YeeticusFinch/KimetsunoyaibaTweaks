@@ -40,6 +40,9 @@ public class AnimatedMeleeAttackGoal extends MeleeAttackGoal {
 
     @Override
     public boolean canUse() {
+        if (!entity.canUseSwordAttacks()) {
+            return false;
+        }
         if (entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerEntity demonSlayer
             && (demonSlayer.isActionLocked() || demonSlayer.isDisarmed())) {
             return false;
@@ -49,6 +52,9 @@ public class AnimatedMeleeAttackGoal extends MeleeAttackGoal {
 
     @Override
     public boolean canContinueToUse() {
+        if (!entity.canUseSwordAttacks()) {
+            return false;
+        }
         if (entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.DemonSlayerEntity demonSlayer
             && (demonSlayer.isActionLocked() || demonSlayer.isDisarmed())) {
             return false;
@@ -72,7 +78,13 @@ public class AnimatedMeleeAttackGoal extends MeleeAttackGoal {
             // Play random attack animation
             String animation;
             if (dualWield) {
-                animation = entity.getRandom().nextBoolean() ? "sword_to_left" : "sword_to_right";
+                if (attackHand == InteractionHand.OFF_HAND) {
+                    animation = entity.getRandom().nextBoolean()
+                        ? "left_sword_to_left" : "left_sword_to_right";
+                } else {
+                    animation = entity.getRandom().nextBoolean()
+                        ? "sword_to_left" : "sword_to_right";
+                }
             } else {
                 int animIndex = entity.getRandom().nextInt(ATTACK_ANIMATIONS.length);
                 animation = ATTACK_ANIMATIONS[animIndex];
@@ -85,11 +97,12 @@ public class AnimatedMeleeAttackGoal extends MeleeAttackGoal {
             if (entity instanceof MuichiroFullPotentialEntity) {
                 duration = 5; // ~2x speed for visibility while still fast
             }
+            entity.swing(attackHand, true);
             entity.playGeckoAnimation(animation, duration);
 
             // Trigger sword slash rendering if holding a supported nichirin sword (server-side -> clients)
             if (!entity.level().isClientSide) {
-                ItemStack heldItem = entity.getItemInHand(InteractionHand.MAIN_HAND);
+                ItemStack heldItem = entity.getItemInHand(attackHand);
                 if (SwordParticleMapping.isKimetsunoyaibaSword(heldItem)) {
                     triggerSwordSlash(animation);
                 }
@@ -159,7 +172,8 @@ public class AnimatedMeleeAttackGoal extends MeleeAttackGoal {
 
     @Override
     protected int getAttackInterval() {
-        int base = super.getAttackInterval();
+        int base = Math.max(1, super.getAttackInterval()
+            / Math.max(1, entity.getMeleeAttackSpeedMultiplier()));
         if (DualWieldHelper.isDualWielding(entity)) {
             return Math.max(1, base / 2);
         }
@@ -205,7 +219,15 @@ public class AnimatedMeleeAttackGoal extends MeleeAttackGoal {
             double reach = getEntityReach();
             return reach * reach;
         }
-        return super.getAttackReachSqr(target);
+
+        double reach = super.getAttackReachSqr(target);
+        double rangeBonus = entity.getMeleeAttackRangeBonus();
+        if (rangeBonus <= 0.0D) {
+            return reach;
+        }
+
+        double expandedReach = Math.sqrt(reach) + rangeBonus;
+        return expandedReach * expandedReach;
     }
 
     /**

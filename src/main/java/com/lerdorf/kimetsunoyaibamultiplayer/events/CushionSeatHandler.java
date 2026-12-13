@@ -41,22 +41,18 @@ public final class CushionSeatHandler {
             return;
         }
 
-        event.setCancellationResult(InteractionResult.SUCCESS);
+        // The client-side hold handler performs the actual seating request.
+        // FAIL prevents vanilla from repeatedly swinging the held arm while
+        // the use key remains pressed.
+        event.setCancellationResult(InteractionResult.FAIL);
         event.setCanceled(true);
 
-        if (event.getLevel().isClientSide()) {
-            return;
-        }
-
-        Player player = event.getEntity();
-        if (!player.isAlive() || player.isShiftKeyDown() || player.isPassenger()) {
-            return;
-        }
-
-        seatPlayer(event.getLevel(), event.getPos(), player);
+        // Cushion interaction is handled by MeditationClientHandler. It
+        // decides whether this was an ordinary click (sit) or a completed
+        // meditation hold (sit and open the menu).
     }
 
-    private static void seatPlayer(Level level, BlockPos pos, Player player) {
+    public static void seatPlayer(Level level, BlockPos pos, Player player) {
         AABB searchBox = new AABB(pos).inflate(0.4D, 0.5D, 0.4D);
         for (CushionSeatEntity seat : level.getEntitiesOfClass(CushionSeatEntity.class, searchBox)) {
             if (!seat.matchesSeat(pos)) {

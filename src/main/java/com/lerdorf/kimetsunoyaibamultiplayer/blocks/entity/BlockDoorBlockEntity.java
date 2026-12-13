@@ -69,8 +69,8 @@ public class BlockDoorBlockEntity extends BlockEntity implements MenuProvider {
     }
 
     public AABB getRegionBox() {
-        BlockPos worldA = worldPosition.offset(localToWorld(cornerA, getFacing()));
-        BlockPos worldB = worldPosition.offset(localToWorld(cornerB, getFacing()));
+        BlockPos worldA = worldPosition.offset(regionLocalToWorld(cornerA));
+        BlockPos worldB = worldPosition.offset(regionLocalToWorld(cornerB));
         return new AABB(
             Math.min(worldA.getX(), worldB.getX()),
             Math.min(worldA.getY(), worldB.getY()),
@@ -140,7 +140,7 @@ public class BlockDoorBlockEntity extends BlockEntity implements MenuProvider {
             for (int y = cornerA.getY(); y <= cornerB.getY(); y++) {
                 for (int z = cornerA.getZ(); z <= cornerB.getZ(); z++) {
                     BlockPos local = new BlockPos(x, y, z);
-                    BlockPos target = worldPosition.offset(localToWorld(local, getFacing()));
+                    BlockPos target = worldPosition.offset(regionLocalToWorld(local));
                     if (target.equals(worldPosition)) {
                         continue;
                     }
@@ -165,7 +165,7 @@ public class BlockDoorBlockEntity extends BlockEntity implements MenuProvider {
         }
         for (SavedBlock block : savedBlocks) {
             if (block.slice == slice) {
-                BlockPos target = worldPosition.offset(localToWorld(block.localPos, getFacing()));
+                BlockPos target = worldPosition.offset(regionLocalToWorld(block.localPos));
                 level.setBlock(target, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
             }
         }
@@ -190,7 +190,7 @@ public class BlockDoorBlockEntity extends BlockEntity implements MenuProvider {
             if (block.slice != slice) {
                 continue;
             }
-            BlockPos target = worldPosition.offset(localToWorld(block.localPos, getFacing()));
+            BlockPos target = worldPosition.offset(regionLocalToWorld(block.localPos));
             level.setBlock(target, block.state, Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
             if (block.blockEntityTag != null) {
                 BlockEntity blockEntity = level.getBlockEntity(target);
@@ -277,6 +277,14 @@ public class BlockDoorBlockEntity extends BlockEntity implements MenuProvider {
             case UP -> new BlockPos(local.getZ(), local.getX(), local.getY());
             case DOWN -> new BlockPos(-local.getZ(), -local.getX(), local.getY());
         };
+    }
+
+    private BlockPos regionLocalToWorld(BlockPos local) {
+        // The configured opening is on the back side of the door. Therefore
+        // authored positive local X maps opposite the direction the door
+        // faces. The transformed block facing still supplies the structure's
+        // rotation, so the region rotates with the structure as well.
+        return localToWorld(local, getFacing().getOpposite());
     }
 
     private void syncClient() {
