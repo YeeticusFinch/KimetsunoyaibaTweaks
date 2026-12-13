@@ -9,9 +9,12 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.player.Player;
+import com.lerdorf.kimetsunoyaibamultiplayer.gravity.engine.RotationUtil;
+import org.joml.Quaternionf;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
@@ -37,13 +40,25 @@ public final class BallOfGenocideRenderer extends GeoEntityRenderer<BallOfGenoci
     protected void applyRotations(BallOfGenocideEntity animatable, PoseStack poseStack,
                                   float ageInTicks, float rotationYaw, float partialTick) {
         Vec3 up = animatable.getGravityUp();
+        Direction gravity = Direction.getNearest(-up.x, -up.y, -up.z);
         poseStack.translate(up.x * BallOfGenocideEntity.RADIUS,
             up.y * BallOfGenocideEntity.RADIUS,
             up.z * BallOfGenocideEntity.RADIUS);
-        poseStack.mulPose(animatable.getInterpolatedRotation(partialTick));
-        poseStack.translate(-up.x * BallOfGenocideEntity.RADIUS,
-            -up.y * BallOfGenocideEntity.RADIUS,
-            -up.z * BallOfGenocideEntity.RADIUS);
+
+        /*
+         * The server roll is accumulated around world-space axes. GeckoLib's
+         * model, however, is authored with +Y as its local up axis. Apply the
+         * gravity basis before the roll so the entire globe (including its
+         * tentacles) is oriented with the owner's surface. The camera
+         * quaternion is the local-model-to-world transform used by the
+         * gravity renderer; using the world quaternion here would invert the
+         * sideways basis.
+         */
+        Quaternionf modelToWorld = new Quaternionf(animatable.getInterpolatedRotation(partialTick))
+            .mul(RotationUtil.getCameraRotationQuaternion(gravity));
+        poseStack.mulPose(modelToWorld);
+        // The inverse pivot is still in the model's authored (+Y) basis.
+        poseStack.translate(0.0D, -BallOfGenocideEntity.RADIUS, 0.0D);
     }
 
     @Override

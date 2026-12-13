@@ -48,16 +48,16 @@ public final class ConfigMenuScreen extends Screen {
             .bounds(left + 35, buttonY, panelWidth() - 70, 24).build());
         buttonY += 30;
 
-        addRenderableWidget(Button.builder(Component.literal("Edit Biokineses Tentacles"), button ->
-                minecraft.setScreen(new BiokinesesTentacleEditorScreen(this)))
-            .bounds(left + 35, buttonY, panelWidth() - 70, 24).build());
-        buttonY += 30;
-
         Button tweaksButton = Button.builder(Component.literal("Edit Tweaks Config"), button ->
                 openConfiguredConfig(TWEAKS_MOD_ID))
             .bounds(left + 35, buttonY, panelWidth() - 70, 24).build();
         tweaksButton.active = configuredInstalled;
         addRenderableWidget(tweaksButton);
+        buttonY += 30;
+
+        addRenderableWidget(Button.builder(Component.literal("Edit Biokineses Tentacles"), button ->
+                minecraft.setScreen(new BiokinesesTentacleEditorScreen(this)))
+            .bounds(left + 35, buttonY, panelWidth() - 70, 24).build());
         buttonY += 30;
 
         Button worldsButton = Button.builder(Component.literal("Edit KnY Worlds Config"), button ->

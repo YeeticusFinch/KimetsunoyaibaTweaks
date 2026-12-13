@@ -117,7 +117,7 @@ public class GeoSwordDisplayLayer<T extends GeoAnimatable> extends GeoRenderLaye
 
         // Inosuke carries two swords. The main hand uses the left display slot
         // and the off hand uses the right display slot.
-        if (entity instanceof InosukeEntity) {
+        if (isInosukeEntity(entity)) {
             ItemStack offHand = entity.getItemBySlot(EquipmentSlot.OFFHAND);
             if (SwordParticleMapping.isKimetsunoyaibaSword(offHand)
                 && !SwordParticleMapping.isSheathExempt(offHand)) {
@@ -223,6 +223,11 @@ public class GeoSwordDisplayLayer<T extends GeoAnimatable> extends GeoRenderLaye
             return player.getCurrentPlayer();
         }
         return null;
+    }
+
+    private static boolean isInosukeEntity(LivingEntity entity) {
+        return entity instanceof InosukeEntity
+            || entity instanceof net.mcreator.kimetsunoyaiba.entity.InosukeEntity;
     }
 
     private static void renderSuperSeniorExtraSheaths(PoseStack poseStack, MultiBufferSource buffer, int packedLight,

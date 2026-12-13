@@ -14,6 +14,7 @@
     "BaseSunBreathingSunlightImmunityMixin",
     "BaseFireResistanceSunlightImmunityMixin",
     "BaseInosukeEntityMixin",
+    "InosukeMeleeAttackIntervalMixin",
     "ImmvableEffectCategoryMixin",
     "BaseSunlightVehicleMixin",
     "ServerLevelParticleMixin",

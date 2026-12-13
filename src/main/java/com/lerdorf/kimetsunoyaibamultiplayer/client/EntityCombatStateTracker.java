@@ -316,7 +316,7 @@ public class EntityCombatStateTracker {
 
     private static SwordDisplayConfig.SwordDisplayPosition getInosukeOffhandPosition(
         LivingEntity entity, SwordDisplayConfig.SwordDisplayPosition fallback) {
-        if (!(entity instanceof InosukeEntity)
+        if (!isInosukeEntity(entity)
             || !SwordParticleMapping.isKimetsunoyaibaSword(
                 entity.getItemBySlot(EquipmentSlot.OFFHAND))) {
             return null;
@@ -326,6 +326,11 @@ public class EntityCombatStateTracker {
         SwordDisplayConfig.SwordDisplayPosition position =
             SwordDisplayConfig.getPositionForSword(itemId.toString());
         return position == null ? fallback : position;
+    }
+
+    private static boolean isInosukeEntity(LivingEntity entity) {
+        return entity instanceof InosukeEntity
+            || entity instanceof net.mcreator.kimetsunoyaiba.entity.InosukeEntity;
     }
 
     /**

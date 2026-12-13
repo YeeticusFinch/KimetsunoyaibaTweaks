@@ -1609,6 +1609,28 @@ public final class ThunderBreathingForms {
         return true;
     }
 
+    public static boolean isZenitsuFormActive(LivingEntity entity) {
+        ZenitsuState state = entity == null ? null : ZENITSU_STATES.get(entity.getUUID());
+        return state != null && !state.cleaned;
+    }
+
+    /** Runtime through cleanup for Zenitsu's scheduled enhanced Thunder forms. */
+    public static int getZenitsuFormRuntimeTicks(int formId) {
+        return switch (formId) {
+            case 30001 -> 37;                  // Thunderclap and Flash
+            case SIXFOLD_FORM_ID -> 30 + 40 + 20 + 2;
+            case EIGHTFOLD_FORM_ID -> 40 + 60 + 15 + 2;
+            case GODSPEED_FORM_ID -> 106;
+            case 302 -> 31;                     // Rice Spirit
+            case 303 -> 84;                     // Thunder Swarm
+            case 304 -> 25;                     // Distant Thunder
+            case 305 -> 35;                     // Heat Lightning
+            case 306 -> 70;                     // Rumble and Flash
+            case 307 -> 150;                    // Flaming Thunder God
+            default -> 0;
+        };
+    }
+
     private static void beginZenitsuLaunch(ServerLevel level, LivingEntity entity, ZenitsuState state) {
         if (state.launching || state.ending) {
             return;

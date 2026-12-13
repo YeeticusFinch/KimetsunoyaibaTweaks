@@ -248,16 +248,74 @@ public class ModItems {
             new Item.Properties().stacksTo(64)));
 
     public static final RegistryObject<Item> ZENITSU_SPAWN_EGG = ITEMS.register("zenitsu_spawn_egg",
-        () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+        () -> new ProgressionSpawnEggItem(
             com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.ZENITSU,
             0xF2B51D, 0xD9D3C5,
+            1, "Season 1",
             new Item.Properties().stacksTo(64)));
 
+    public static final RegistryObject<Item> ZENITSU_PRE_DEMON_SLAYER_SPAWN_EGG =
+        ITEMS.register("zenitsu_pre_demon_slayer_spawn_egg",
+            () -> new ProgressionSpawnEggItem(
+                com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.ZENITSU,
+                0x6F5A2B, 0xD9D3C5,
+                0, "Pre Demon Slayer",
+                new Item.Properties().stacksTo(64)));
+
+    public static final RegistryObject<Item> ZENITSU_SEASON_2_SPAWN_EGG =
+        ITEMS.register("zenitsu_season_2_spawn_egg",
+            () -> new ProgressionSpawnEggItem(
+                com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.ZENITSU,
+                0xD69D1A, 0xD9D3C5,
+                2, "Season 2",
+                new Item.Properties().stacksTo(64)));
+
+    public static final RegistryObject<Item> ZENITSU_INFINITY_CASTLE_SPAWN_EGG =
+        ITEMS.register("zenitsu_infinity_castle_spawn_egg",
+            () -> new ProgressionSpawnEggItem(
+                com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.ZENITSU,
+                0xA978D6, 0xD9D3C5,
+                3, "Infinity Castle",
+                new Item.Properties().stacksTo(64)));
+
+    public static final RegistryObject<Item> ZENITSU_FULL_POTENTIAL_SPAWN_EGG =
+        ITEMS.register("zenitsu_full_potential_spawn_egg",
+            () -> new ProgressionSpawnEggItem(
+                com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.ZENITSU,
+                0x5D3C93, 0xF5D76E,
+                4, "Full Potential",
+                new Item.Properties().stacksTo(64)));
+
     public static final RegistryObject<Item> INOSUKE_SPAWN_EGG = ITEMS.register("inosuke_spawn_egg",
-        () -> new net.minecraftforge.common.ForgeSpawnEggItem(
+        () -> new ProgressionSpawnEggItem(
             com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.INOSUKE,
             0x5B4636, 0xB7C6D1,
+            1, "Season 1",
             new Item.Properties().stacksTo(64)));
+
+    public static final RegistryObject<Item> INOSUKE_PRE_DEMON_SLAYER_SPAWN_EGG =
+        ITEMS.register("inosuke_pre_demon_slayer_spawn_egg",
+            () -> new ProgressionSpawnEggItem(
+                com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.INOSUKE,
+                0x3F3027, 0xB7C6D1,
+                0, "Pre Demon Slayer",
+                new Item.Properties().stacksTo(64)));
+
+    public static final RegistryObject<Item> INOSUKE_SEASON_2_SPAWN_EGG =
+        ITEMS.register("inosuke_season_2_spawn_egg",
+            () -> new ProgressionSpawnEggItem(
+                com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.INOSUKE,
+                0x765A43, 0xB7C6D1,
+                2, "Season 2",
+                new Item.Properties().stacksTo(64)));
+
+    public static final RegistryObject<Item> INOSUKE_INFINITY_CASTLE_SPAWN_EGG =
+        ITEMS.register("inosuke_infinity_castle_spawn_egg",
+            () -> new ProgressionSpawnEggItem(
+                com.lerdorf.kimetsunoyaibamultiplayer.entities.ModEntities.INOSUKE,
+                0x304E59, 0xD1E9EE,
+                3, "Infinity Castle",
+                new Item.Properties().stacksTo(64)));
 
     public static final RegistryObject<Item> KYOGAI_SPAWN_EGG = ITEMS.register("kyogai_spawn_egg",
         () -> new net.minecraftforge.common.ForgeSpawnEggItem(
@@ -1011,7 +1069,14 @@ public class ModItems {
                     MUICHIRO_SPAWN_EGG.get(),
                      MUICHIRO_FP_SPAWN_EGG.get(),
                      ZENITSU_SPAWN_EGG.get(),
+                     ZENITSU_PRE_DEMON_SLAYER_SPAWN_EGG.get(),
+                     ZENITSU_SEASON_2_SPAWN_EGG.get(),
+                     ZENITSU_INFINITY_CASTLE_SPAWN_EGG.get(),
+                     ZENITSU_FULL_POTENTIAL_SPAWN_EGG.get(),
                      INOSUKE_SPAWN_EGG.get(),
+                     INOSUKE_PRE_DEMON_SLAYER_SPAWN_EGG.get(),
+                     INOSUKE_SEASON_2_SPAWN_EGG.get(),
+                     INOSUKE_INFINITY_CASTLE_SPAWN_EGG.get(),
                      KYOGAI_SPAWN_EGG.get(),
                      KANROJI_SPAWN_EGG.get(),
                     KANAE_SPAWN_EGG.get(),

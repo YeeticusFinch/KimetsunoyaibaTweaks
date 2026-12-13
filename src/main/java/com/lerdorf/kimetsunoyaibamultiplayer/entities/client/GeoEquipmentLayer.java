@@ -13,6 +13,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordLoveAnimated;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.KyogaiDrumsItem;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.ModItems;
 import com.lerdorf.kimetsunoyaibamultiplayer.particles.SwordParticleMapping;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.InosukeEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -84,9 +85,19 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
         // OFF HAND
         if (boneName.equals("itemOffHand") || boneName.equals("itemOffHand2") || boneName.equals("itemOffHand3")) {
             ItemStack offhand = entity.getItemBySlot(EquipmentSlot.OFFHAND);
-            if (SwordDisplayConfig.enabled
+            /*
+             * Inosuke's offhand sword is also moved to the body by
+             * GeoSwordDisplayLayer. The mainhand branch already suppresses the
+             * held sword once combat ends, but the offhand branch used to
+             * return the stack unconditionally. That left the left-hand sword
+             * rendered on top of its sheath.
+             */
+            if (isInosukeEntity(entity)
+                && SwordDisplayConfig.enabled
                 && SwordParticleMapping.isKimetsunoyaibaSword(offhand)
-                && EntityCombatStateTracker.isCryAnimationActive(entity)) {
+                && (EntityCombatStateTracker.isCryAnimationActive(entity)
+                    || (!EntityCombatStateTracker.isInCombat(entity)
+                        && !EntityCombatStateTracker.isInSheathingTransition(entity)))) {
                 return ItemStack.EMPTY;
             }
             if (offhand.isEmpty()) {
@@ -374,5 +385,10 @@ public class GeoEquipmentLayer<T extends GeoAnimatable> extends BlockAndItemGeoL
             return player.getCurrentPlayer();
         }
         return null;
+    }
+
+    private static boolean isInosukeEntity(LivingEntity entity) {
+        return entity instanceof InosukeEntity
+            || entity instanceof net.mcreator.kimetsunoyaiba.entity.InosukeEntity;
     }
 }

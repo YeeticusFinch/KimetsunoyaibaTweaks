@@ -5,6 +5,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.api.SwordMetadataRegistry;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.BreathingForm;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.BreathingFormVariation;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.BreathingTechnique;
+import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.ThunderBreathingForms;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.EnhancedBeastForms;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.VariationRegistry;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.BreathingSlayerEntity;
@@ -47,6 +48,11 @@ public class BreathingFormAttackGoal extends Goal {
         }
 
         if (!this.entity.canUseSlayerAbilities()) {
+            return false;
+        }
+
+        if (this.entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.ZenitsuEntity
+                && ThunderBreathingForms.isZenitsuFormActive(this.entity)) {
             return false;
         }
 
@@ -141,6 +147,10 @@ public class BreathingFormAttackGoal extends Goal {
         if (!this.entity.isAlive() || this.entity.isDeadOrDying()) {
             return;
         }
+        if (this.entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.ZenitsuEntity
+                && ThunderBreathingForms.isZenitsuFormActive(this.entity)) {
+            return;
+        }
 
         LivingEntity target = this.entity.getTarget();
         boolean defensiveTenth = hasTechniqueForm(25010)
@@ -222,6 +232,11 @@ public class BreathingFormAttackGoal extends Goal {
                     minimumCooldown,
                     (int) Math.round(form.getCooldownSeconds() * 20
                         * this.entity.getBreathingFormCooldownMultiplier()));
+            }
+            if (this.entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.ZenitsuEntity) {
+                // Cooldown begins when the form is selected. Include its scheduled
+                // runtime so the ordinary cooldown starts only after cleanup.
+                cooldownTicks += ThunderBreathingForms.getZenitsuFormRuntimeTicks(form.getFormId());
             }
             this.entity.setBreathingFormCooldown(cooldownTicks);
             return;

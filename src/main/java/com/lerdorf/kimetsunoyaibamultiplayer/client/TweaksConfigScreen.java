@@ -16,6 +16,7 @@ public final class TweaksConfigScreen extends Screen {
     private static final int ROW_HEIGHT = 29;
     private static final int LIST_TOP = 80;
     private static final int FOOTER_HEIGHT = 35;
+    private static final int SCROLLBAR_HIT_WIDTH = 12;
 
     private final Screen parent;
     private final ConfigEditorRegistry.EditorTab tab;
@@ -26,6 +27,8 @@ public final class TweaksConfigScreen extends Screen {
     private int scroll;
     private int maxScroll;
     private int pageIndex;
+    private boolean draggingScrollbar;
+    private int scrollbarDragOffset;
     private Button previousPage;
     private Button nextPage;
     private String status = "Changes are staged until Apply is pressed.";
@@ -129,25 +132,53 @@ public final class TweaksConfigScreen extends Screen {
         }
         guiGraphics.disableScissor();
 
-        if (maxScroll > 0) {
-            int trackTop = LIST_TOP + 2;
-            int trackHeight = Math.max(20, listBottom - LIST_TOP - 4);
-            int thumbHeight = Math.max(16, trackHeight * trackHeight / contentHeight);
-            int thumbY = trackTop + (trackHeight - thumbHeight) * scroll / maxScroll;
-            guiGraphics.fill(right - 6, trackTop, right - 3, trackTop + trackHeight, 0xFF1A151B);
-            guiGraphics.fill(right - 6, thumbY, right - 3, thumbY + thumbHeight, 0xFFD1A267);
-        }
+        renderScrollbar(guiGraphics, right, listBottom, contentHeight);
         guiGraphics.drawCenteredString(font, Component.literal(status), width / 2, height - 42, statusColor);
         super.render(guiGraphics, mouseX, mouseY, partialTick);
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (maxScroll > 0) {
+        if (maxScroll > 0 && mouseY >= LIST_TOP && mouseY <= height - FOOTER_HEIGHT) {
             scroll = Math.max(0, Math.min(maxScroll, scroll - (int) Math.signum(delta) * ROW_HEIGHT * 3));
             repositionWidgets();
+            return true;
         }
-        return true;
+        return super.mouseScrolled(mouseX, mouseY, delta);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && maxScroll > 0 && isInsideScrollbar(mouseX, mouseY)) {
+            int thumbY = scrollbarThumbY();
+            int thumbHeight = scrollbarThumbHeight();
+            if (mouseY >= thumbY && mouseY <= thumbY + thumbHeight) {
+                draggingScrollbar = true;
+                scrollbarDragOffset = (int) mouseY - thumbY;
+            } else {
+                setScrollFromMouse((int) mouseY - thumbHeight / 2);
+            }
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (draggingScrollbar && button == 0) {
+            setScrollFromMouse((int) mouseY - scrollbarDragOffset);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (draggingScrollbar && button == 0) {
+            draggingScrollbar = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
     }
 
     @Override
@@ -229,6 +260,52 @@ public final class TweaksConfigScreen extends Screen {
         if (nextPage != null) {
             nextPage.active = pageIndex + 1 < pages.size();
         }
+    }
+
+    private void renderScrollbar(GuiGraphics guiGraphics, int right, int listBottom, int contentHeight) {
+        if (maxScroll <= 0) {
+            return;
+        }
+        int trackTop = LIST_TOP + 2;
+        int trackHeight = Math.max(20, listBottom - LIST_TOP - 4);
+        int thumbHeight = Math.max(16, trackHeight * trackHeight / contentHeight);
+        int thumbY = trackTop + (trackHeight - thumbHeight) * scroll / maxScroll;
+        guiGraphics.fill(right - 6, trackTop, right - 3, trackTop + trackHeight, 0xFF1A151B);
+        guiGraphics.fill(right - 6, thumbY, right - 3, thumbY + thumbHeight,
+            draggingScrollbar ? 0xFFFFD58C : 0xFFD1A267);
+    }
+
+    private boolean isInsideScrollbar(double mouseX, double mouseY) {
+        int right = panelRight();
+        int trackTop = LIST_TOP + 2;
+        int trackBottom = height - FOOTER_HEIGHT - 2;
+        return mouseX >= right - SCROLLBAR_HIT_WIDTH && mouseX <= right
+            && mouseY >= trackTop && mouseY <= trackBottom;
+    }
+
+    private int scrollbarThumbHeight() {
+        int trackHeight = Math.max(20, height - FOOTER_HEIGHT - LIST_TOP - 4);
+        return Math.max(16, trackHeight * trackHeight / Math.max(1, currentContentHeight()));
+    }
+
+    private int scrollbarThumbY() {
+        int trackTop = LIST_TOP + 2;
+        int trackHeight = Math.max(20, height - FOOTER_HEIGHT - LIST_TOP - 4);
+        return trackTop + (trackHeight - scrollbarThumbHeight()) * scroll / Math.max(1, maxScroll);
+    }
+
+    private void setScrollFromMouse(int thumbY) {
+        int trackTop = LIST_TOP + 2;
+        int trackHeight = Math.max(20, height - FOOTER_HEIGHT - LIST_TOP - 4);
+        int thumbHeight = scrollbarThumbHeight();
+        int travel = Math.max(1, trackHeight - thumbHeight);
+        scroll = Math.max(0, Math.min(maxScroll,
+            (thumbY - trackTop) * maxScroll / travel));
+        repositionWidgets();
+    }
+
+    private int currentContentHeight() {
+        return Math.max(1, items.size() * ROW_HEIGHT);
     }
 
     private void toggle(ValueRow row) {

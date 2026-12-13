@@ -84,9 +84,17 @@ public final class BloodLanceEntity extends Projectile {
                                           Vec3 velocity, float damage) {
         BloodLanceEntity lance = new BloodLanceEntity(ModEntities.BLOOD_LANCE.get(), level);
         lance.setOwner(owner);
-        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(lance, owner);
         lance.setPos(position.x, position.y, position.z);
         lance.setDamage(damage);
+        /*
+         * The gravity capability is not reliably attached until the entity is
+         * registered with the level. Lock the lance to the owner's current
+         * basis before writing its launch velocity so the provider cannot
+         * reinterpret or discard that velocity on the first tick.
+         */
+        level.addFreshEntity(lance);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .inheritFixedGravity(lance, owner);
         lance.setVelocity(velocity);
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.EXPLOSION, position.x, position.y, position.z,
@@ -145,12 +153,16 @@ public final class BloodLanceEntity extends Projectile {
         entityData.set(DATA_ORBIT_ANGLE, 0.0F);
         entityData.set(DATA_ORBITING, true);
         setWorldVelocity(normalizedAxis.cross(radial).scale(radius * angularSpeed));
+        hasImpulse = true;
+        hurtMarked = true;
     }
 
     public void setVelocity(Vec3 velocity) {
         Vec3 fasterVelocity = velocity.scale(SPEED_MULTIPLIER);
         setWorldVelocity(fasterVelocity);
         alignToVelocity(fasterVelocity);
+        hasImpulse = true;
+        hurtMarked = true;
     }
 
     private void setWorldVelocity(Vec3 velocity) {

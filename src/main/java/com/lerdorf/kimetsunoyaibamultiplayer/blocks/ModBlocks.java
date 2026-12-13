@@ -191,7 +191,7 @@ public class ModBlocks {
             .noOcclusion()));
 
     public static final RegistryObject<Block> RED_LANTERN = registerBlock("red_lantern",
-        () -> new HangingLampBlock(BlockBehaviour.Properties.copy(Blocks.LANTERN)
+        () -> new RedLanternBlock(BlockBehaviour.Properties.copy(Blocks.LANTERN)
             .mapColor(MapColor.COLOR_RED)
             .sound(SoundType.LANTERN)
             .strength(0.3f)

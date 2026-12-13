@@ -1,3 +1,8 @@
+1.6.5711
+- Fixed the glitch with some Biokineses forms not working in sideways gravity
+- Fixed the glitch with Sudden Throwing Strike not working in sideways gravity
+- Added separate spawn eggs for Zenitsu and Inosuke from different seasons
+
 1.6.5710
 - Upgraded the sounds for Enhanced Thunder Breathing
 - Upgraded the sounds for the spider family BDAs (Rui's Filukineses, Daughter's Silk Manipulation, and Mother's Spider Puppetry)
@@ -13,6 +18,8 @@
 - Added Tamayo's blood demon art
 - Fixed the glitch where huge and gargantuan training gourds don't render when placed as blocks
 - Fixed using abilities in different gravities (for thunder breathing, beast breathing, and mist breathing)
+- Added Inosuke and Zenitsu entity
+- Fixed some more glitches with the `/transform` command
 
 1.6.5709
 - Upgraded Beast Breathing 9th Fang Extended Bendy Slash

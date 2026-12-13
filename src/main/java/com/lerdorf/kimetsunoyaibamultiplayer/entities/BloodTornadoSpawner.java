@@ -27,10 +27,10 @@ public final class BloodTornadoSpawner {
         if (tornado == null) {
             return null;
         }
-        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(
-            tornado, owner);
         tornado.initializeExplosive(position, direction, owner, lifetime);
         level.addFreshEntity(tornado);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .inheritFixedGravity(tornado, owner);
         if (owner != null) {
             Biokineses.playBiokinesesSound(level, owner.position(),
                 "entity.warden.sonic_boom", 1.0F, 0.7F);
@@ -46,14 +46,14 @@ public final class BloodTornadoSpawner {
         if (tornado == null) {
             return null;
         }
-        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritVisual(
-            tornado, owner);
         if (noGravity) {
             tornado.initializeNoGravity(position, direction, owner, lifetime);
         } else {
             tornado.initialize(position, direction, owner, lifetime);
         }
         level.addFreshEntity(tornado);
+        com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame
+            .inheritFixedGravity(tornado, owner);
         if (owner != null) {
             Biokineses.playBiokinesesSound(level, owner.position(),
                 "entity.warden.sonic_boom", 1.0F, 0.75F);

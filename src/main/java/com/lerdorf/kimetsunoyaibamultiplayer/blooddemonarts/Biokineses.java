@@ -897,7 +897,6 @@ public final class Biokineses {
             Vec3 direction = horizontalDirection(forward, up, centered * angleSpacing);
             BloodLanceEntity lance = BloodLanceEntity.create(level, owner, position,
                 direction.scale(1.4D), damage);
-            level.addFreshEntity(lance);
         }
     }
 
@@ -920,7 +919,6 @@ public final class Biokineses {
             if (orbit) {
                 lance.initializeOrbit(center, up, orbitRadius, 0.16D);
             }
-            level.addFreshEntity(lance);
         }
     }
 
@@ -2939,7 +2937,6 @@ public final class Biokineses {
             Vec3 direction = horizontalDirection(forward, up, offset + index * Math.PI * 0.5D);
             BloodLanceEntity lance = BloodLanceEntity.create(level, owner, center,
                 direction.scale(1.4D), ABHORRENT_DAMAGE);
-            level.addFreshEntity(lance);
         }
     }
 

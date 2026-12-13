@@ -172,6 +172,15 @@ public class AnimatedMeleeAttackGoal extends MeleeAttackGoal {
 
     @Override
     protected int getAttackInterval() {
+        // Inosuke's two blades are one alternating attack sequence, not two
+        // separate cooldown divisions. Keep the regular swing cadence at the
+        // requested seven ticks.
+        if (entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.InosukeEntity) {
+            return 7;
+        }
+        if (entity instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.ZenitsuEntity) {
+            return 9;
+        }
         int base = Math.max(1, super.getAttackInterval()
             / Math.max(1, entity.getMeleeAttackSpeedMultiplier()));
         if (DualWieldHelper.isDualWielding(entity)) {

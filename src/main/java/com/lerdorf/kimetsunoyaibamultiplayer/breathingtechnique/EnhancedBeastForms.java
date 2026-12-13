@@ -483,14 +483,19 @@ public class EnhancedBeastForms {
         projectile.setPos(launchPosition.x, launchPosition.y, launchPosition.z);
         projectile.setSwordStack(thrownStack);
         projectile.setDualWield(dualWield);
+        /*
+         * Add the entity before initializing its gravity. The external gravity
+         * provider does not reliably expose a newly-created entity's capability
+         * until it has been added to the level.
+         */
+        level.addFreshEntity(projectile);
         com.lerdorf.kimetsunoyaibamultiplayer.gravity.api.CombatGravityFrame.inheritFixedGravity(
             projectile, owner);
         // Keep the launch direction in world space until it is converted into
         // the projectile's already-inherited gravity frame.
-        Vec3 localDirection = GravityDirectionHelper.worldToLocal(owner, direction);
+        Vec3 localDirection = GravityDirectionHelper.worldToLocal(projectile, direction);
         projectile.shoot(localDirection.x, localDirection.y, localDirection.z, 1.7F, 0.0F);
         projectile.initializeRotationAxis(direction, owner);
-        level.addFreshEntity(projectile);
         // shoot() writes the direction directly as delta movement. Reapply the
         // intended world velocity through the gravity API so it is converted to
         // the projectile's newly inherited local basis instead of being canceled
