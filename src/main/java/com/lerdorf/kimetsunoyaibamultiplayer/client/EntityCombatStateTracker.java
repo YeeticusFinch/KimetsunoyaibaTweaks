@@ -59,6 +59,7 @@ public class EntityCombatStateTracker {
      */
     public static boolean isInCombat(LivingEntity entity) {
         if (entity == null) return false;
+        if (isExternalInosukeEntity(entity)) return true;
 
         boolean activelyFighting = false;
         int currentTick = entity.tickCount;
@@ -187,6 +188,7 @@ public class EntityCombatStateTracker {
      */
     public static void updateCombatState(LivingEntity entity) {
         if (entity == null) return;
+        if (isExternalInosukeEntity(entity)) return;
 
         // Do not start a normal sheath animation for crying.  That animation
         // would overwrite the synced "cry" animation and keep the sword in
@@ -274,11 +276,14 @@ public class EntityCombatStateTracker {
 
             // A Gecko entity has one animation controller. Use one combined
             // animation for Inosuke instead of letting the offhand call replace
-            // the mainhand call immediately afterward.
+            // the mainhand call immediately afterward. This only applies to
+            // this mod's Inosuke entity; the base mod has a different class
+            // with the same logical entity name.
             SwordDisplayConfig.SwordDisplayPosition offhandPosition =
                 getInosukeOffhandPosition(entity, position);
-            if (offhandPosition != null && offhandPosition == position) {
-                ((InosukeEntity) entity).playGeckoAnimation(
+            if (offhandPosition != null && offhandPosition == position
+                && entity instanceof InosukeEntity inosuke) {
+                inosuke.playGeckoAnimation(
                     position == SwordDisplayConfig.SwordDisplayPosition.BACK
                         ? "draw_back_dual" : "draw_hip_dual", 5);
             } else {
@@ -295,8 +300,9 @@ public class EntityCombatStateTracker {
             // SHEATH ANIMATION: Trigger when entity exits combat
             SwordDisplayConfig.SwordDisplayPosition offhandPosition =
                 getInosukeOffhandPosition(entity, position);
-            if (offhandPosition != null && offhandPosition == position) {
-                ((InosukeEntity) entity).playGeckoAnimation(
+            if (offhandPosition != null && offhandPosition == position
+                && entity instanceof InosukeEntity inosuke) {
+                inosuke.playGeckoAnimation(
                     position == SwordDisplayConfig.SwordDisplayPosition.BACK
                         ? "sheath_back_dual" : "sheath_hip_dual", 10);
             } else {
@@ -329,8 +335,15 @@ public class EntityCombatStateTracker {
     }
 
     private static boolean isInosukeEntity(LivingEntity entity) {
-        return entity instanceof InosukeEntity
-            || entity instanceof net.mcreator.kimetsunoyaiba.entity.InosukeEntity;
+        return entity instanceof InosukeEntity;
+    }
+
+    /**
+     * The base Kimetsunoyaiba mod has its own Inosuke animation and equipment
+     * handling. Do not let this mod's sword-display mixins alter it.
+     */
+    public static boolean isExternalInosukeEntity(LivingEntity entity) {
+        return entity instanceof net.mcreator.kimetsunoyaiba.entity.InosukeEntity;
     }
 
     /**

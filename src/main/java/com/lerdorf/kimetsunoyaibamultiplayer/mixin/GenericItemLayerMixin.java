@@ -31,6 +31,9 @@ public abstract class GenericItemLayerMixin {
         if (!SwordDisplayConfig.enabled) {
             return;
         }
+        if (EntityCombatStateTracker.isExternalInosukeEntity(entity)) {
+            return;
+        }
 
         String boneName = bone.getName();
         boolean mainHandBone = MAIN_HAND_BONE.equals(boneName)

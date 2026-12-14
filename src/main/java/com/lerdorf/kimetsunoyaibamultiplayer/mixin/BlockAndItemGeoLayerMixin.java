@@ -58,6 +58,9 @@ public class BlockAndItemGeoLayerMixin {
         if (!(animatable instanceof LivingEntity entity)) {
             return;
         }
+        if (EntityCombatStateTracker.isExternalInosukeEntity(entity)) {
+            return;
+        }
 
         // Get the item that would be rendered
         ItemStack stack = cir.getReturnValue();

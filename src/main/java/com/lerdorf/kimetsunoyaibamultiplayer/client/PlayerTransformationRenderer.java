@@ -221,7 +221,7 @@ public final class PlayerTransformationRenderer {
                         appearance, state.skinIndex(), slim);
                     FIRST_PERSON_MODELS.put(key, model);
                 }
-                scale = appearance.scale();
+                scale = appearance.scaleForSkin(state.skinIndex());
             } else {
                 net.minecraft.client.renderer.entity.EntityRenderer<?> entityRenderer =
                     net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher()
@@ -281,7 +281,8 @@ public final class PlayerTransformationRenderer {
         }
         TransformationAppearance appearance =
             TransformationAppearanceRegistry.get(state.appearanceId());
-        return appearance == null ? 1.0F : appearance.scale();
+        return appearance == null
+            ? 1.0F : appearance.scaleForSkin(state.skinIndex());
     }
 
     /**

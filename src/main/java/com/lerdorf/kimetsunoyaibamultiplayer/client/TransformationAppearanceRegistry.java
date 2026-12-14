@@ -41,6 +41,8 @@ public final class TransformationAppearanceRegistry {
         String own = KimetsunoyaibaMultiplayer.MODID;
         register("kanroji", "geo/biped_kanroji.geo.json", 0.95F,
             "textures/entity/kanroji.png", "textures/entity/oni_kanroji.png");
+        register("muichiro", "geo/biped.geo.json", 0.8F,
+            "textures/entity/tokito.png");
         register("daughter", "geo/biped_female_2.geo.json", 0.85F,
             "textures/entity/daughter.png", "textures/entity/ryoko.png");
         register("demon_slayer", "geo/biped.geo.json", 1.0F,
@@ -65,8 +67,15 @@ public final class TransformationAppearanceRegistry {
             "textures/entity/mother.png");
         register("rui_father", "geo/rui_father.geo.json", 1.30F,
             "textures/entity/rui_father.png", "textures/entity/rui_father_molted.png");
-        register("nezuko", "geo/nezuko.geo.json", 0.85F,
-            "textures/entity/nezuko.png");
+        registerNezuko();
+        register("tamayo", "geo/biped_tamayo.geo.json", 1.0F,
+            "textures/entity/tamayo.png");
+        register("yushiro", "geo/biped_yushiro.json", 1.0F,
+            "textures/entity/yushiro.png");
+        register("zenitsu", "kimetsunoyaiba:geo/biped.geo.json", 1.0F,
+            "kimetsunoyaiba:textures/entities/zenitsu2.png");
+        register("inosuke", "geo/biped_inosuke.geo.json", 1.0F,
+            "textures/entity/inosuke.png");
 
         // The named demon variants share the native biped mesh and differ only
         // by skin in the source entity renderers.
@@ -151,5 +160,29 @@ public final class TransformationAppearanceRegistry {
         ResourceLocation texture = ResourceLocation.fromNamespaceAndPath(
             "kimetsunoyaiba", "textures/entities/" + textureName + ".png");
         register(new TransformationAppearance(id, model, List.of(texture), 1.0F));
+    }
+
+    private static void registerNezuko() {
+        String namespace = KimetsunoyaibaMultiplayer.MODID;
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(namespace, "nezuko");
+        ResourceLocation normalModel = ResourceLocation.fromNamespaceAndPath(
+            namespace, "geo/nezuko.geo.json");
+        ResourceLocation smallModel = ResourceLocation.fromNamespaceAndPath(
+            namespace, "geo/nezuko_small.geo.json");
+        ResourceLocation awakenedModel = ResourceLocation.fromNamespaceAndPath(
+            namespace, "geo/nezuko_awakened.geo.json");
+
+        register(new TransformationAppearance(
+            id,
+            normalModel,
+            List.of(
+                ResourceLocation.fromNamespaceAndPath(namespace, "textures/entity/nezuko.png"),
+                ResourceLocation.fromNamespaceAndPath(namespace, "textures/entity/nezuko_small.png"),
+                ResourceLocation.fromNamespaceAndPath(namespace, "textures/entity/nezuko_awakened.png")
+            ),
+            0.85F,
+            Map.of(1, smallModel, 2, awakenedModel),
+            Map.of(1, 0.50F, 2, 1.0F)
+        ));
     }
 }

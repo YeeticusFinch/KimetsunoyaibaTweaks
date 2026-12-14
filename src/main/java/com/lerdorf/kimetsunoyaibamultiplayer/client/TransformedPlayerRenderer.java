@@ -54,8 +54,10 @@ public final class TransformedPlayerRenderer
             this.scaleWidth = 1.0F;
             this.scaleHeight = 1.0F;
         } else if (appearance != null) {
-            this.scaleWidth = appearance.scale();
-            this.scaleHeight = appearance.scale();
+            float scale = appearance.scaleForSkin(
+                PlayerTransformationRenderer.getSkinIndex(player));
+            this.scaleWidth = scale;
+            this.scaleHeight = scale;
         } else {
             this.scaleWidth = 1.0F;
             this.scaleHeight = 1.0F;

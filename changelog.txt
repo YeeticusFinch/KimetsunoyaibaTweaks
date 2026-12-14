@@ -2,6 +2,7 @@
 - Fixed the glitch with some Biokineses forms not working in sideways gravity
 - Fixed the glitch with Sudden Throwing Strike not working in sideways gravity
 - Added separate spawn eggs for Zenitsu and Inosuke from different seasons
+- Fixed the Inosuke entity crash
 
 1.6.5710
 - Upgraded the sounds for Enhanced Thunder Breathing

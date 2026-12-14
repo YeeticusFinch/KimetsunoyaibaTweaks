@@ -35,6 +35,7 @@ public final class TransformCommand {
 
     private static final List<String> TRANSFORMATIONS = List.of(
         "kimetsunoyaibamultiplayer:kanroji",
+        "kimetsunoyaibamultiplayer:muichiro",
         "kimetsunoyaibamultiplayer:daughter",
         "kimetsunoyaibamultiplayer:demon_ari",
         "kimetsunoyaibamultiplayer:demon_efe",
@@ -58,6 +59,10 @@ public final class TransformCommand {
         "kimetsunoyaibamultiplayer:mother",
         "kimetsunoyaibamultiplayer:rui_father",
         "kimetsunoyaibamultiplayer:nezuko",
+        "kimetsunoyaibamultiplayer:tamayo",
+        "kimetsunoyaibamultiplayer:yushiro",
+        "kimetsunoyaibamultiplayer:zenitsu",
+        "kimetsunoyaibamultiplayer:inosuke",
         "inosuke",
         "kimetsunoyaiba:inosuke",
         "kimetsunoyaiba:muzan",
@@ -178,6 +183,7 @@ public final class TransformCommand {
             case "demon_slayer" -> 6;
             case "demon_slayer_female" -> 9;
             case "daughter", "kanroji", "kanae", "kanawo", "rui_father" -> 2;
+            case "nezuko" -> 3;
             default -> 1;
         };
     }
