@@ -1,12 +1,18 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.mixin;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.client.PlayerTransformationRenderer;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.LevelReader;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Player renderers are stored in EntityRenderDispatcher.playerRenderers
@@ -24,9 +30,19 @@ public abstract class PlayerTransformationGeoRendererMixin {
         )
     )
     private EntityRenderer<?> kimetsunoyaibamultiplayer$getTransformationRenderer(
-        EntityRenderDispatcher dispatcher, Entity entity) {
+         EntityRenderDispatcher dispatcher, Entity entity) {
         EntityRenderer<?> renderer =
             PlayerTransformationRenderer.getGeoRenderer(entity);
         return renderer != null ? renderer : dispatcher.getRenderer(entity);
+    }
+
+    @Inject(method = "renderShadow", at = @At("HEAD"), cancellable = true)
+    private static void kimetsunoyaibamultiplayer$hideEmergencyShadow(
+        PoseStack poseStack, MultiBufferSource buffers, Entity entity, float opacity,
+        float partialTick, LevelReader level, float radius, CallbackInfo callbackInfo) {
+        if (entity instanceof AbstractClientPlayer player
+            && PlayerTransformationRenderer.isBiokinesesEmergency(player)) {
+            callbackInfo.cancel();
+        }
     }
 }

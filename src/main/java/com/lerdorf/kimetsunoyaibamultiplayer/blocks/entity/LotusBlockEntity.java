@@ -10,7 +10,11 @@ import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache
 import software.bernie.geckolib.core.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 public class LotusBlockEntity extends BlockEntity implements GeoBlockEntity {
+    private static final Set<LotusBlockEntity> INSTANCES = ConcurrentHashMap.newKeySet();
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private boolean hasLilypad;
 
@@ -20,6 +24,22 @@ public class LotusBlockEntity extends BlockEntity implements GeoBlockEntity {
 
     public static LotusBlockEntity create(BlockPos pos, BlockState state) {
         return new LotusBlockEntity(pos, state);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        INSTANCES.add(this);
+    }
+
+    @Override
+    public void setRemoved() {
+        INSTANCES.remove(this);
+        super.setRemoved();
+    }
+
+    public static Set<LotusBlockEntity> getInstances() {
+        return INSTANCES;
     }
 
     public boolean hasLilypad() {

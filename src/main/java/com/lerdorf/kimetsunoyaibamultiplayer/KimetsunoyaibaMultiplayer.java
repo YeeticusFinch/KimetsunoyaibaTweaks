@@ -139,6 +139,7 @@ public class KimetsunoyaibaMultiplayer
         com.lerdorf.kimetsunoyaibamultiplayer.worldgen.ModPlacementModifiers.register(modEventBus);
         com.lerdorf.kimetsunoyaibamultiplayer.worldgen.large.LargeTiledWorldgen.register(modEventBus);
         com.lerdorf.kimetsunoyaibamultiplayer.worldgen.ModPoolElements.POOL_ELEMENTS.register(modEventBus);
+        com.lerdorf.kimetsunoyaibamultiplayer.worldgen.ModStructureProcessors.PROCESSORS.register(modEventBus);
         Log.alwaysWarn("[INIT] Registered placement modifiers");
 
         // Register particles
@@ -907,6 +908,7 @@ public class KimetsunoyaibaMultiplayer
          com.lerdorf.kimetsunoyaibamultiplayer.commands.AddSkillPointCommand.register(event.getDispatcher());
          com.lerdorf.kimetsunoyaibamultiplayer.commands.LocateMountNatagumoPeakCommand.register(event.getDispatcher());
          com.lerdorf.kimetsunoyaibamultiplayer.commands.LocateHeadquartersCommand.register(event.getDispatcher());
+         com.lerdorf.kimetsunoyaibamultiplayer.commands.LocateButterflyMansionCommand.register(event.getDispatcher());
          com.lerdorf.kimetsunoyaibamultiplayer.commands.NatagumoRegionCommand.register(event.getDispatcher());
          com.lerdorf.kimetsunoyaibamultiplayer.commands.QuestCommand.register(event.getDispatcher());
         com.lerdorf.kimetsunoyaibamultiplayer.commands.DebugPlayerDimensionsCommand.register(event.getDispatcher());

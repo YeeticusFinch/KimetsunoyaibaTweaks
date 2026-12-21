@@ -1,0 +1,8 @@
+{
+  "parent": "kimetsunoyaibamultiplayer:block/dark_bamboo_fence_post",
+  "textures": {
+    "0": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fence",
+    "particle": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fence"
+  },
+  "render_type": "cutout"
+}

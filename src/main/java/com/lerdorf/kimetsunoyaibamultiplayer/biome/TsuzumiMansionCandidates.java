@@ -18,7 +18,7 @@ import java.util.Optional;
 /** Selects one deterministic Tsuzumi Mansion candidate on each world ring. */
 public final class TsuzumiMansionCandidates {
     private static final double RING_SELECTION_BAND = 0.40D;
-    private static final int OCEAN_SAMPLE_RADIUS = 96;
+    private static final int OCEAN_SAMPLE_RADIUS = 48;
     private static final int OCEAN_SAMPLE_STEP = 48;
     private static final Cache<Key, Optional<ChunkPos>> CACHE = CacheBuilder.newBuilder()
         .maximumSize(256)

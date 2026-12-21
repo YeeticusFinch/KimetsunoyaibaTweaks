@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "kimetsunoyaibamultiplayer:wisteria_planks"
+    "kimetsunoyaibamultiplayer:wisteria_planks",
+    "kimetsunoyaibamultiplayer:asakusa_planks",
+    "kimetsunoyaibamultiplayer:pale_oak_planks"
   ]
 }

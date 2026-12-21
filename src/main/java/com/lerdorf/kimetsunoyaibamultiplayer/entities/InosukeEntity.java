@@ -26,6 +26,12 @@ import javax.annotation.Nullable;
 public class InosukeEntity extends BreathingSlayerEntity {
     private static final BreathingTechnique BEAST_BREATHING =
         EnhancedBeastForms.createBeastBreathing();
+    private static final ResourceLocation DEMONIZED_TEXTURE =
+        ResourceLocation.fromNamespaceAndPath(
+            "kimetsunoyaibamultiplayer", "textures/entity/oni_inosuke.png");
+    private static final ResourceLocation DEMONIZED_EYES_TEXTURE =
+        ResourceLocation.fromNamespaceAndPath(
+            "kimetsunoyaibamultiplayer", "textures/entity/oni_inosuke_eyes.png");
 
     public InosukeEntity(EntityType<? extends BreathingSlayerEntity> entityType, Level level) {
         super(entityType, level);
@@ -33,6 +39,16 @@ public class InosukeEntity extends BreathingSlayerEntity {
         if (!level.isClientSide) {
             this.setItemSlot(EquipmentSlot.OFFHAND, getEquippedSword());
         }
+    }
+
+    @Override
+    public ResourceLocation getDemonizedTextureOverride() {
+        return DEMONIZED_TEXTURE;
+    }
+
+    @Override
+    public ResourceLocation getDemonizedEyesTextureOverride() {
+        return DEMONIZED_EYES_TEXTURE;
     }
 
     @Override

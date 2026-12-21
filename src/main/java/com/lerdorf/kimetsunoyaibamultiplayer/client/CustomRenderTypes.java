@@ -139,6 +139,36 @@ public class CustomRenderTypes extends RenderType {
                             true,
                             true,
                             renderState);
+     }
+
+    /**
+     * Emissive translucent geometry that is not hidden by water's depth buffer.
+     * Used for block entities that are intentionally rendered on top of water.
+     */
+    public static RenderType geoEntityTranslucentEmissiveNoDepth(ResourceLocation texture) {
+        CompositeState renderState = CompositeState.builder()
+                .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
+                .setTextureState(new TextureStateShard(texture, false, false))
+                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                .setLightmapState(LIGHTMAP)
+                .setOverlayState(OVERLAY)
+                .setCullState(NO_CULL)
+                .setDepthTestState(NO_DEPTH_TEST)
+                // The lotus is rendered after water, so it must bypass the
+                // existing depth test, but it still needs to write its own
+                // depth so the lilypad layer cannot draw over it afterward.
+                .setWriteMaskState(COLOR_DEPTH_WRITE)
+                .setOutputState(TRANSLUCENT_TARGET)
+                .createCompositeState(true);
+
+        return create(
+                "geo_entity_translucent_emissive_no_depth",
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                256,
+                true,
+                true,
+                renderState);
     }
     
     public static RenderType geoEntityTranslucentFullbright(ResourceLocation texture) {

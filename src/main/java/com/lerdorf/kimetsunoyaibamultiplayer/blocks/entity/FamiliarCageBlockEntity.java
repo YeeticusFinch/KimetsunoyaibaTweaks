@@ -27,6 +27,15 @@ public class FamiliarCageBlockEntity extends BlockEntity {
         return familiarTag != null;
     }
 
+    public boolean isOwnedBy(Player player) {
+        if (player == null || familiarTag == null || level == null) {
+            return false;
+        }
+        Entity entity = EntityType.create(familiarTag.copy(), level).orElse(null);
+        return entity instanceof net.minecraft.world.entity.TamableAnimal tamable
+            && player.getUUID().equals(tamable.getOwnerUUID());
+    }
+
     @Nullable
     public CompoundTag getFamiliarTag() {
         return familiarTag == null ? null : familiarTag.copy();

@@ -2,6 +2,17 @@
   "replace": false,
   "values": [
     "kimetsunoyaibamultiplayer:wisteria_stairs",
-    "kimetsunoyaibamultiplayer:spruce_sideways_stairs"
+    "kimetsunoyaibamultiplayer:spruce_sideways_stairs",
+    "kimetsunoyaibamultiplayer:asakusa_shingles_stairs",
+    "kimetsunoyaibamultiplayer:asakusa_shingles_sideways_stairs",
+    "kimetsunoyaibamultiplayer:black_shingles_stairs",
+    "kimetsunoyaibamultiplayer:black_shingles_sideways_stairs",
+    "kimetsunoyaibamultiplayer:purple_shingles_stairs",
+    "kimetsunoyaibamultiplayer:purple_shingles_sideways_stairs",
+    "kimetsunoyaibamultiplayer:red_shingles_stairs",
+    "kimetsunoyaibamultiplayer:red_shingles_sideways_stairs",
+    "kimetsunoyaibamultiplayer:asakusa_stairs",
+    "kimetsunoyaibamultiplayer:pale_oak_stairs",
+    "kimetsunoyaibamultiplayer:pale_oak_sideways_stairs"
   ]
 }

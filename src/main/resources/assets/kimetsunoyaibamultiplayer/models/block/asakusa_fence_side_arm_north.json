@@ -1,0 +1,6 @@
+{
+  "parent": "kimetsunoyaibamultiplayer:block/fence_side_arm_north",
+  "textures": {
+    "texture": "kimetsunoyaibamultiplayer:block/asakusa_planks"
+  }
+}

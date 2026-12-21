@@ -24,10 +24,11 @@ public class CrowQuestMarkerHandler {
     // Store quest markers for each player
     private static final Map<UUID, QuestMarker> activeQuests = new HashMap<>();
 
-    // Pattern to match crow quest messages like "Mt Sagiri is at 12 64 57" or "Mt Sagiri is at 12 ~ 57"
+    // Pattern to match crow quest messages like "Mt Sagiri at 12 64 57" or "Mt Sagiri at 12 ~ 57".
+    // The optional "is" also keeps older messages compatible.
     // The tilde means the height is unknown and should be resolved on the client.
     private static final Pattern QUEST_PATTERN = Pattern.compile(
-        "(.+?)\\s+is at\\s+(-?\\d+)\\s+(?:(-?\\d+)\\s+(-?\\d+)|~\\s+(-?\\d+))(?!\\s*~)",
+        "(.+?)\\s+(?:is\\s+)?at\\s+(-?\\d+)\\s+(?:(-?\\d+)\\s+(-?\\d+)|~\\s+(-?\\d+))(?!\\s*~)",
         Pattern.CASE_INSENSITIVE
     );
 

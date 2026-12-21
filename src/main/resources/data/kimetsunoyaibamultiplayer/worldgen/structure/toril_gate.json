@@ -5,6 +5,7 @@
   "spawn_overrides": {},
   "start_pool": "kimetsunoyaibamultiplayer:toril_gate",
   "size": 1,
+  "terrain_adaptation": "beard_box",
   "start_height": {
     "absolute": 0
   },

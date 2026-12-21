@@ -226,8 +226,9 @@ public class StructureSpawnHandler {
             return applyHouseARules(entity);
         }
 
-        // House Kocho: Kakushi should spawn
-        if (structurePath.equals("house_kocho")) {
+        // Butterfly Mansion: Kakushi should spawn
+        if (structurePath.equals("house_kocho")
+                || structurePath.equals("butterfly_mansion")) {
             return applyHouseKochoRules(entity);
         }
 

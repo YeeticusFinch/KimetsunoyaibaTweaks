@@ -4,6 +4,7 @@
   "package": "com.lerdorf.kimetsunoyaibamultiplayer.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "kimetsunoyaibamultiplayer.refmap.json",
+  "plugin": "com.lerdorf.kimetsunoyaibamultiplayer.mixin.KimetsunoyaibaMixinConfigPlugin",
   "mixins": [
     "GrindstoneAlchemyInputMixin",
     "HurtByTargetGoalMixin",
@@ -62,6 +63,7 @@
     "StartupAnimationLoadingOverlayMixin",
     "McaZombieVillagerRendererMixin",
     "BallOfGenocideCameraMixin",
+    "RealisticDeathRagdollManagerMixin",
     "client.CreativeInventoryMixin"
   ],
   "injectors": {

@@ -62,6 +62,8 @@ public class CivilianStructureRegistry {
         registerStructure("house_kocho", StructureSize.SMALL, "kimetsunoyaiba");
         registerStructure("house_rengoku", StructureSize.SMALL, "kimetsunoyaiba");
         registerStructure("wisteria_house", StructureSize.SMALL, "kimetsunoyaibamultiplayer");
+        registerStructure("headquarters", StructureSize.LARGE, "kimetsunoyaibamultiplayer");
+        registerStructure("butterfly_mansion", StructureSize.LARGE, "kimetsunoyaibamultiplayer");
         // Graveyards are also used as Swordsmith Village access points. Keep
         // them in this registry so structure-aware navigation can resolve the
         // structure and spawn its guide Kakushi when the player arrives.

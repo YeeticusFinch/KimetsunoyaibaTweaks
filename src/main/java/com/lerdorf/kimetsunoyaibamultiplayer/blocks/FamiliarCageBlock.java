@@ -45,7 +45,7 @@ public class FamiliarCageBlock extends BaseEntityBlock {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        if (cage.isOccupied()) {
+        if (cage.isOccupied() && cage.isOwnedBy(player)) {
             Entity familiar = cage.release(level);
             if (familiar != null) {
                 BlockPos safe = FamiliarEntityHelper.findNearestSafeTeleportPosition(level, pos);

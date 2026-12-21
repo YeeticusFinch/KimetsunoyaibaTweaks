@@ -1,0 +1,7 @@
+{
+  "parent": "kimetsunoyaibamultiplayer:block/sideways_stair_right_bottom_outer",
+  "textures": {
+    "0": "kimetsunoyaibamultiplayer:block/pale_oak_planks",
+    "particle": "kimetsunoyaibamultiplayer:block/pale_oak_planks"
+  }
+}

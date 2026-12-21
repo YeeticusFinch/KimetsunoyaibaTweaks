@@ -136,6 +136,7 @@ public class NezukoEntity extends AbstractDemonEntity {
 
     @Override
     protected void registerGoals() {
+        super.registerGoals();
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new NezukoMeleeGoal(this, 1.2D));
         this.goalSelector.addGoal(2, new AvoidEntityGoal<>(this, LivingEntity.class, 12.0F, 1.30D, 1.55D,

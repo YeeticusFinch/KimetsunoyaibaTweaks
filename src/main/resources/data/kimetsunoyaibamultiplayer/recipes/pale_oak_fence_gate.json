@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "pattern": ["SPS", "SPS"],
+  "key": {
+    "S": {"item": "minecraft:stick"},
+    "P": {"item": "kimetsunoyaibamultiplayer:pale_oak_planks"}
+  },
+  "result": {
+    "item": "kimetsunoyaibamultiplayer:pale_oak_fence_gate",
+    "count": 1
+  }
+}

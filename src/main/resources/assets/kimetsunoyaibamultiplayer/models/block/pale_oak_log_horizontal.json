@@ -1,0 +1,7 @@
+{
+  "parent": "kimetsunoyaibamultiplayer:block/asakusa_log_horizontal",
+  "textures": {
+    "end": "kimetsunoyaibamultiplayer:block/pale_oak_log_top",
+    "side": "kimetsunoyaibamultiplayer:block/pale_oak_log"
+  }
+}

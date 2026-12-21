@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "#kimetsunoyaibamultiplayer:wisteria_logs"
+    "#kimetsunoyaibamultiplayer:wisteria_logs",
+    "#kimetsunoyaibamultiplayer:asakusa_logs",
+    "#kimetsunoyaibamultiplayer:pale_oak_logs"
   ]
 }

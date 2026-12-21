@@ -74,6 +74,7 @@ public final class PuppetryHandler {
     private static final String ATTACK_COOLDOWN_KEY = "KnYPuppetAttackCooldown";
     private static final String DAMAGE_PENALTY_COOLDOWN_KEY = "KnYPuppetDamagePenaltyCooldown";
     private static final String OWNER_LOOKUP_MISSING_TICKS_KEY = "KnYPuppetOwnerLookupMissingTicks";
+    public static final String UNOWNED_QUEST_PUPPET_KEY = "KnYNatagumoUnownedPuppet";
 
     private static final double MAX_ANCHOR_DISTANCE = 20.0D;
     private static final double MAX_ANCHOR_DISTANCE_SQR = MAX_ANCHOR_DISTANCE * MAX_ANCHOR_DISTANCE;
@@ -151,6 +152,7 @@ public final class PuppetryHandler {
         data.remove(ATTACK_COOLDOWN_KEY);
         data.remove(DAMAGE_PENALTY_COOLDOWN_KEY);
         data.remove(OWNER_LOOKUP_MISSING_TICKS_KEY);
+        data.remove(UNOWNED_QUEST_PUPPET_KEY);
         if (lineEffectActive) {
             syncLineAnchors(entity);
         } else {
@@ -215,6 +217,14 @@ public final class PuppetryHandler {
         // still end the effect once the owner is genuinely unavailable.
         LivingEntity owner = getPuppetOwner(entity);
         if (owner == null) {
+            if (data.getBoolean(UNOWNED_QUEST_PUPPET_KEY)) {
+                if (!data.getBoolean(MOB_PUPPETED_KEY)) {
+                    data.putBoolean(MOB_PUPPETED_KEY, true);
+                    applyHoverAndFreeze(entity);
+                }
+                tickUnownedQuestPuppet(entity);
+                return;
+            }
             int missingTicks = data.getInt(OWNER_LOOKUP_MISSING_TICKS_KEY) + 1;
             data.putInt(OWNER_LOOKUP_MISSING_TICKS_KEY, missingTicks);
             if (missingTicks <= OWNER_LOOKUP_GRACE_TICKS) {
@@ -234,6 +244,39 @@ public final class PuppetryHandler {
         enforceAnchorLeash(entity);
 
         tickPuppet(entity, owner);
+    }
+
+    private static void tickUnownedQuestPuppet(LivingEntity puppet) {
+        LivingEntity target = puppet.level().getEntitiesOfClass(LivingEntity.class,
+                new AABB(puppet.blockPosition()).inflate(64.0D),
+                candidate -> candidate.isAlive() && candidate != puppet
+                    && !candidate.hasEffect(ModEffects.PUPPETRY.get())
+                    && (candidate instanceof Player
+                        || EntityTagHelper.isDemonSlayer(candidate)
+                        || Damager.isDemonSlayer(candidate)))
+            .stream()
+            .min(Comparator.comparingDouble(candidate -> candidate.distanceToSqr(puppet)))
+            .orElse(null);
+        if (target == null) {
+            driftBackToAnchor(puppet);
+            return;
+        }
+        if (puppet instanceof Mob mob) {
+            mob.setTarget(target);
+            mob.getNavigation().stop();
+        }
+        faceTarget(puppet, target);
+        double distance = puppet.distanceToSqr(target);
+        if (distance > PUPPET_STOP_RANGE_SQR) {
+            movePuppetToward(puppet, target);
+        } else {
+            puppet.setDeltaMovement(Vec3.ZERO);
+        }
+        CompoundTag data = puppet.getPersistentData();
+        if (distance <= PUPPET_ATTACK_RANGE_SQR && data.getInt(ATTACK_COOLDOWN_KEY) <= 0) {
+            attackTarget(puppet, target);
+            data.putInt(ATTACK_COOLDOWN_KEY, PUPPET_ATTACK_INTERVAL_TICKS);
+        }
     }
 
     /** Hover: no gravity so puppets float instead of falling. */

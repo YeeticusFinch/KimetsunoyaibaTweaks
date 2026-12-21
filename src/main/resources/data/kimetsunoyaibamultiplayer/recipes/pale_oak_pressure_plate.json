@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "pattern": ["PP"],
+  "key": {
+    "P": {"item": "kimetsunoyaibamultiplayer:pale_oak_planks"}
+  },
+  "result": {
+    "item": "kimetsunoyaibamultiplayer:pale_oak_pressure_plate",
+    "count": 1
+  }
+}

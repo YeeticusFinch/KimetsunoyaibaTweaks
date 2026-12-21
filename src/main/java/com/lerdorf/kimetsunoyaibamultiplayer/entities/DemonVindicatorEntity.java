@@ -60,6 +60,7 @@ public class DemonVindicatorEntity extends AbstractDemonEntity {
 
     @Override
     protected void registerGoals() {
+        super.registerGoals();
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new DemonVindicatorMeleeGoal(this, 1.2D));
         this.goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 0.95D));

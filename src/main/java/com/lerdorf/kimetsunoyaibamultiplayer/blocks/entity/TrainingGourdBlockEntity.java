@@ -14,11 +14,12 @@ public class TrainingGourdBlockEntity extends BlockEntity {
 
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition).inflate(1.0D, 2.0D, 1.0D);
+        // The gargantuan model extends several blocks above its base.
+        return new AABB(worldPosition).inflate(1.0D, 3.0D, 1.0D);
     }
 
     public double getRenderYOffset() {
         return getBlockState().getBlock() instanceof TrainingGourdBlock gourd
-            && gourd.getGourdSize() == TrainingGourdSize.GARGANTUAN ? 0.94D : 0.25D;
+            && gourd.getGourdSize() == TrainingGourdSize.GARGANTUAN ? 1.0D : 0.25D;
     }
 }

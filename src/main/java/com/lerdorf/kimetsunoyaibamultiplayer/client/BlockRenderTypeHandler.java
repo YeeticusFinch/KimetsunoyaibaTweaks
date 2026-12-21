@@ -39,6 +39,9 @@ public class BlockRenderTypeHandler {
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.RED_LANTERN.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.BAMBOO_SIDEWAYS_FENCE.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.DARK_BAMBOO_SIDEWAYS_FENCE.get(), RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.ASAKUSA_BAMBOO_FENCE.get(), RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.ASAKUSA_BAMBOO_SIDEWAYS_FENCE.get(), RenderType.cutout());
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.ASAKUSA_BAMBOO_FUSUMA.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.RED_FASCIA.get(), RenderType.cutout());
             ItemBlockRenderTypes.setRenderLayer(ModBlocks.RED_FASCIA_FULL.get(), RenderType.cutout());
 

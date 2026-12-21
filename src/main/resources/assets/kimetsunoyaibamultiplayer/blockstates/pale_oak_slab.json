@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "type=bottom": {"model": "kimetsunoyaibamultiplayer:block/pale_oak_slab"},
+    "type=double": {"model": "kimetsunoyaibamultiplayer:block/pale_oak_planks"},
+    "type=top": {"model": "kimetsunoyaibamultiplayer:block/pale_oak_slab_top"}
+  }
+}

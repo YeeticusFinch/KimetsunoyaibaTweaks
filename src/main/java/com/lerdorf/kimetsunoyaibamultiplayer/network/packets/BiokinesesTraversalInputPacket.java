@@ -1,13 +1,14 @@
 package com.lerdorf.kimetsunoyaibamultiplayer.network.packets;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.BiokinesesArmController;
+import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.Biokineses;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/** Sends the local player's traversal controls while Biokineses is anchored. */
+/** Sends local movement controls for Biokineses traversal or emergency flight. */
 public final class BiokinesesTraversalInputPacket {
     private final float forwardInput;
     private final float strafeInput;
@@ -41,8 +42,13 @@ public final class BiokinesesTraversalInputPacket {
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
             if (player != null) {
-                BiokinesesArmController.setTraversalInput(player, forwardInput, strafeInput,
-                    jumping, descending);
+                if (Biokineses.isEmergencyFormActive(player)) {
+                    Biokineses.setEmergencyFlightInput(player, forwardInput, strafeInput,
+                        jumping, descending);
+                } else {
+                    BiokinesesArmController.setTraversalInput(player, forwardInput, strafeInput,
+                        jumping, descending);
+                }
             }
         });
         context.setPacketHandled(true);

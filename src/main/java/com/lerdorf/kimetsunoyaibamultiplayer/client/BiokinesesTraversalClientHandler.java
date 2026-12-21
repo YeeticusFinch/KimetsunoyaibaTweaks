@@ -11,7 +11,7 @@ import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Sends and consumes movement input while the Biokineses arms are traversing. */
+/** Sends movement input for Biokineses traversal and emergency flight. */
 @Mod.EventBusSubscriber(modid = KimetsunoyaibaMultiplayer.MODID, value = Dist.CLIENT)
 public final class BiokinesesTraversalClientHandler {
     private BiokinesesTraversalClientHandler() {
@@ -20,7 +20,11 @@ public final class BiokinesesTraversalClientHandler {
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {
         LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null || !BiokinesesArmController.isTraversalActive(player)) {
+        boolean emergency = player != null
+            && PlayerTransformationRenderer.isBiokinesesEmergency(player);
+        boolean traversal = player != null
+            && BiokinesesArmController.isTraversalActive(player);
+        if (player == null || (!emergency && !traversal)) {
             return;
         }
 

@@ -7,20 +7,21 @@ import com.lerdorf.kimetsunoyaibamultiplayer.config.CustomProgressionConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.core.QuartPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadType;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
@@ -36,33 +37,19 @@ public class TorilGateGuaranteeHandler {
     private static final int GUARANTEE_MIN_RADIUS_BLOCKS = 800;
     private static final int GUARANTEE_MAX_RADIUS_BLOCKS = 1600;
     private static final int GUARANTEE_HARD_MAX_RADIUS_BLOCKS = 6000;
-    private static final int LOCATE_SEARCH_RADIUS_CHUNKS = 256;
-
     private static final int MAX_SITE_ATTEMPTS = 180;
     private static final int EXPANSION_ATTEMPTS_PER_ROUND = 120;
     private static final int EXPANSION_ROUNDS = 6;
     private static final int EXPAND_MIN_STEP = 150;
     private static final int EXPAND_MAX_STEP = 250;
-    private static final int SEARCH_ATTEMPTS_PER_TICK = 8;
-    private static final int WISTERIA_PATCH_RADIUS = 48;
-    private static final int TERRAIN_PATCH_RADIUS = 42;
-    private static final int WISTERIA_TREE_COUNT = 8;
+    private static final int SEARCH_ATTEMPTS_PER_TICK = 1;
     private static final int MARKER_SCAN_XZ_RADIUS = 24;
     private static final int MARKER_SCAN_Y_RADIUS = 12;
     private static final long ESTABLISHED_WORLD_SKIP_GAME_TIME = 200L;
 
-    private static final TagKey<Structure> TORIL_GATE_TAG = TagKey.create(
-        Registries.STRUCTURE,
-        new ResourceLocation(KimetsunoyaibaMultiplayer.MODID, "toril_gate")
-    );
-
     private static final ResourceLocation TORIL_GATE_STRUCTURE_ID = new ResourceLocation(
         KimetsunoyaibaMultiplayer.MODID, "toril_gate"
     );
-    private static final ResourceLocation WISTERIA_BIOME_ID = new ResourceLocation(
-        KimetsunoyaibaMultiplayer.MODID, "wisteria_forest"
-    );
-    private static final ResourceKey<Biome> WISTERIA_BIOME_KEY = ResourceKey.create(Registries.BIOME, WISTERIA_BIOME_ID);
     private static SearchJob activeJob;
 
     @SubscribeEvent
@@ -88,15 +75,21 @@ public class TorilGateGuaranteeHandler {
 
         GuaranteeState state = GuaranteeState.get(overworld);
         boolean guaranteedStateValid = hasValidGuaranteedGateInBand(overworld);
-        boolean naturalGateValid = hasValidGateWithinRadius(overworld);
-        boolean satisfied = guaranteedStateValid || naturalGateValid;
+        /*
+         * Do not call findNearestMapStructure here. Locate performs a
+         * synchronous structure/reference scan and may generate many chunks
+         * while the server is still starting. A persisted guaranteed marker is
+         * sufficient for the one-time guarantee; naturally generated gates are
+         * still discoverable by the normal locate command after startup.
+         */
+        boolean satisfied = guaranteedStateValid;
 
         if (satisfied) {
             if (!state.completed) {
                 state.completed = true;
                 state.setDirty();
             }
-            Log.info(CONSOLE_PREFIX + "Already satisfied (guaranteed={}, natural={}).", guaranteedStateValid, naturalGateValid);
+            Log.info(CONSOLE_PREFIX + "Already satisfied by persisted guaranteed gate.");
             return;
         }
 
@@ -135,10 +128,6 @@ public class TorilGateGuaranteeHandler {
     }
 
     private static void applyGuaranteePlacement(ServerLevel level, GuaranteeState state, BlockPos placementPos) {
-        paintWisteriaBiomePatch(level, placementPos, WISTERIA_PATCH_RADIUS);
-        paintGroundPatch(level, placementPos, TERRAIN_PATCH_RADIUS);
-        growWisteriaTrees(level, placementPos, TERRAIN_PATCH_RADIUS, WISTERIA_TREE_COUNT);
-
         boolean placed = placeTorilGate(level, placementPos);
         if (!placed) {
             Log.error("Failed to place guaranteed toril gate at {}", placementPos);
@@ -146,13 +135,10 @@ public class TorilGateGuaranteeHandler {
             return;
         }
 
-        BlockPos markerPos = findGateMarkerNearby(level, placementPos);
         state.completed = true;
-        if (markerPos != null) {
-            state.setGuaranteedGatePos(markerPos);
-        } else {
-            state.setGuaranteedGatePos(placementPos);
-        }
+        // Marker lookup is deliberately lazy. Scanning every column around a
+        // freshly placed structure would synchronously load terrain chunks.
+        state.setGuaranteedGatePos(placementPos);
         state.setDirty();
         Log.info("Placed guaranteed toril gate near origin at {} ~ {}", placementPos.getX(), placementPos.getZ());
         Log.info(CONSOLE_PREFIX + "Placed guaranteed toril gate at {} ~ {}", placementPos.getX(), placementPos.getZ());
@@ -179,29 +165,19 @@ public class TorilGateGuaranteeHandler {
         return null;
     }
 
-    private static boolean hasValidGateWithinRadius(ServerLevel level) {
-        BlockPos origin = new BlockPos(0, 64, 0);
-        BlockPos nearest = level.findNearestMapStructure(TORIL_GATE_TAG, origin, LOCATE_SEARCH_RADIUS_CHUNKS, false);
-        if (nearest == null) {
-            return false;
-        }
-
-        BlockPos marker = findGateMarkerNearby(level, nearest);
-        if (marker == null) {
-            return false;
-        }
-
-        double distance = Math.sqrt(marker.getX() * marker.getX() + marker.getZ() * marker.getZ());
-        return isWithinAllowedGuaranteeRange(distance);
-    }
-
     private static boolean hasValidGuaranteedGateInBand(ServerLevel level) {
-        BlockPos marker = getGuaranteedGateMarker(level);
-        if (marker == null) {
+        /*
+         * Do not scan a 49x49 column area while the server is starting. The
+         * saved position is the structure placement position, which is enough
+         * to decide whether this one-time guarantee has already run. Marker
+         * resolution remains lazy for callers that actually need the marker.
+         */
+        BlockPos placement = GuaranteeState.get(level).getGuaranteedGatePos();
+        if (placement == null) {
             return false;
         }
 
-        double distance = Math.sqrt(marker.getX() * marker.getX() + marker.getZ() * marker.getZ());
+        double distance = Math.sqrt(placement.getX() * placement.getX() + placement.getZ() * placement.getZ());
         return isWithinAllowedGuaranteeRange(distance);
     }
 
@@ -210,66 +186,60 @@ public class TorilGateGuaranteeHandler {
     }
 
     private static BlockPos tryFindNonOceanSite(ServerLevel level, int minRadiusBlocks, int maxRadiusBlocks, int attempts) {
+        /*
+         * Use the structure set's own random-spread grid instead of arbitrary
+         * block coordinates. This keeps the guaranteed gate consistent with
+         * normal structure references and lets custom biome sources decide
+         * whether a candidate is land without generating its chunk.
+         */
+        RandomSpreadStructurePlacement placement = new RandomSpreadStructurePlacement(
+            50, 25, RandomSpreadType.LINEAR, 948572613);
+        BiomeSource biomeSource = level.getChunkSource().getGenerator().getBiomeSource();
+        var sampler = level.getChunkSource().randomState().sampler();
         RandomSource random = level.random;
         int minY = level.getMinBuildHeight();
         int maxY = level.getMaxBuildHeight() - 1;
-
-        double minSq = (double) minRadiusBlocks * minRadiusBlocks;
-        double maxSq = (double) maxRadiusBlocks * maxRadiusBlocks;
+        int minRegion = Math.floorDiv(-maxRadiusBlocks, 16 * placement.spacing()) - 2;
+        int maxRegion = Math.floorDiv(maxRadiusBlocks, 16 * placement.spacing()) + 2;
 
         for (int i = 0; i < attempts; i++) {
-            double angle = random.nextDouble() * Math.PI * 2.0;
-            double r = Math.sqrt(minSq + random.nextDouble() * (maxSq - minSq));
-            int x = (int) Math.round(Math.cos(angle) * r);
-            int z = (int) Math.round(Math.sin(angle) * r);
-
-            int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-            if (topY < minY || topY > maxY) {
+            int regionX = minRegion + random.nextInt(Math.max(1, maxRegion - minRegion + 1));
+            int regionZ = minRegion + random.nextInt(Math.max(1, maxRegion - minRegion + 1));
+            ChunkPos candidate = placement.getPotentialStructureChunk(
+                level.getSeed(),
+                regionX * placement.spacing(),
+                regionZ * placement.spacing()
+            );
+            int x = candidate.getMiddleBlockX();
+            int z = candidate.getMiddleBlockZ();
+            double distance = Math.hypot(x, z);
+            if (distance < minRadiusBlocks || distance > maxRadiusBlocks) {
                 continue;
             }
 
-            BlockPos groundPos = new BlockPos(x, topY, z);
-            Holder<Biome> biome = level.getBiome(groundPos);
+            Holder<Biome> biome = biomeSource.getNoiseBiome(
+                QuartPos.fromBlock(x), 16, QuartPos.fromBlock(z), sampler);
             if (biome.is(BiomeTags.IS_OCEAN)) {
                 continue;
             }
 
+            /*
+             * Only a biome-approved candidate reaches this height query, and
+             * the search performs at most one such query per server tick.
+             * Unlike the old startup loop, rejected biome candidates never
+             * synchronously generate terrain chunks.
+             */
+            int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+            if (topY < minY || topY > maxY) {
+                continue;
+            }
+            BlockPos groundPos = new BlockPos(x, topY, z);
             if (!level.getFluidState(groundPos).isEmpty()) {
                 continue;
             }
-
             return groundPos.above();
         }
-
         return null;
-    }
-
-    private static void paintWisteriaBiomePatch(ServerLevel level, BlockPos center, int radius) {
-        CommandSourceStack source = level.getServer()
-            .createCommandSourceStack()
-            .withPermission(4)
-            .withSuppressedOutput();
-
-        int minY = level.getMinBuildHeight();
-        int maxY = level.getMaxBuildHeight() - 1;
-
-        int x1 = center.getX() - radius;
-        int z1 = center.getZ() - radius;
-        int x2 = center.getX() + radius;
-        int z2 = center.getZ() + radius;
-
-        String cmd = "fillbiome " + x1 + " " + minY + " " + z1 + " " + x2 + " " + maxY + " " + z2 + " " + WISTERIA_BIOME_ID;
-        int result = level.getServer().getCommands().performPrefixedCommand(source, cmd);
-        if (result <= 0 || !isWisteriaBiomeAtCenter(level, center)) {
-            Log.warn("fillbiome returned {} for toril gate guarantee patch at {} ~ {}", result, center.getX(), center.getZ());
-        } else {
-            Log.info("Applied wisteria biome patch for guaranteed toril gate at {} ~ {}", center.getX(), center.getZ());
-        }
-    }
-
-    private static boolean isWisteriaBiomeAtCenter(ServerLevel level, BlockPos center) {
-        Holder<Biome> biome = level.getBiome(center);
-        return biome.is(WISTERIA_BIOME_KEY);
     }
 
     private static boolean placeTorilGate(ServerLevel level, BlockPos pos) {
@@ -283,78 +253,6 @@ public class TorilGateGuaranteeHandler {
         return result > 0;
     }
 
-    private static void paintGroundPatch(ServerLevel level, BlockPos center, int radius) {
-        int changed = 0;
-        int minY = level.getMinBuildHeight();
-
-        for (int dx = -radius; dx <= radius; dx++) {
-            for (int dz = -radius; dz <= radius; dz++) {
-                if (dx * dx + dz * dz > radius * radius) {
-                    continue;
-                }
-
-                int x = center.getX() + dx;
-                int z = center.getZ() + dz;
-                int groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-                if (groundY <= minY + 2) {
-                    continue;
-                }
-
-                BlockPos top = new BlockPos(x, groundY, z);
-                if (!level.getFluidState(top).isEmpty()) {
-                    continue;
-                }
-
-                // Make a stable natural base before tree placement.
-                level.setBlock(top, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
-                level.setBlock(top.below(), Blocks.DIRT.defaultBlockState(), 3);
-                level.setBlock(top.below(2), Blocks.DIRT.defaultBlockState(), 3);
-                changed++;
-            }
-        }
-
-        Log.info("Prepared guaranteed toril gate ground patch at {} ~ {} ({} columns)", center.getX(), center.getZ(), changed);
-    }
-
-    private static void growWisteriaTrees(ServerLevel level, BlockPos center, int radius, int count) {
-        RandomSource random = level.random;
-        int planted = 0;
-
-        for (int i = 0; i < count * 4 && planted < count; i++) {
-            double angle = random.nextDouble() * Math.PI * 2.0;
-            double r = Math.sqrt(random.nextDouble()) * radius;
-            int x = center.getX() + (int) Math.round(Math.cos(angle) * r);
-            int z = center.getZ() + (int) Math.round(Math.sin(angle) * r);
-            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-
-            if (!level.getFluidState(new BlockPos(x, y - 1, z)).isEmpty()) {
-                continue;
-            }
-
-            // Rotate through variants for visual variety.
-            ResourceLocation featureId;
-            switch (planted % 4) {
-                case 1 -> featureId = new ResourceLocation(KimetsunoyaibaMultiplayer.MODID, "wisteria_tree_cyan_placed");
-                case 2 -> featureId = new ResourceLocation(KimetsunoyaibaMultiplayer.MODID, "wisteria_tree_cream_placed");
-                case 3 -> featureId = new ResourceLocation(KimetsunoyaibaMultiplayer.MODID, "wisteria_tree_lavender_placed");
-                default -> featureId = new ResourceLocation(KimetsunoyaibaMultiplayer.MODID, "wisteria_tree_pink_placed");
-            }
-
-            CommandSourceStack source = level.getServer()
-                .createCommandSourceStack()
-                .withPermission(4)
-                .withSuppressedOutput();
-
-            String cmd = "place feature " + featureId + " " + x + " " + y + " " + z;
-            int result = level.getServer().getCommands().performPrefixedCommand(source, cmd);
-            if (result > 0) {
-                planted++;
-            }
-        }
-
-        Log.info("Placed {} wisteria trees for guaranteed toril gate area at {} ~ {}", planted, center.getX(), center.getZ());
-    }
-
     private static BlockPos findGateMarkerNearby(ServerLevel level, BlockPos center) {
         int minY = level.getMinBuildHeight();
         int maxY = level.getMaxBuildHeight() - 1;
@@ -363,13 +261,17 @@ public class TorilGateGuaranteeHandler {
             for (int dz = -MARKER_SCAN_XZ_RADIUS; dz <= MARKER_SCAN_XZ_RADIUS; dz++) {
                 int x = center.getX() + dx;
                 int z = center.getZ() + dz;
-                int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                ChunkAccess chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                if (chunk == null) {
+                    continue;
+                }
+                int surfaceY = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
 
                 int startY = Math.max(minY, surfaceY - MARKER_SCAN_Y_RADIUS);
                 int endY = Math.min(maxY, surfaceY + MARKER_SCAN_Y_RADIUS);
                 for (int y = startY; y <= endY; y++) {
                     BlockPos pos = new BlockPos(x, y, z);
-                    if (level.getBlockState(pos).is(ModBlocks.TORIL_GATE_MARKER.get())) {
+                    if (chunk.getBlockState(pos).is(ModBlocks.TORIL_GATE_MARKER.get())) {
                         return pos;
                     }
                 }

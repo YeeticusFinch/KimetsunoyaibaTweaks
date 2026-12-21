@@ -61,6 +61,7 @@ public class MotherEntity extends AbstractDemonEntity {
 
     @Override
     protected void registerGoals() {
+        super.registerGoals();
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new WaterAvoidingRandomStrollGoal(this, 0.8D));
         this.goalSelector.addGoal(2, new RandomLookAroundGoal(this));

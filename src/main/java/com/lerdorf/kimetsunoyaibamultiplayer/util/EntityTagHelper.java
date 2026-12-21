@@ -37,6 +37,8 @@ public class EntityTagHelper {
     public static final TagKey<EntityType<?>> SWORD_SMITH = getOrCreateTag("kimetsunoyaibamultiplayer", "sword_smith");
     public static final TagKey<EntityType<?>> CIVILIAN = getOrCreateTag("kimetsunoyaibamultiplayer", "civilian");
     public static final TagKey<EntityType<?>> ANIMAL = getOrCreateTag("kimetsunoyaibamultiplayer", "animal");
+    public static final TagKey<EntityType<?>> REALISTIC_DEATH_BIPEDS =
+        getOrCreateTag("kimetsunoyaibamultiplayer", "realistic_death_bipeds");
 
     /**
      * Get or create a tag key and cache it

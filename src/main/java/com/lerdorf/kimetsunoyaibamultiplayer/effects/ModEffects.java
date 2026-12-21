@@ -85,6 +85,10 @@ public class ModEffects {
     public static final RegistryObject<MobEffect> ELECTROCUTED = MOB_EFFECTS.register("electrocuted",
             ElectrocutedEffect::new);
 
+    // Lightness effect - darkness-like white fog
+    public static final RegistryObject<MobEffect> LIGHTNESS = MOB_EFFECTS.register("lightness",
+            LightnessEffect::new);
+
     public static void register(IEventBus eventBus) {
         MOB_EFFECTS.register(eventBus);
     }

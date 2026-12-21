@@ -108,6 +108,9 @@ public class FamiliarCageRenderer implements BlockEntityRenderer<FamiliarCageBlo
         if ("geckolib_crow".equals(id)) {
             return 1.80F;
         }
+        if ("eye_familiar".equals(id)) {
+            return 1.50F;
+        }
         if ("princess".equals(id)) {
             return 0.675F;
         }

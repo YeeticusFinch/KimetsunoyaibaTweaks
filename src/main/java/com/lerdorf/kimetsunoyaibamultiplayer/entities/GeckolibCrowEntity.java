@@ -49,6 +49,8 @@ public class GeckolibCrowEntity extends PathfinderMob implements GeoEntity {
         SynchedEntityData.defineId(GeckolibCrowEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<java.util.Optional<UUID>> ORIGINAL_CROW_UUID =
         SynchedEntityData.defineId(GeckolibCrowEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    private static final EntityDataAccessor<Boolean> QUEST_DISPLAY_CROW =
+        SynchedEntityData.defineId(GeckolibCrowEntity.class, EntityDataSerializers.BOOLEAN);
 
     // Reference to the original kasugai_crow entity this mirrors
     private Entity originalCrowCache;
@@ -95,6 +97,17 @@ public class GeckolibCrowEntity extends PathfinderMob implements GeoEntity {
         this.entityData.define(IS_DEAD, false);
         this.entityData.define(IS_LANDING, false);
         this.entityData.define(ORIGINAL_CROW_UUID, java.util.Optional.empty());
+        this.entityData.define(QUEST_DISPLAY_CROW, false);
+    }
+
+    /** Makes this GeckoLib crow a standalone, invulnerable quest display entity. */
+    public void setQuestDisplayCrow(boolean displayCrow) {
+        this.entityData.set(QUEST_DISPLAY_CROW, displayCrow);
+        if (displayCrow) {
+            this.setInvulnerable(true);
+            this.setNoGravity(true);
+            this.entityData.set(IS_FLYING, true);
+        }
     }
 
     /**
@@ -178,6 +191,14 @@ public class GeckolibCrowEntity extends PathfinderMob implements GeoEntity {
     public void tick() {
         super.tick();
         ticksAlive++;
+
+        if (this.entityData.get(QUEST_DISPLAY_CROW)) {
+            this.setInvulnerable(true);
+            this.setNoGravity(true);
+            this.entityData.set(IS_FLYING, true);
+            this.ticksSinceLastIdleAction++;
+            return;
+        }
 
         Entity originalCrow = getOriginalCrow();
 

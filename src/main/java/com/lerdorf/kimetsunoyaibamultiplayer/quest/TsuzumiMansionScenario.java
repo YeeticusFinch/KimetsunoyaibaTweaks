@@ -44,6 +44,8 @@ import java.util.Map;
 public final class TsuzumiMansionScenario {
     public static final ResourceLocation STRUCTURE_ID = ResourceLocation.fromNamespaceAndPath(
         KimetsunoyaibaMultiplayer.MODID, "tsuzumi_mansion");
+    private static final ResourceLocation WISTERIA_STRUCTURE_ID = ResourceLocation.fromNamespaceAndPath(
+        KimetsunoyaibaMultiplayer.MODID, "wisteria_house");
 
     private static final String PREFIX = "KnYTsuzumi";
     private static final String CENTER_X = PREFIX + "CenterX";
@@ -78,6 +80,7 @@ public final class TsuzumiMansionScenario {
     private static final String KYOGAI_BOSS_UUID_MOST = PREFIX + "KyogaiBossUuidMost";
     private static final String KYOGAI_BOSS_UUID_LEAST = PREFIX + "KyogaiBossUuidLeast";
     private static final String DOOR_OPEN_EXPIRES = PREFIX + "DoorOpenExpires";
+    private static final long KYOGAI_INOSUKE_DELAY_TICKS = 105L;
     private static final String KIYOSHI_DIALOGUE_STARTED = PREFIX + "KiyoshiDialogueStarted";
     private static final String KIYOSHI_SCENE_END = PREFIX + "KiyoshiSceneEnd";
     private static final String TOP_PATH_INDEX = PREFIX + "TopPathIndex";
@@ -104,6 +107,8 @@ public final class TsuzumiMansionScenario {
     private static final ResourceLocation MOD_ZENITSU =
         id(KimetsunoyaibaMultiplayer.MODID, "zenitsu");
     private static final ResourceLocation BASE_INOSUKE = id("kimetsunoyaiba", "inosuke");
+    private static final ResourceLocation MOD_INOSUKE =
+        id(KimetsunoyaibaMultiplayer.MODID, "inosuke");
     private static final ResourceLocation ENHANCED_INOSUKE =
         id("kimetsunoyaibatweaks", "inosuke");
     public static final String ZENITSU_TAG = NPC_PREFIX + "zenitsu";
@@ -125,6 +130,7 @@ public final class TsuzumiMansionScenario {
         player.getPersistentData().remove(ZENITSU_DIALOGUE_STARTED);
         player.getPersistentData().remove(ZENITSU_DIALOGUE_END);
         player.getPersistentData().remove(KYOGAI_PHASE_TWO);
+        player.getPersistentData().remove(KYOGAI_ENCOUNTER_START);
         player.getPersistentData().remove(KYOGAI_COMBAT_STARTED);
         player.getPersistentData().remove(KYOGAI_INOSUKE_SPAWNED);
         player.getPersistentData().remove(CHILDREN_DIALOGUE_STARTED);
@@ -519,12 +525,22 @@ public final class TsuzumiMansionScenario {
                                                             String markerId) {
         BlockPos center = locateWisteriaCenter(player, level);
         if (center != null) {
-            StructureMarkerEntity marker = findMarker(level, center, markerId);
-            if (marker != null) {
-                return marker;
-            }
+            return level.getEntitiesOfClass(StructureMarkerEntity.class,
+                    new AABB(center).inflate(128.0D, 256.0D, 128.0D),
+                    marker -> markerId.equals(marker.getMarkerId())
+                        && isWisteriaStructureMarker(level, marker))
+                .stream()
+                .min(Comparator.comparingDouble(entity -> entity.distanceToSqr(
+                    center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D)))
+                .orElse(null);
         }
         return null;
+    }
+
+    private static boolean isWisteriaStructureMarker(ServerLevel level, StructureMarkerEntity marker) {
+        return StructureLocationCache.getStructureAt(level, marker.blockPosition())
+            .map(cached -> WISTERIA_STRUCTURE_ID.equals(cached.structureId))
+            .orElse(false);
     }
 
     private static BlockPos locateWisteriaCenter(ServerPlayer player, ServerLevel level) {
@@ -668,6 +684,7 @@ public final class TsuzumiMansionScenario {
         if (!(player.level() instanceof ServerLevel level)) {
             return;
         }
+        enforceKyogaiRoomBounds(player, level);
         spawnKyogai(player, context);
         Entity kyogai = findTaggedEntity((ServerLevel) player.level(), getStoredCenter(player),
             NPC_PREFIX + "kyogai");
@@ -735,7 +752,8 @@ public final class TsuzumiMansionScenario {
         if (!(player.level() instanceof ServerLevel level)
             || kyogai == null
             || player.getPersistentData().getBoolean(KYOGAI_INOSUKE_SPAWNED)
-            || level.getGameTime() < player.getPersistentData().getLong(KYOGAI_ENCOUNTER_START) + 120L) {
+            || level.getGameTime() < player.getPersistentData().getLong(KYOGAI_ENCOUNTER_START)
+                + KYOGAI_INOSUKE_DELAY_TICKS) {
             return;
         }
         StructureMarkerEntity marker = findMarker(level, getStoredCenter(player), "inosuke");
@@ -815,6 +833,46 @@ public final class TsuzumiMansionScenario {
         List<ServerPlayer> players = involvedPlayers(source);
         return !players.isEmpty() && players.stream()
             .allMatch(player -> player.distanceToSqr(marker) <= radius * radius);
+    }
+
+    /**
+     * Gravity effects can push participants through the Kyogai room walls.
+     * Keep every involved player inside the rectangular room defined by the
+     * two corner markers during both Kyogai combat phases.
+     */
+    private static void enforceKyogaiRoomBounds(ServerPlayer source, ServerLevel level) {
+        BlockPos center = getStoredCenter(source);
+        StructureMarkerEntity cornerOne = findMarker(level, center, "corner_1");
+        StructureMarkerEntity cornerTwo = findMarker(level, center, "corner_2");
+        StructureMarkerEntity returnMarker = findMarker(level, center, "room_return");
+        if (cornerOne == null || cornerTwo == null || returnMarker == null) {
+            return;
+        }
+
+        int minX = Math.min(cornerOne.blockPosition().getX(), cornerTwo.blockPosition().getX());
+        int maxX = Math.max(cornerOne.blockPosition().getX(), cornerTwo.blockPosition().getX());
+        int minY = Math.min(cornerOne.blockPosition().getY(), cornerTwo.blockPosition().getY());
+        int maxY = Math.max(cornerOne.blockPosition().getY(), cornerTwo.blockPosition().getY());
+        int minZ = Math.min(cornerOne.blockPosition().getZ(), cornerTwo.blockPosition().getZ());
+        int maxZ = Math.max(cornerOne.blockPosition().getZ(), cornerTwo.blockPosition().getZ());
+
+        for (ServerPlayer participant : involvedPlayers(source)) {
+            if (!participant.isAlive() || participant.level() != level) {
+                continue;
+            }
+            BlockPos position = participant.blockPosition();
+            if (position.getX() >= minX && position.getX() <= maxX
+                && position.getY() >= minY && position.getY() <= maxY
+                && position.getZ() >= minZ && position.getZ() <= maxZ) {
+                continue;
+            }
+
+            participant.teleportTo(level, returnMarker.getX(), returnMarker.getY(),
+                returnMarker.getZ(), participant.getYRot(), participant.getXRot());
+            participant.connection.resetPosition();
+            participant.playNotifySound(
+                ModSounds.DRUM_BACK.get(), SoundSource.HOSTILE, 1.0F, 1.0F);
+        }
     }
 
     public static boolean hasKyogaiReachedPhaseTwo(ServerPlayer player, QuestRuntimeContext context) {
@@ -1044,7 +1102,9 @@ public final class TsuzumiMansionScenario {
                 customKyogai.getPersistentData().putBoolean("KnYKyogaiCombatActive",
                     player.getPersistentData().getBoolean(KYOGAI_COMBAT_STARTED));
             }
-            player.getPersistentData().putLong(KYOGAI_ENCOUNTER_START, level.getGameTime());
+            if (player.getPersistentData().getLong(KYOGAI_ENCOUNTER_START) <= 0L) {
+                player.getPersistentData().putLong(KYOGAI_ENCOUNTER_START, level.getGameTime());
+            }
             return;
         }
 
@@ -1120,6 +1180,7 @@ public final class TsuzumiMansionScenario {
         if (!(player.level() instanceof ServerLevel level)) {
             return;
         }
+        enforceKyogaiRoomBounds(player, level);
         Entity entity = findTaggedEntity(level, getStoredCenter(player), NPC_PREFIX + "kyogai");
         if (!(entity instanceof Mob kyogai) || !kyogai.isAlive()) {
             removeKyogaiBossBar(player);
@@ -1228,6 +1289,7 @@ public final class TsuzumiMansionScenario {
     /** Called before a stage restart so only named Tsuzumi NPCs are removed. */
     public static void cleanupForRestart(ServerPlayer player) {
         removeKyogaiBossBar(player);
+        player.getPersistentData().remove(KYOGAI_ENCOUNTER_START);
         if (!(player.level() instanceof ServerLevel level)) {
             return;
         }
@@ -1522,6 +1584,9 @@ public final class TsuzumiMansionScenario {
      * quest compatible when that optional mod is not installed.
      */
     private static ResourceLocation getInosukeTypeId() {
+        if (ForgeRegistries.ENTITY_TYPES.containsKey(MOD_INOSUKE)) {
+            return MOD_INOSUKE;
+        }
         if (EnhancedBreathingConfig.enhancedBeastBreathing
             && ForgeRegistries.ENTITY_TYPES.containsKey(ENHANCED_INOSUKE)) {
             return ENHANCED_INOSUKE;
@@ -1535,6 +1600,7 @@ public final class TsuzumiMansionScenario {
                 entity -> entity.isAlive()
                     && (preferred.equals(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()))
                         || BASE_INOSUKE.equals(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()))
+                        || MOD_INOSUKE.equals(ForgeRegistries.ENTITY_TYPES.getKey(entity.getType()))
                         || NPC_PREFIX.concat("inosuke").equals(entity.getPersistentData()
                             .getString(QuestScenarioActions.QUEST_NPC_ID_TAG))))
             .stream()
@@ -1639,6 +1705,9 @@ public final class TsuzumiMansionScenario {
         }
         living.getPersistentData().putString(QuestScenarioActions.QUEST_NPC_ID_TAG, questTag);
         living.getPersistentData().putString(QuestScenarioActions.QUEST_TARGET_ID_TAG, questTag);
+        if (living instanceof com.lerdorf.kimetsunoyaibamultiplayer.entities.InosukeEntity inosuke) {
+            inosuke.setProgressionLevel(1);
+        }
         level.addFreshEntity(living);
         return living;
     }

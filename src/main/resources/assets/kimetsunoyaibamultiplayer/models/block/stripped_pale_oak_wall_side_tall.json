@@ -1,0 +1,6 @@
+{
+  "parent": "kimetsunoyaibamultiplayer:block/stripped_asakusa_wall_side_tall",
+  "textures": {
+    "wall": "kimetsunoyaibamultiplayer:block/stripped_pale_oak_log"
+  }
+}

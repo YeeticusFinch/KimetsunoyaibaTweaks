@@ -13,7 +13,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.RestrictSunGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
@@ -37,7 +36,7 @@ public class TamayoEntity extends AbstractDemonEntity {
 
     public static AttributeSupplier.Builder createAttributes() {
         return AbstractDemonEntity.createDemonAttributes()
-            .add(Attributes.MAX_HEALTH, 60.0D)
+            .add(Attributes.MAX_HEALTH, 120.0D)
             .add(Attributes.ATTACK_DAMAGE, 3.0D)
             .add(Attributes.MOVEMENT_SPEED, 0.30D)
             .add(Attributes.ARMOR, 4.0D)
@@ -50,7 +49,7 @@ public class TamayoEntity extends AbstractDemonEntity {
 
     @Override
     protected void registerGoals() {
-        this.goalSelector.addGoal(1, new RestrictSunGoal(this));
+        super.registerGoals();
         this.goalSelector.addGoal(2, new FloatGoal(this));
         this.goalSelector.addGoal(3, new RangedDistanceGoal(this, 1.0D, 15.0D));
         this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 1.0D));

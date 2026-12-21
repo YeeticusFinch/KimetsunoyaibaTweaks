@@ -88,6 +88,7 @@ public class MantisDemonEntity extends AbstractDemonEntity {
 
     @Override
     protected void registerGoals() {
+        super.registerGoals();
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new MantisMeleeAttackGoal(this, 1.15D, false));
         this.goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 0.9D));

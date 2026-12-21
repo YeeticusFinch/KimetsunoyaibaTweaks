@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/wall_inventory",
+  "textures": {
+    "wall": "kimetsunoyaibamultiplayer:block/stripped_asakusa_log"
+  }
+}

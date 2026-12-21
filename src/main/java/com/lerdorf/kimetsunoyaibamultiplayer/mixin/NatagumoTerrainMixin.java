@@ -67,10 +67,69 @@ public abstract class NatagumoTerrainMixin {
                         chunk.getPos().getMinBlockZ() + z, state.sampler());
             }
         }
+        repairEmptyNatagumoChunk(chunk, columns, source.seed());
         protectNatagumoSurface(chunk, columns);
         original.call(region, structureManager, state, chunk);
         applySurfaceRepair(region, chunk, columns);
         applyRiverColumns(region, chunk, columns);
+    }
+
+    /**
+     * A failed shifted-density sample can produce a completely empty
+     * chunk-sized hole. Only repair the unmistakable failure case: a Natagumo
+     * chunk where nearly every affected column has no generated surface at
+     * all. Ordinary caves and ravines do not meet this threshold.
+     */
+    private static void repairEmptyNatagumoChunk(ChunkAccess chunk,
+                                                  EnhancedMountBiomeSource.SurfaceColumn[] columns,
+                                                  long seed) {
+        int minBuildY = chunk.getMinBuildHeight();
+        int emptyColumns = 0;
+        int affectedColumns = 0;
+        for (int localX = 0; localX < 16; localX++) {
+            for (int localZ = 0; localZ < 16; localZ++) {
+                EnhancedMountBiomeSource.SurfaceColumn column = columns[localX * 16 + localZ];
+                if (column.profile() <= 0.0) {
+                    continue;
+                }
+                affectedColumns++;
+                if (chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, localX, localZ)
+                        <= minBuildY + 1) {
+                    emptyColumns++;
+                }
+            }
+        }
+        if (affectedColumns < 192 || emptyColumns < 192) {
+            return;
+        }
+
+        BlockPos.MutableBlockPos position = new BlockPos.MutableBlockPos(0, 0, 0);
+        int minBlockX = chunk.getPos().getMinBlockX();
+        int minBlockZ = chunk.getPos().getMinBlockZ();
+        int maxBuildY = chunk.getMinBuildHeight() + chunk.getHeight() - 1;
+        for (int localX = 0; localX < 16; localX++) {
+            for (int localZ = 0; localZ < 16; localZ++) {
+                EnhancedMountBiomeSource.SurfaceColumn column = columns[localX * 16 + localZ];
+                if (column.profile() <= 0.0
+                        || chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, localX, localZ)
+                            > minBuildY + 1) {
+                    continue;
+                }
+                int blockX = minBlockX + localX;
+                int blockZ = minBlockZ + localZ;
+                int surfaceY = EnhancedMountBiomeSource.estimateNatagumoSurfaceY(seed, blockX, blockZ);
+                surfaceY = Math.max(minBuildY, Math.min(maxBuildY, surfaceY));
+                for (int y = minBuildY; y <= surfaceY; y++) {
+                    position.set(blockX, y, blockZ);
+                    BlockState state = y == surfaceY
+                        ? Blocks.GRASS_BLOCK.defaultBlockState()
+                        : y >= surfaceY - SURFACE_REPAIR_DEPTH
+                            ? Blocks.DIRT.defaultBlockState()
+                            : Blocks.STONE.defaultBlockState();
+                    chunk.setBlockState(position, state, false);
+                }
+            }
+        }
     }
 
     /** Structure height queries construct NoiseChunk directly, bypassing createNoiseChunk. */
@@ -81,7 +140,8 @@ public abstract class NatagumoTerrainMixin {
         NatagumoTerrainContext.clear();
         try {
             NoiseBasedChunkGenerator generator = (NoiseBasedChunkGenerator) (Object) this;
-            if (generator.getBiomeSource() instanceof EnhancedMountBiomeSource source && source.mayAffectChunk(x, z, 1)) {
+            if (generator.getBiomeSource() instanceof EnhancedMountBiomeSource source
+                    && source.mayAffectChunk(x, z, 1)) {
                 NatagumoTerrainContext.set(source, state,
                         generator.generatorSettings().value().noiseSettings().clampToHeightAccessor(height), Blender.empty());
             }
@@ -136,13 +196,19 @@ public abstract class NatagumoTerrainMixin {
                 }
 
                 int surfaceY = chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG, localX, localZ) - 1;
-                if (surfaceY < region.getMinBuildHeight()
-                        || isSteepColumn(chunk, localX, localZ)) {
+                if (surfaceY < region.getMinBuildHeight()) {
                     continue;
                 }
 
                 position.set(blockX, surfaceY, blockZ);
                 BlockState top = chunk.getBlockState(position);
+                if (top.getFluidState().is(Fluids.WATER)) {
+                    repairOceanColumn(region, chunk, position, blockX, blockZ, surfaceY, profile);
+                    continue;
+                }
+                if (isSteepColumn(chunk, localX, localZ)) {
+                    continue;
+                }
                 if (!top.is(Blocks.STONE) && !top.is(Blocks.DIRT) && !top.is(Blocks.GRASS_BLOCK)) {
                     continue;
                 }
@@ -159,6 +225,56 @@ public abstract class NatagumoTerrainMixin {
                     chunk.setBlockState(position, Blocks.DIRT.defaultBlockState(), false);
                 }
             }
+        }
+    }
+
+    /**
+     * Ocean biomes can still leave their water surface behind after the
+     * Natagumo density shift. Replace that water with a solid land column
+     * rather than allowing an ocean around the mountain base.
+     */
+    private static void repairOceanColumn(WorldGenRegion region, ChunkAccess chunk,
+                                          BlockPos.MutableBlockPos position,
+                                          int blockX, int blockZ, int waterSurfaceY,
+                                          double profile) {
+        int floorY = waterSurfaceY;
+        while (floorY >= region.getMinBuildHeight()) {
+            position.set(blockX, floorY, blockZ);
+            BlockState state = chunk.getBlockState(position);
+            if (!state.getFluidState().is(Fluids.WATER) && !state.isAir()) {
+                break;
+            }
+            floorY--;
+        }
+        if (floorY < region.getMinBuildHeight()) {
+            floorY = region.getMinBuildHeight();
+        }
+
+        /*
+         * Do not raise every affected ocean column to the mountain base.  The
+         * Natagumo profile is non-zero all the way to the outer radius, so a
+         * hard 75Y floor here created a vertical wall where the mountain met
+         * the sea.  Blend from the surrounding water surface to the land base
+         * using the same smooth falloff as the terrain profile.
+         */
+        double clampedProfile = Math.max(0.0D, Math.min(1.0D, profile));
+        double blend = clampedProfile * clampedProfile
+            * (3.0D - 2.0D * clampedProfile);
+        int landBaseY = EnhancedMountBiomeSource.natagumoLandBaseY();
+        int targetY = (int) Math.round(waterSurfaceY
+            + (landBaseY - waterSurfaceY) * blend);
+        targetY = Math.min(targetY, EnhancedMountBiomeSource.natagumoMaxSurfaceY());
+        int maxBuildY = chunk.getMinBuildHeight() + chunk.getHeight() - 1;
+        targetY = Math.min(targetY, maxBuildY);
+
+        for (int y = floorY + 1; y <= targetY; y++) {
+            position.set(blockX, y, blockZ);
+            chunk.setBlockState(position,
+                y == targetY ? Blocks.GRASS_BLOCK.defaultBlockState()
+                    : (y >= targetY - SURFACE_REPAIR_DEPTH
+                        ? Blocks.DIRT.defaultBlockState()
+                        : Blocks.STONE.defaultBlockState()),
+                false);
         }
     }
 

@@ -19,6 +19,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.ModList;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedMountBiomeConfig;
 
 import java.lang.reflect.Field;
@@ -56,6 +57,7 @@ public class KnYBiomeSpawnFixer {
         Registry<DimensionType> dimensionTypeRegistry = server.registryAccess().registryOrThrow(Registries.DIMENSION_TYPE);
         Registry<LevelStem> levelStemRegistry = server.registryAccess().registryOrThrow(Registries.LEVEL_STEM);
         Registry<Biome> biomeRegistry = server.registryAccess().registryOrThrow(Registries.BIOME);
+        boolean externalBiomeIntegration = hasExternalBiomeIntegration();
 
         for (LevelStem levelStem : levelStemRegistry.stream().toList()) {
             DimensionType dimensionType = levelStem.type().value();
@@ -63,8 +65,50 @@ public class KnYBiomeSpawnFixer {
             // Only modify overworld
             if (dimensionType == dimensionTypeRegistry.getOrThrow(BuiltinDimensionTypes.OVERWORLD)) {
                 ChunkGenerator chunkGenerator = levelStem.generator();
+                BiomeSource originalSource = chunkGenerator.getBiomeSource();
 
-                if (chunkGenerator.getBiomeSource() instanceof MultiNoiseBiomeSource noiseSource) {
+                /*
+                 * TerraBlender owns the biome source when BOP or
+                 * UltraTerraForged is installed. Rebuilding that source as a
+                 * vanilla MultiNoiseBiomeSource drops its registered regions
+                 * and can make the terrain generator wait on inconsistent
+                 * biome data during spawn preparation. Do not rebuild it;
+                 * the base mod's registered biomes remain available through
+                 * the external integration.
+                 */
+                if (externalBiomeIntegration) {
+                    System.err.println("[KnY-MP startup] Preserving external overworld biome source: "
+                        + originalSource.getClass().getName());
+                    Holder<Biome> externalNatagumo = getBiomeHolder(
+                        biomeRegistry, "kimetsunoyaiba", "mt_natagumo");
+                    Holder<Biome> externalYoko = getBiomeHolder(
+                        biomeRegistry, "kimetsunoyaiba", "mt_yoko");
+                    if (enhancedMountBiomes
+                        && (externalNatagumo != null || externalYoko != null)
+                        && !(originalSource instanceof EnhancedMountBiomeSource)) {
+                        /*
+                         * Keep the external source as the delegate. This adds
+                         * the deterministic Mount biomes without flattening
+                         * TerraBlender/BOP's registered regions into a new
+                         * vanilla parameter list.
+                         */
+                        chunkGenerator.biomeSource = new EnhancedMountBiomeSource(
+                            originalSource,
+                            server.getWorldData().worldGenOptions().seed(),
+                            externalNatagumo,
+                            externalYoko
+                        );
+                        System.err.println("[KnY-MP startup] Added Mount biome wrapper without "
+                            + "rebuilding the external source.");
+                    }
+                    if (com.lerdorf.kimetsunoyaibamultiplayer.config.BiomeConfig.enableBiomeFix) {
+                        System.err.println("[KnY-MP startup] External worldgen compatibility mode "
+                            + "skipped vanilla wisteria biome-source replacement.");
+                    }
+                    continue;
+                }
+
+                if (originalSource instanceof MultiNoiseBiomeSource noiseSource) {
                     try {
                         // Get the existing biome parameters
                         List<Pair<Climate.ParameterPoint, Holder<Biome>>> parameters =
@@ -342,6 +386,12 @@ public class KnYBiomeSpawnFixer {
             return Math.min(clamped, 2);
         }
         return clamped;
+    }
+
+    private static boolean hasExternalBiomeIntegration() {
+        return ModList.get().isLoaded("biomesoplenty")
+            || ModList.get().isLoaded("terrablender")
+            || ModList.get().isLoaded("ultraterraforged");
     }
 
     private static double capChance(double chance, double max) {

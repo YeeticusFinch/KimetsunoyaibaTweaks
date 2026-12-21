@@ -199,6 +199,7 @@ public class DaughterEntity extends AbstractDemonEntity {
 
     @Override
     protected void registerGoals() {
+        super.registerGoals();
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new DaughterBackstepGoal(this));
         this.goalSelector.addGoal(2, new DaughterKeepDistanceGoal(this));

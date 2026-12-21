@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "axis=x": {"model": "kimetsunoyaibamultiplayer:block/pale_oak_log_horizontal", "x": 90, "y": 90},
+    "axis=y": {"model": "kimetsunoyaibamultiplayer:block/pale_oak_log"},
+    "axis=z": {"model": "kimetsunoyaibamultiplayer:block/pale_oak_log_horizontal", "x": 90}
+  }
+}

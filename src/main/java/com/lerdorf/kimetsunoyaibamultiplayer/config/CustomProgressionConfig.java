@@ -132,17 +132,17 @@ public class CustomProgressionConfig {
                         "These are incremental costs, not cumulative totals.")
             .push("rank_progression");
 
-        mizunoeExperience = defineRankExperience(builder, "mizunoe_experience", 50, "Mizunoto -> Mizunoe");
-        kanotoExperience = defineRankExperience(builder, "kanoto_experience", 100, "Mizunoe -> Kanoto");
-        kanoeExperience = defineRankExperience(builder, "kanoe_experience", 150, "Kanoto -> Kanoe");
-        tsuchinotoExperience = defineRankExperience(builder, "tsuchinoto_experience", 200, "Kanoe -> Tsuchinoto");
-        tsuchinoeExperience = defineRankExperience(builder, "tsuchinoe_experience", 250, "Tsuchinoto -> Tsuchinoe");
-        hinotoExperience = defineRankExperience(builder, "hinoto_experience", 300, "Tsuchinoe -> Hinoto");
-        hinoeExperience = defineRankExperience(builder, "hinoe_experience", 350, "Hinoto -> Hinoe");
-        kinotoExperience = defineRankExperience(builder, "kinoto_experience", 400, "Hinoe -> Kinoto");
-        kinoeExperience = defineRankExperience(builder, "kinoe_experience", 450, "Kinoto -> Kinoe");
-        hashiraExperience = defineRankExperience(builder, "hashira_experience", 500, "Kinoe -> Hashira");
-        strongestExperience = defineRankExperience(builder, "strongest_experience", 550, "Hashira -> Strongest");
+        mizunoeExperience = defineRankExperience(builder, "mizunoe_experience", 200, "Mizunoto -> Mizunoe");
+        kanotoExperience = defineRankExperience(builder, "kanoto_experience", 400, "Mizunoe -> Kanoto");
+        kanoeExperience = defineRankExperience(builder, "kanoe_experience", 600, "Kanoto -> Kanoe");
+        tsuchinotoExperience = defineRankExperience(builder, "tsuchinoto_experience", 800, "Kanoe -> Tsuchinoto");
+        tsuchinoeExperience = defineRankExperience(builder, "tsuchinoe_experience", 1000, "Tsuchinoto -> Tsuchinoe");
+        hinotoExperience = defineRankExperience(builder, "hinoto_experience", 1200, "Tsuchinoe -> Hinoto");
+        hinoeExperience = defineRankExperience(builder, "hinoe_experience", 1400, "Hinoto -> Hinoe");
+        kinotoExperience = defineRankExperience(builder, "kinoto_experience", 1600, "Hinoe -> Kinoto");
+        kinoeExperience = defineRankExperience(builder, "kinoe_experience", 1800, "Kinoto -> Kinoe");
+        hashiraExperience = defineRankExperience(builder, "hashira_experience", 2000, "Kinoe -> Hashira");
+        strongestExperience = defineRankExperience(builder, "strongest_experience", 2200, "Hashira -> Strongest");
 
         builder.pop();
 
@@ -331,10 +331,10 @@ public class CustomProgressionConfig {
 
         guaranteeTorilGateNearOrigin = builder
             .comment("Guarantee at least one toril gate exists between 800 and 1600 blocks of (0, 0) in the overworld.",
-                    "",
-                    "On server start, if no existing toril gate is found in that distance band,",
-                    "the mod will choose a random non-ocean location in that band, paint a wisteria biome patch,",
-                    "and place a toril gate structure there.")
+                     "",
+                     "On server start, if no existing toril gate is found in that distance band,",
+                     "the mod selects a native Toril Gate random-spread candidate on land",
+                     "and places the structure there without rewriting terrain or biomes.")
             .define("guarantee_toril_gate_within_1000_of_origin", true);
 
         builder.pop();
@@ -375,17 +375,17 @@ public class CustomProgressionConfig {
             return 0;
         }
         return switch (rank) {
-            case MIZUNOE -> getConfiguredValue(mizunoeExperience, 50);
-            case KANOTO -> getConfiguredValue(kanotoExperience, 100);
-            case KANOE -> getConfiguredValue(kanoeExperience, 150);
-            case TSUCHINOTO -> getConfiguredValue(tsuchinotoExperience, 200);
-            case TSUCHINOE -> getConfiguredValue(tsuchinoeExperience, 250);
-            case HINOTO -> getConfiguredValue(hinotoExperience, 300);
-            case HINOE -> getConfiguredValue(hinoeExperience, 350);
-            case KINOTO -> getConfiguredValue(kinotoExperience, 400);
-            case KINOE -> getConfiguredValue(kinoeExperience, 450);
-            case HASHIRA -> getConfiguredValue(hashiraExperience, 500);
-            case STRONGEST -> getConfiguredValue(strongestExperience, 550);
+            case MIZUNOE -> getConfiguredValue(mizunoeExperience, 200);
+            case KANOTO -> getConfiguredValue(kanotoExperience, 400);
+            case KANOE -> getConfiguredValue(kanoeExperience, 600);
+            case TSUCHINOTO -> getConfiguredValue(tsuchinotoExperience, 800);
+            case TSUCHINOE -> getConfiguredValue(tsuchinoeExperience, 1000);
+            case HINOTO -> getConfiguredValue(hinotoExperience, 1200);
+            case HINOE -> getConfiguredValue(hinoeExperience, 1400);
+            case KINOTO -> getConfiguredValue(kinotoExperience, 1600);
+            case KINOE -> getConfiguredValue(kinoeExperience, 1800);
+            case HASHIRA -> getConfiguredValue(hashiraExperience, 2000);
+            case STRONGEST -> getConfiguredValue(strongestExperience, 2200);
             default -> 0;
         };
     }

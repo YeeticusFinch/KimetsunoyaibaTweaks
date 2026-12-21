@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderArmEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -89,6 +90,35 @@ public final class PlayerTransformationRenderer {
     public static int getBiokinesesEmergencyPhase(AbstractClientPlayer player) {
         return player == null
             ? -1 : BIOKINESES_EMERGENCY_PHASES.getOrDefault(player.getUUID(), -1);
+    }
+
+    /**
+     * Returns the exploded-phase visual offset for the shredded body.
+     *
+     * <p>The offset is intentionally relative to the player rather than a
+     * second entity. This keeps the detached body loosely following its owner
+     * while the bounded vector guarantees it never drifts more than 8.5 blocks
+     * away (and therefore remains within the requested 10-block range).</p>
+     */
+    public static Vec3 getBiokinesesEmergencyRenderOffset(
+        AbstractClientPlayer player, float partialTick) {
+        if (player == null || getBiokinesesEmergencyPhase(player) != 1) {
+            return Vec3.ZERO;
+        }
+
+        long uuidBits = player.getUUID().getMostSignificantBits()
+            ^ player.getUUID().getLeastSignificantBits();
+        double seed = (uuidBits & 0xFFFFL) * (Math.PI * 2.0D / 65536.0D);
+        double time = (player.tickCount + partialTick) * 0.04D;
+        Vec3 offset = new Vec3(
+            Math.sin(time * 0.73D + seed) * 4.5D
+                + Math.cos(time * 0.29D + seed * 1.7D) * 1.8D,
+            3.0D + Math.sin(time * 0.41D + seed * 0.8D) * 1.8D
+                + Math.cos(time * 0.17D + seed) * 0.7D,
+            Math.cos(time * 0.57D + seed) * 4.5D
+                + Math.sin(time * 0.23D + seed * 1.3D) * 1.8D);
+        double distance = offset.length();
+        return distance > 8.5D ? offset.scale(8.5D / distance) : offset;
     }
 
     public static boolean isBiokinesesFragmentDestroyed(AbstractClientPlayer player,

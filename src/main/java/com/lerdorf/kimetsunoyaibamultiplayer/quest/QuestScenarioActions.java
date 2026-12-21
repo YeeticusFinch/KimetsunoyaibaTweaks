@@ -13,6 +13,8 @@ import com.lerdorf.kimetsunoyaibamultiplayer.entities.StructureMarkerEntity;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.MovementHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.raids.CivilianStructureRegistry;
 import com.lerdorf.kimetsunoyaibamultiplayer.raids.StructureLocationCache;
+import com.lerdorf.kimetsunoyaibamultiplayer.worldgen.large.LargeTiledStructure;
+import com.lerdorf.kimetsunoyaibamultiplayer.worldgen.large.LargeTiledStructurePlacement;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -47,6 +49,8 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -56,6 +60,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import java.util.function.Predicate;
+import java.util.Optional;
 
 public final class QuestScenarioActions {
     public static final String QUEST_NPC_ID_TAG = "KnYQuestNpcId";
@@ -96,6 +101,8 @@ public final class QuestScenarioActions {
     private static final ResourceLocation VILLAGE_SWAMP = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "village_swamp");
     private static final ResourceLocation VANILLA_VILLAGE = ResourceLocation.fromNamespaceAndPath("minecraft", "village");
     private static final ResourceLocation MINESHAFT = ResourceLocation.fromNamespaceAndPath("minecraft", "mineshaft");
+    private static final ResourceLocation KAMANUE_HIDEOUT =
+        ResourceLocation.fromNamespaceAndPath(MOD_NAMESPACE, "kamanue_hideout");
     private static final ResourceLocation KAMANUE_ID = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "kamanue");
     private static final ResourceLocation TAMAYO_HOUSE =
         ResourceLocation.fromNamespaceAndPath("kimetsunoyaibamultiplayer", "tamayo_house");
@@ -173,7 +180,11 @@ public final class QuestScenarioActions {
     }
 
     public static BlockPos findNearestSlayersBloodDungeon(ServerLevel level, BlockPos origin) {
-        return findNearestStructure(level, origin, MINESHAFT, SLAYERS_BLOOD_DUNGEON_SEARCH_CHUNK_RADIUS);
+        return level.findNearestMapStructure(
+            QuestStructureTags.tagFor(KAMANUE_HIDEOUT),
+            origin,
+            SLAYERS_BLOOD_DUNGEON_SEARCH_CHUNK_RADIUS,
+            false);
     }
 
     public static BlockPos getOrStoreSlayersBloodDungeon(ServerPlayer player) {
@@ -246,7 +257,7 @@ public final class QuestScenarioActions {
             claimKamanueForQuest(existing, dungeon);
             return;
         }
-        BlockPos spawnPos = findUndergroundSpawnNear(serverLevel, dungeon, 48, 32);
+        BlockPos spawnPos = findKamanueMarker(serverLevel, dungeon, "kamanue_center");
         if (spawnPos == null) {
             return;
         }
@@ -275,6 +286,45 @@ public final class QuestScenarioActions {
     public static BlockPos findKamanuePosition(ServerPlayer player) {
         Entity kamanue = findKamanueForPlayer(player, 256.0D);
         return kamanue == null ? null : kamanue.blockPosition();
+    }
+
+    public static BlockPos resolveSlayersBloodDungeonMarker(ServerPlayer player) {
+        BlockPos dungeon = getOrStoreSlayersBloodDungeon(player);
+        if (dungeon == null) {
+            return null;
+        }
+        BlockPos entrance = findKamanueMarker((ServerLevel) player.level(), dungeon, "kamanue_entrance");
+        if (entrance != null && player.distanceToSqr(entrance.getX(), entrance.getY(), entrance.getZ())
+                > 12.0D * 12.0D) {
+            return entrance;
+        }
+        return findKamanuePosition(player);
+    }
+
+    /** Handles natural Kamanue spawns so each hideout has at most one. */
+    public static boolean handleNaturalKamanueSpawn(Mob entity, ServerLevel level, BlockPos pos) {
+        BlockPos dungeon = findNearestSlayersBloodDungeon(level, pos);
+        if (dungeon == null || entity.blockPosition().distSqr(dungeon) > 128.0D * 128.0D) {
+            return false;
+        }
+        // Natural Kamanue spawning is suppressed while a player is inside or
+        // near the hideout. Quest-controlled spawning is handled separately.
+        if (level.players().stream().anyMatch(player ->
+                player.distanceToSqr(dungeon.getX() + 0.5D, dungeon.getY() + 0.5D,
+                    dungeon.getZ() + 0.5D) < 128.0D * 128.0D)) {
+            return true;
+        }
+        if (findKamanueNearDungeon(level, dungeon, 100.0D) != null) {
+            return true;
+        }
+        BlockPos center = findKamanueMarker(level, dungeon, "kamanue_center");
+        if (center == null) {
+            return true;
+        }
+        entity.moveTo(center.getX() + 0.5D, center.getY(), center.getZ() + 0.5D,
+            entity.getYRot(), entity.getXRot());
+        claimKamanueForQuest(entity, dungeon);
+        return false;
     }
 
     public static void setKamanueHeldItem(ServerPlayer player, ItemStack stack) {
@@ -1322,6 +1372,52 @@ public final class QuestScenarioActions {
         return findNearestStructure(level, origin, structureId, 100);
     }
 
+    /**
+     * Finds a large tiled structure using the same deterministic placement
+     * lookup as the locate structure commands.
+     */
+    public static BlockPos findNearestLargeTiledStructure(ServerLevel level, BlockPos origin,
+                                                          ResourceLocation structureId, int maxRing) {
+        ResourceKey<Structure> structureKey = ResourceKey.create(Registries.STRUCTURE, structureId);
+        ResourceKey<StructureSet> structureSetKey = ResourceKey.create(
+            Registries.STRUCTURE_SET, structureId);
+        Structure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(structureKey);
+        StructureSet structureSet = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET)
+            .get(structureSetKey);
+        if (!(structure instanceof LargeTiledStructure largeTiled)
+            || !(structureSet != null
+                && structureSet.placement() instanceof LargeTiledStructurePlacement placement)) {
+            return null;
+        }
+
+        Optional<ChunkPos> nearest = placement.findNearestOrigin(
+            level.getChunkSource().getGeneratorState(), new ChunkPos(origin), maxRing);
+        if (!nearest.isEmpty()) {
+            ChunkPos originChunk = nearest.get();
+            return new BlockPos(originChunk.getMiddleBlockX(), largeTiled.foundationY(),
+                originChunk.getMiddleBlockZ());
+        }
+
+        // Fallback for worlds where the custom placement cache has not yet
+        // populated a ring candidate but vanilla structure lookup can see a
+        // generated mansion.
+        BlockPos generatedStructure = level.findNearestMapStructure(
+            QuestStructureTags.tagFor(structureId), origin, 512, false);
+        return generatedStructure == null ? null
+            : new BlockPos(generatedStructure.getX(), largeTiled.foundationY(),
+                generatedStructure.getZ());
+    }
+
+    private static BlockPos findKamanueMarker(ServerLevel level, BlockPos center, String markerId) {
+        return level.getEntitiesOfClass(StructureMarkerEntity.class,
+                new AABB(center).inflate(128.0D, 128.0D, 128.0D),
+                marker -> marker.isAlive() && markerId.equals(marker.getMarkerId()))
+            .stream()
+            .min(Comparator.comparingDouble(marker -> marker.distanceToSqr(center.getX(), center.getY(), center.getZ())))
+            .map(StructureMarkerEntity::blockPosition)
+            .orElse(null);
+    }
+
     public static BlockPos findNearestStructure(ServerLevel level, BlockPos origin,
                                                 ResourceLocation structureId, int chunkRadius) {
         BlockPos nearest = level.findNearestMapStructure(
@@ -1330,6 +1426,12 @@ public final class QuestScenarioActions {
             return null;
         }
         int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, nearest.getX(), nearest.getZ());
+        // An unloaded structure chunk can report the dimension minimum
+        // (-64) instead of a real surface height. Keep the waypoint usable
+        // without exposing that placeholder as a destination height.
+        if (y <= level.getMinBuildHeight()) {
+            y = origin.getY();
+        }
         return new BlockPos(nearest.getX(), y, nearest.getZ());
     }
 

@@ -256,22 +256,22 @@ During the Mount Natagumo quest, there will be a variable counter that keeps tra
 
 Step 1: Travel to Mount Natagumo, Inosuke and Zenitsu will stay since they’re still recovering, meet Tanjiro outside the Wisteria house, he’ll tell you he came to rest as he’s wounded by entirely different battles, he carries Nezuko on his back (this way you will fight the demons alone)
 
-Talk to Tanjiro. The waypoint will point to Tanjiro (in the `kimetsunoyaiba:house_1` structure, if there is no tanjiro entity in that structure, then one will spawn). If the player isn't near a `kimetsunoyaiba:house_1` structure, then the waypoint will point towards the nearest `kimetsunoyaiba:house_1` structure. Inosuke will be standing next to Tanjiro (if there is an inosuke entity in the `kimetsunoyaiba:house_1` structure, then Inosuke will pathfind/teleport over to be 2 blocks away from Tanjiro, otherwise a new inosuke will spawn).
+Talk to Tanjiro. The quest starts at the nearest `kimetsunoyaibamultiplayer:wisteria_house` structure, and the waypoint points to Tanjiro outside it. If there is no Tanjiro entity in that structure, one will spawn. Inosuke will be standing 2 blocks away from Tanjiro; an existing Inosuke will be moved there, otherwise a new Inosuke will spawn. Tanjiro carries Nezuko on his back.
 
-20 ticks between each dialog line:
+40 ticks between each dialog line. After the first Kasugai Crow caw, wait an additional 60 ticks before continuing:
 
 Tanjiro: I came here to rest and recover from my battles.
 Tanjiro: I am chasing a dangerous demon who goes by the name "Mukago".
-Inosuke: Then I shall come with you!
+Inosuke: Then I shall come with you, Kampachiro!
 Kasugai Crow: CAWWWW!
 Zenitsu: A Kasugai Crow!
 Inosuke: Let's eat it!
 Kasugai Crow: CAWWWW! There's trouble on Mount Natagumo!
 Tanjiro: [insert player username], you shall go to Mount Natagumo in the meantime.
 
-The waypoint will then point towards the nearest Mount Natagumo (we have a function for locating mount natagumo)
+The waypoint will then point towards the closest edge of the nearest Mount Natagumo, using the peak location and Mount Natagumo radius.
 
-Step 2: Arrive to Mt Natagumo, meet Murata at the start of the mountain, he’ll warn you of what happened to his fellow demon slayers, enter the mount.
+Step 2: Arrive at the edge of Mt Natagumo, meet Murata at the start of the mountain, he’ll warn you of what happened to his fellow demon slayers, enter the mount.
 
 Once the player gets near Mount Natagumo (within 20 blocks of the edge of Mount Natagumo, not the peak, but the edge), Murata will spawn right on the edge of Mount Natagumo.
 

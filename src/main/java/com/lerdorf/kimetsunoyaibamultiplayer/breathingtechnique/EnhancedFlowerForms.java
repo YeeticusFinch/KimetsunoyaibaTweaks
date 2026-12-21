@@ -378,6 +378,8 @@ public class EnhancedFlowerForms {
                     GuardStateHelper.clearGuardState(entity);
                     setCancelAttackSwing(entity, false);
                 }, 20);
+                AbilityScheduler.scheduleOnce(entity, () -> MovementHelper.resetStepHeight(entity),
+                    totalDuration);
             }
         );
     }
@@ -567,6 +569,15 @@ public class EnhancedFlowerForms {
                     entity.getPersistentData().remove("flower_form2_tick");
                     GuardStateHelper.clearGuardState(entity);
                     setCancelAttackSwing(entity, false);
+                    if (entity instanceof Player) {
+                        for (String animation : animations) {
+                            AnimationHelper.stopAnimation(entity, animation);
+                        }
+                    } else {
+                        // Mob animation stop packets stop the active GeckoLib
+                        // animation as a whole, including the occasional "guard".
+                        AnimationHelper.stopAnimation(entity, "guard");
+                    }
                 }, totalDuration + 5);
             }
         );

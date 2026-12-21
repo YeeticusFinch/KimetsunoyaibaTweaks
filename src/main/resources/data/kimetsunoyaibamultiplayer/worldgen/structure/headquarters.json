@@ -7,7 +7,7 @@
   "tile_size": 48,
   "tiles_x": 4,
   "tiles_z": 4,
-  "tiles_per_sector": 4,
+  "tiles_per_sector": 16,
   "placement_spacing": 64,
   "placement_salt": 481927365,
   "ring_spacing": 4000,

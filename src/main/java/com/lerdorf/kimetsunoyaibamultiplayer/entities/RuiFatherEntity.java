@@ -22,7 +22,6 @@ import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.RestrictSunGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
@@ -98,8 +97,8 @@ public class RuiFatherEntity extends AbstractDemonEntity {
 
     @Override
     protected void registerGoals() {
+        super.registerGoals();
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new RestrictSunGoal(this));
         this.goalSelector.addGoal(2, new RuiFatherCombatGoal());
         this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 0.85D));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 10.0F));
@@ -339,12 +338,12 @@ public class RuiFatherEntity extends AbstractDemonEntity {
 
     @Override
     protected String resolveWalkAnimation() {
-        return "giant_walk2";
+        return "giant_walk";
     }
 
     @Override
     protected String resolveSprintAnimation() {
-        return "giant_walk2";
+        return "giant_walk";
     }
 
     @Override

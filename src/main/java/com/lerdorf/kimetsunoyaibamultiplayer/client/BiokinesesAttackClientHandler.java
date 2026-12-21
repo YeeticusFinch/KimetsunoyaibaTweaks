@@ -25,6 +25,7 @@ public final class BiokinesesAttackClientHandler {
 
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null
+            || PlayerTransformationRenderer.isBiokinesesEmergency(minecraft.player)
             || !Biokineses.isBiokinesesItem(minecraft.player.getMainHandItem())) {
             return;
         }

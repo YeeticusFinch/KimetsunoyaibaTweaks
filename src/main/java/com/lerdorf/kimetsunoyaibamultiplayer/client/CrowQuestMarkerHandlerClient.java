@@ -102,6 +102,16 @@ public class CrowQuestMarkerHandlerClient {
         if (!EntityConfig.crowEnhancementsEnabled || !EntityConfig.crowAutoDetectQuests) {
             return;
         }
+        // Meditation navigation already sends the waypoint packet with its
+        // dedicated cave sound. Do not parse its chat confirmation again,
+        // because auto-detection would add a default crow caw.
+        if (message != null
+            && (message.contains("[Meditation]")
+                || message.contains("[Orochi]")
+                || message.contains("[Eye Familiar]")
+                || message.contains("[Princess Poodle]"))) {
+            return;
+        }
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {

@@ -85,11 +85,22 @@ public class FamiliarCageItem extends BlockItem {
         if (QuestProgressionManager.handleQuestEntityInteract(
                 serverPlayer,
                 MeditationMenuService.resolveRoleForProgression(serverPlayer),
-                "Crow")) {
+                familiarWaypointSpeaker(tag.getCompound("FamiliarEntity")))) {
             return InteractionResultHolder.success(stack);
         }
 
         return InteractionResultHolder.pass(stack);
+    }
+
+    private static String familiarWaypointSpeaker(CompoundTag tag) {
+        return switch (tag.getString("id")) {
+            case "kimetsunoyaibamultiplayer:orochi", "orochi" -> "Orochi";
+            case "kimetsunoyaibamultiplayer:eye_familiar", "eye_familiar" -> "Eye Familiar";
+            case "kimetsunoyaibamultiplayer:princess", "princess" -> "Princess Poodle";
+            case "kimetsunoyaiba:kasugai_crow", "kasugai_crow",
+                 "kimetsunoyaibamultiplayer:geckolib_crow", "geckolib_crow" -> "Crow";
+            default -> "Crow";
+        };
     }
 
     @Override

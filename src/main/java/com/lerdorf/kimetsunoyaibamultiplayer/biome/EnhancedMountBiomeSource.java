@@ -207,10 +207,10 @@ public final class EnhancedMountBiomeSource extends BiomeSource {
     }
 
     /** Returns the local mountain target used by the river; it never carries height downstream. */
-    public double natagumoTargetSurfaceHeight(int blockX, int blockZ, double profile) {
+    public double natagumoTargetSurfaceHeight(long sourceSeed, int blockX, int blockZ, double profile) {
         double clampedProfile = clamp(profile, 0.0, 1.0);
         double targetHeight = lerp(NATAGUMO_BASE_Y, NATAGUMO_TARGET_SUMMIT_Y, clampedProfile)
-                + detailNoise(seed, blockX, blockZ) * clampedProfile;
+                + detailNoise(sourceSeed, blockX, blockZ) * clampedProfile;
         targetHeight = NATAGUMO_BASE_Y + (targetHeight - NATAGUMO_BASE_Y) * natagumoHeightScale();
         return clamp(targetHeight, NATAGUMO_BASE_Y, natagumoMaxSurfaceY());
     }
@@ -346,13 +346,29 @@ public final class EnhancedMountBiomeSource extends BiomeSource {
     /** Returns the vertical shift applied to vanilla density sampling at a position. */
     public double terrainOffset(int blockX, int blockZ, Climate.Sampler sampler) {
         double profile = natagumoTerrainProfile(blockX, blockZ, sampler);
-        double targetHeight = natagumoTargetSurfaceHeight(blockX, blockZ, profile);
+        double targetHeight = natagumoTargetSurfaceHeight(seed, blockX, blockZ, profile);
         return Math.max(0.0, targetHeight - NATAGUMO_BASE_Y);
     }
 
-    private boolean isOceanAt(int blockX, int blockZ, Climate.Sampler sampler) {
+    /**
+     * Checks the original biome source rather than this wrapper. The wrapper
+     * may intentionally expose Natagumo over an ocean when ocean replacement
+     * is enabled, but structures still must not use ocean as their foundation.
+     */
+    public boolean isBaseOceanAt(int blockX, int blockZ, Climate.Sampler sampler) {
         Holder<Biome> baseBiome = delegate.getNoiseBiome(blockX >> 2, 16, blockZ >> 2, sampler);
         return baseBiome.is(BiomeTags.IS_OCEAN);
+    }
+
+    public boolean isBaseWaterOrBeachAt(int blockX, int blockZ, Climate.Sampler sampler) {
+        Holder<Biome> baseBiome = delegate.getNoiseBiome(blockX >> 2, 16, blockZ >> 2, sampler);
+        return baseBiome.is(BiomeTags.IS_OCEAN)
+            || baseBiome.is(BiomeTags.IS_RIVER)
+            || baseBiome.is(BiomeTags.IS_BEACH);
+    }
+
+    private boolean isOceanAt(int blockX, int blockZ, Climate.Sampler sampler) {
+        return isBaseOceanAt(blockX, blockZ, sampler);
     }
 
     private static double distance(int centerX, int centerZ, int blockX, int blockZ) {
@@ -377,7 +393,10 @@ public final class EnhancedMountBiomeSource extends BiomeSource {
             return 0.0;
         }
         double t = clamp(1.0 - distance / radius, 0.0, 1.0);
-        return smootherStep(t);
+        // Use a broad cubic falloff at the mountain boundary. The previous
+        // quintic curve held the elevated terrain too long and then produced
+        // a visually abrupt plateau/cliff at the outer edge.
+        return smooth(t);
     }
 
     private static double terrainStrength(NatagumoRegion region) {
@@ -492,6 +511,30 @@ public final class EnhancedMountBiomeSource extends BiomeSource {
 
     public static int natagumoMaxSurfaceY() {
         return Math.max(100, Math.min(280, EnhancedMountBiomeConfig.natagumoMaxSurfaceY));
+    }
+
+    /**
+     * Minimum solid surface used when an enhanced Natagumo region replaces an
+     * ocean. This prevents the vanilla ocean water level from remaining at the
+     * mountain's base.
+     */
+    public static int natagumoLandBaseY() {
+        return (int) NATAGUMO_BASE_Y;
+    }
+
+    /** Estimates a Natagumo surface without requiring the target chunk to load. */
+    public static int estimateNatagumoSurfaceY(long seed, int blockX, int blockZ) {
+        NatagumoRegion region = getNatagumoRegion(seed, blockX, blockZ);
+        if (region == null) {
+            return natagumoLandBaseY();
+        }
+        double profile = terrainStrength(region);
+        double clampedProfile = clamp(profile, 0.0, 1.0);
+        double targetHeight = lerp(NATAGUMO_BASE_Y, NATAGUMO_TARGET_SUMMIT_Y, clampedProfile)
+            + detailNoise(seed, blockX, blockZ) * clampedProfile;
+        targetHeight = NATAGUMO_BASE_Y
+            + (targetHeight - NATAGUMO_BASE_Y) * natagumoHeightScale();
+        return (int) Math.round(clamp(targetHeight, NATAGUMO_BASE_Y, natagumoMaxSurfaceY()));
     }
 
     private static double natagumoHeightScale() {

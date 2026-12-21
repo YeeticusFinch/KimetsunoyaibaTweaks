@@ -1,0 +1,9 @@
+{
+  "parent": "kimetsunoyaibamultiplayer:block/dark_bamboo_fence_side_alt",
+  "textures": {
+    "particle": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fence",
+    "edge": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fence",
+    "pane": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fence"
+  },
+  "render_type": "cutout"
+}

@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "kimetsunoyaibamultiplayer:wisteria_fence_gate"
+    "kimetsunoyaibamultiplayer:wisteria_fence_gate",
+    "kimetsunoyaibamultiplayer:asakusa_fence_gate",
+    "kimetsunoyaibamultiplayer:pale_oak_fence_gate"
   ]
 }

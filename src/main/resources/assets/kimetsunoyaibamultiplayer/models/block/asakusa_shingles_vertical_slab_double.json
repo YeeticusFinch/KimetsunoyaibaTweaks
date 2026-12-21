@@ -1,0 +1,7 @@
+{
+  "parent": "kimetsunoyaibamultiplayer:block/vertical_slab_double",
+  "textures": {
+    "0": "kimetsunoyaibamultiplayer:block/asakusa_shingles",
+    "particle": "kimetsunoyaibamultiplayer:block/asakusa_shingles"
+  }
+}

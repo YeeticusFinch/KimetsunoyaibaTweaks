@@ -61,6 +61,7 @@ public final class KyogaiDrumsArt {
     public static final int FORM_BACK_DRUM_TARGET = 3706;
 
     private static final int DRUM_HIT_TICKS = 15;
+    private static final int DRUM_ANIMATION_TICKS = 25;
     private static final int GRAVITY_CHANGE_DELAY_TICKS = 10;
     private static final int FIELD_SIZE = 30;
     private static final int FIELD_INFLATION = 3;
@@ -114,8 +115,13 @@ public final class KyogaiDrumsArt {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
-        if (entity instanceof Player player) {
-            KnYAPI.playAnimation(player, "kimetsunoyaibamultiplayer:" + animation, 25);
+        if (entity instanceof KyogaiEntity kyogai) {
+            // Kyogai is a GeckoLib entity, so PlayerAnimator cannot drive his
+            // model. The synced animation state is consumed by KyogaiEntity's
+            // GeckoLib controller on every client.
+            kyogai.playGeckoAnimation(animation, DRUM_ANIMATION_TICKS);
+        } else if (entity instanceof Player player) {
+            KnYAPI.playAnimation(player, "kimetsunoyaibamultiplayer:" + animation, DRUM_ANIMATION_TICKS);
         }
         AbilityScheduler.scheduleOnce(entity, () -> {
             if (!entity.isAlive()) {

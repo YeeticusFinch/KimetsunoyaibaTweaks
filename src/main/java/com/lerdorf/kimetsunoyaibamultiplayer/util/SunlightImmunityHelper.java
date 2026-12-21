@@ -191,6 +191,60 @@ public final class SunlightImmunityHelper {
         return !entity.isInWaterRainOrBubble() && !entity.isUnderWater();
     }
 
+    /**
+     * Returns whether a non-immune entity needs to seek shade now. The
+     * pre-dawn check intentionally begins before {@link ServerLevel#isDay()}
+     * becomes true, preventing demons from remaining exposed at the end of
+     * the night.
+     */
+    public static boolean isSunlightThreatened(LivingEntity entity) {
+        if (entity == null || !(entity.level() instanceof ServerLevel serverLevel)) {
+            return false;
+        }
+        if (isInBurningSunlight(entity)) {
+            return true;
+        }
+        if (serverLevel.isDay() || !isSunriseImminent(serverLevel)) {
+            return false;
+        }
+        return !entity.isInWaterRainOrBubble()
+            && !entity.isUnderWater()
+            && isEntitySkyExposed(serverLevel, entity, false);
+    }
+
+    /**
+     * Sunrise begins shortly after the final 1,200 ticks of the Minecraft
+     * night. Keep this separate from isDay(), which is still false here.
+     */
+    public static boolean isSunriseImminent(ServerLevel level) {
+        if (level == null || level.isDay()) {
+            return false;
+        }
+        long timeOfDay = Math.floorMod(level.getDayTime(), 24000L);
+        return timeOfDay >= 24000L - 1200L;
+    }
+
+    /**
+     * Checks sky exposure at an entity's body, eye, and top positions while
+     * ignoring rain. This is used for selecting a genuinely shaded target.
+     */
+    public static boolean isSkyExposedAt(ServerLevel level, BlockPos pos) {
+        if (level == null || pos == null) {
+            return false;
+        }
+        // Check the space occupied by a normal-to-large biped, not only its
+        // feet. This prevents selecting a target where the body is shaded
+        // but its head still reaches into the sunlight.
+        return isSkyExposed(level, pos, true)
+            || isSkyExposed(level, pos.above(), true)
+            || isSkyExposed(level, pos.above(2), true)
+            || isSkyExposed(level, pos.above(3), true);
+    }
+
+    public static boolean isSkyExposedAt(net.minecraft.world.level.Level level, BlockPos pos) {
+        return level instanceof ServerLevel serverLevel && isSkyExposedAt(serverLevel, pos);
+    }
+
     public static boolean isInSunlightExposure(LivingEntity entity) {
         if (entity == null || !(entity.level() instanceof ServerLevel serverLevel) || !serverLevel.isDay()) {
             return false;

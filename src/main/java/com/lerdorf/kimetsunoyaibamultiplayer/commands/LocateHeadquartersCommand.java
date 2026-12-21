@@ -37,6 +37,11 @@ public final class LocateHeadquartersCommand {
         dispatcher.register(Commands.literal("locateheadquarters")
             .requires(source -> source.hasPermission(2))
             .executes(context -> locate(context.getSource())));
+        dispatcher.register(Commands.literal("locate")
+            .then(Commands.literal("structure")
+                .then(Commands.literal(KimetsunoyaibaMultiplayer.MODID + ":headquarters")
+                    .requires(source -> source.hasPermission(2))
+                    .executes(context -> locate(context.getSource())))));
     }
 
     private static int locate(CommandSourceStack source) {

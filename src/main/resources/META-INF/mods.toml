@@ -90,6 +90,14 @@ description='''${mod_description}'''
     ordering="AFTER"
     side="BOTH"
 
+# Optional Realistic Death compatibility for tagged GeckoLib bipeds.
+[[dependencies.${mod_id}]]
+    modId="realisticdeath"
+    mandatory=false
+    versionRange="[0.1.8,)"
+    ordering="AFTER"
+    side="CLIENT"
+
 [[dependencies.${mod_id}]]
     modId="kny_worlds"
     mandatory=true

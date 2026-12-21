@@ -19,8 +19,25 @@ import javax.annotation.Nullable;
 
 /** Zenitsu, using the named breathing-slayer AI and his enhanced First Form Thunder Breathing. */
 public class ZenitsuEntity extends BreathingSlayerEntity {
+    private static final ResourceLocation DEMONIZED_TEXTURE =
+        ResourceLocation.fromNamespaceAndPath(
+            "kimetsunoyaibamultiplayer", "textures/entity/oni_zenitsu.png");
+    private static final ResourceLocation DEMONIZED_EYES_TEXTURE =
+        ResourceLocation.fromNamespaceAndPath(
+            "kimetsunoyaibamultiplayer", "textures/entity/oni_zenitsu_eyes.png");
+
     public ZenitsuEntity(EntityType<? extends BreathingSlayerEntity> entityType, Level level) {
         super(entityType, level);
+    }
+
+    @Override
+    public ResourceLocation getDemonizedTextureOverride() {
+        return DEMONIZED_TEXTURE;
+    }
+
+    @Override
+    public ResourceLocation getDemonizedEyesTextureOverride() {
+        return DEMONIZED_EYES_TEXTURE;
     }
 
     @Override

@@ -15,6 +15,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.Log;
 import com.lerdorf.kimetsunoyaibamultiplayer.api.SwordMetadataRegistry;
 import com.lerdorf.kimetsunoyaibamultiplayer.api.SwordRegistry;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.ParticleConfig;
+import com.lerdorf.kimetsunoyaibamultiplayer.items.NichirinSwordBlack;
 import com.mojang.logging.LogUtils;
 import org.joml.Vector3f;
 
@@ -252,6 +253,17 @@ public class SwordParticleMapping {
             }
         }
 
+        // Black swords are dynamically assigned a breathing style per stack,
+        // so their style particle must be resolved from the assigned style
+        // instead of the generic "black" item ID.
+        String styleId = getBreathingStyleId(swordItem);
+        if (styleId != null) {
+            var style = com.lerdorf.kimetsunoyaibamultiplayer.api.BreathingStyleRegistry.getStyle(styleId);
+            if (style != null && style.getDefaultParticle() != null) {
+                return style.getDefaultParticle();
+            }
+        }
+
         if ("love_breathing".equals(getBreathingStyleId(swordItem))) {
             return LOVE_PINK_DUST_PARTICLE;
         }
@@ -319,6 +331,13 @@ public class SwordParticleMapping {
     private static String getBreathingStyleId(ItemStack swordItem) {
         if (swordItem == null || swordItem.isEmpty()) {
             return null;
+        }
+
+        if (swordItem.getItem() instanceof NichirinSwordBlack) {
+            String assignedStyle = NichirinSwordBlack.getAssignedStyleId(swordItem);
+            if (assignedStyle != null) {
+                return assignedStyle;
+            }
         }
 
         SwordRegistry.RegisteredSword registeredSword = SwordRegistry.getSword(swordItem.getItem());

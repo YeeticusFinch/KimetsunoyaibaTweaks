@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.lerdorf.kimetsunoyaibamultiplayer.mixin.ChunkGeneratorStructureStateAccessor;
+import com.lerdorf.kimetsunoyaibamultiplayer.biome.EnhancedMountBiomeSource;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.Holder;
@@ -275,16 +276,38 @@ public final class LargeTiledStructurePlacement extends StructurePlacement {
 
     private boolean isLandOrigin(ChunkGeneratorStructureState state, ChunkPos origin) {
         BiomeSource biomeSource = ((ChunkGeneratorStructureStateAccessor) state).kimetsu$getBiomeSource();
+        if (biomeSource instanceof EnhancedMountBiomeSource
+            && EnhancedMountBiomeSource.isNearNatagumoRegion(
+                state.getLevelSeed(), origin.getMiddleBlockX(), origin.getMiddleBlockZ(), 512.0D)) {
+            // EnhancedMountStructureMixin deliberately reserves this area for
+            // Natagumo, so do not select a mansion candidate that worldgen
+            // will later cancel.
+            return false;
+        }
         int halfWidth = rotatedWidth() / 2;
         int halfDepth = rotatedDepth() / 2;
         int[] xOffsets = {-halfWidth, 0, halfWidth};
         int[] zOffsets = {-halfDepth, 0, halfDepth};
         for (int xOffset : xOffsets) {
             for (int zOffset : zOffsets) {
-                Holder<Biome> biome = biomeSource.getNoiseBiome(
-                    QuartPos.fromBlock(origin.getMiddleBlockX() + xOffset), 0,
-                    QuartPos.fromBlock(origin.getMiddleBlockZ() + zOffset), state.randomState().sampler());
-                if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_RIVER) || biome.is(BiomeTags.IS_BEACH)) {
+                int sampleX = origin.getMiddleBlockX() + xOffset;
+                int sampleZ = origin.getMiddleBlockZ() + zOffset;
+                boolean waterBiome;
+                if (biomeSource instanceof EnhancedMountBiomeSource enhanced) {
+                    // Do not use the wrapped biome result here: Natagumo can
+                    // replace an ocean biome for terrain generation, but a
+                    // mansion foundation must still be placed on real land.
+                    waterBiome = enhanced.isBaseWaterOrBeachAt(sampleX, sampleZ,
+                        state.randomState().sampler());
+                } else {
+                    Holder<Biome> biome = biomeSource.getNoiseBiome(
+                        QuartPos.fromBlock(sampleX), 0, QuartPos.fromBlock(sampleZ),
+                        state.randomState().sampler());
+                    waterBiome = biome.is(BiomeTags.IS_OCEAN)
+                        || biome.is(BiomeTags.IS_RIVER)
+                        || biome.is(BiomeTags.IS_BEACH);
+                }
+                if (waterBiome) {
                     return false;
                 }
             }

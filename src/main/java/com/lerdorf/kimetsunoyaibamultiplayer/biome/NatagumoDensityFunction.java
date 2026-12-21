@@ -65,6 +65,7 @@ public final class NatagumoDensityFunction implements DensityFunction {
         private final int minY;
         private final int maxY;
         private final int searchStep;
+        private final UltraTerrainHeight ultraHeight;
         private final Long2DoubleOpenHashMap offsets = new Long2DoubleOpenHashMap(289);
         private long heightSearches;
 
@@ -75,6 +76,7 @@ public final class NatagumoDensityFunction implements DensityFunction {
             minY = settings.minY();
             maxY = minY + settings.height();
             searchStep = settings.getCellHeight();
+            ultraHeight = UltraTerrainHeight.create(context.state());
             noise = new NatagumoNoiseSampler(context.state().router().finalDensity(),
                     settings.getCellWidth(), searchStep, context.blender());
             offsets.defaultReturnValue(Double.NaN);
@@ -89,7 +91,10 @@ public final class NatagumoDensityFunction implements DensityFunction {
             double profile = source.natagumoTerrainProfile(x, z, climate);
             offset = 0.0;
             if (profile > 0.0) {
-                double base = vanillaHeight(x, z);
+                double base = ultraHeight == null ? Double.NaN : ultraHeight.get(x, z);
+                if (!Double.isFinite(base)) {
+                    base = vanillaHeight(x, z);
+                }
                 offset = source.natagumoSurfaceHeight(x, z, base, profile) - base;
             }
             // Normal chunk + border sampling fits without eviction. Bound unusual

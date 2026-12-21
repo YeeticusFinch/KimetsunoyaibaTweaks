@@ -213,8 +213,8 @@ public final class QuestProgressionHandler {
         if (CustomProgressionConfig.isCustomProgressionEnabled()
             && event.getLevel().getBlockState(event.getPos()).getBlock() instanceof FamiliarCageBlock
             && event.getLevel().getBlockEntity(event.getPos()) instanceof FamiliarCageBlockEntity cage
-            && isKasugaiCrowTag(cage.getFamiliarTag())
-            && handleCrowWaypointBlockClick(event, player)) {
+            && (!cage.isOccupied() || !cage.isOwnedBy(player))
+            && handleFamiliarWaypointBlockClick(event, player, cage.getFamiliarTag())) {
             return;
         }
 
@@ -233,9 +233,21 @@ public final class QuestProgressionHandler {
     }
 
     private static boolean handleCrowWaypointBlockClick(PlayerInteractEvent.RightClickBlock event,
-                                                         ServerPlayer player) {
+                                                          ServerPlayer player) {
+        return handleWaypointBlockClick(event, player, "Crow");
+    }
+
+    private static boolean handleFamiliarWaypointBlockClick(PlayerInteractEvent.RightClickBlock event,
+                                                             ServerPlayer player,
+                                                             net.minecraft.nbt.CompoundTag familiarTag) {
+        String speaker = familiarWaypointSpeaker(familiarTag);
+        return speaker != null && handleWaypointBlockClick(event, player, speaker);
+    }
+
+    private static boolean handleWaypointBlockClick(PlayerInteractEvent.RightClickBlock event,
+                                                    ServerPlayer player, String speaker) {
         PlayerRole role = MeditationMenuService.resolveRoleForProgression(player);
-        if (!QuestProgressionManager.handleQuestEntityInteract(player, role, "Crow")) {
+        if (!QuestProgressionManager.handleQuestEntityInteract(player, role, speaker)) {
             return false;
         }
         event.setCanceled(true);
@@ -243,9 +255,18 @@ public final class QuestProgressionHandler {
         return true;
     }
 
-    private static boolean isKasugaiCrowTag(net.minecraft.nbt.CompoundTag tag) {
-        return tag != null
-            && "kimetsunoyaiba:kasugai_crow".equals(tag.getString("id"));
+    private static String familiarWaypointSpeaker(net.minecraft.nbt.CompoundTag tag) {
+        if (tag == null || !tag.contains("id")) {
+            return null;
+        }
+        return switch (tag.getString("id")) {
+            case "kimetsunoyaibamultiplayer:orochi", "orochi" -> "Orochi";
+            case "kimetsunoyaibamultiplayer:eye_familiar", "eye_familiar" -> "Eye Familiar";
+            case "kimetsunoyaibamultiplayer:princess", "princess" -> "Princess Poodle";
+            case "kimetsunoyaiba:kasugai_crow", "kasugai_crow",
+                 "kimetsunoyaibamultiplayer:geckolib_crow", "geckolib_crow" -> "Crow";
+            default -> null;
+        };
     }
 
     @SubscribeEvent

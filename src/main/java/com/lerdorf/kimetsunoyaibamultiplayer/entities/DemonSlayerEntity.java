@@ -138,6 +138,17 @@ public class DemonSlayerEntity extends BreathingSlayerEntity {
     private int superSeniorSwordSwitchTicks = 0;
     private int fleeRepathTicks = 0;
     private boolean sheathPreferenceInitialized = false;
+    /**
+     * Cached level-zero armor loadout.
+     *
+     * <p>Level-zero slayers intentionally have a small chance of spawning with
+     * leather armor.  That choice is entity state, not a property that should
+     * be rerolled whenever a renderer, corpse mod, or loadout refresh asks for
+     * the equipment.  Realistic Death copies the live equipment slots at death,
+     * so keeping this accessor stable also prevents the corpse from disagreeing
+     * with the living entity.</p>
+     */
+    private ItemStack[] levelZeroArmor;
     private int movementAnimationGraceTicks = 0;
     private boolean movementAnimationLatched = false;
     private int sprintAnimationGraceTicks = 0;
@@ -155,6 +166,9 @@ public class DemonSlayerEntity extends BreathingSlayerEntity {
 
     @Override
     protected void registerGoals() {
+        this.goalSelector.addGoal(0,
+            new com.lerdorf.kimetsunoyaibamultiplayer.entities.ai.SunlightShelterGoal(this));
+
         // Priority 0: Breathing forms
         this.goalSelector.addGoal(0, new com.lerdorf.kimetsunoyaibamultiplayer.entities.ai.BreathingFormAttackGoal(this));
 
@@ -407,21 +421,35 @@ public class DemonSlayerEntity extends BreathingSlayerEntity {
     @Override
     public ItemStack[] getArmorEquipment() {
         if (getPowerLevel() == 0) {
-        	// Random chance for leather armor for power level 0
-            if (Math.random() < 0.1)
-            {
-                return new ItemStack[]{ItemStack.EMPTY, new ItemStack(Items.LEATHER_CHESTPLATE), new ItemStack(Items.LEATHER_LEGGINGS), new ItemStack(Items.LEATHER_BOOTS)};
+            if (this.levelZeroArmor == null) {
+                // Roll once per entity.  Subsequent calls must describe the
+                // same loadout rather than silently changing its equipment.
+                if (this.random.nextFloat() < 0.1F) {
+                    this.levelZeroArmor = new ItemStack[]{
+                        ItemStack.EMPTY,
+                        new ItemStack(Items.LEATHER_CHESTPLATE),
+                        new ItemStack(Items.LEATHER_LEGGINGS),
+                        new ItemStack(Items.LEATHER_BOOTS)
+                    };
+                } else if (this.random.nextFloat() < 0.15F) {
+                    this.levelZeroArmor = new ItemStack[]{
+                        ItemStack.EMPTY,
+                        new ItemStack(Items.LEATHER_CHESTPLATE),
+                        ItemStack.EMPTY,
+                        new ItemStack(Items.LEATHER_BOOTS)
+                    };
+                } else if (this.random.nextFloat() < 0.2F) {
+                    this.levelZeroArmor = new ItemStack[]{
+                        ItemStack.EMPTY,
+                        new ItemStack(Items.LEATHER_CHESTPLATE),
+                        ItemStack.EMPTY,
+                        ItemStack.EMPTY
+                    };
+                } else {
+                    this.levelZeroArmor = emptyArmorLoadout();
+                }
             }
-            if (Math.random() < 0.15)
-            {
-                return new ItemStack[]{ItemStack.EMPTY, new ItemStack(Items.LEATHER_CHESTPLATE), ItemStack.EMPTY, new ItemStack(Items.LEATHER_BOOTS)};
-            }
-            if (Math.random() < 0.2)
-            {
-                return new ItemStack[]{ItemStack.EMPTY, new ItemStack(Items.LEATHER_CHESTPLATE), ItemStack.EMPTY, ItemStack.EMPTY};
-            }
-            // Otherwise, no armor for power level 0
-            return new ItemStack[]{ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY};
+            return copyArmorLoadout(this.levelZeroArmor);
         }
 
         // Standard demon slayer uniform from base mod
@@ -470,6 +498,20 @@ public class DemonSlayerEntity extends BreathingSlayerEntity {
         };
     }
 
+    private static ItemStack[] emptyArmorLoadout() {
+        return new ItemStack[]{
+            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY
+        };
+    }
+
+    private static ItemStack[] copyArmorLoadout(ItemStack[] source) {
+        ItemStack[] copy = new ItemStack[source.length];
+        for (int i = 0; i < source.length; i++) {
+            copy[i] = source[i].copy();
+        }
+        return copy;
+    }
+
     // --- Attributes ---
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -497,7 +539,7 @@ public class DemonSlayerEntity extends BreathingSlayerEntity {
         assignValidSwordWithRetries();
 
         // 2. Choose texture variant
-        int maxTextures = 6;
+        int maxTextures = isFemale() ? 9 : 6;
         setTextureIndex(this.random.nextInt(maxTextures));
 
         // 3. Assign random rank 0-12
@@ -995,6 +1037,16 @@ public class DemonSlayerEntity extends BreathingSlayerEntity {
 
         // Re-apply power level bonuses on load
         int powerLevel = getPowerLevel();
+        // The superclass has already restored ArmorItems. Preserve that
+        // level-zero choice instead of generating a new leather roll.
+        if (powerLevel == 0 && tag.contains("ArmorItems")) {
+            this.levelZeroArmor = new ItemStack[]{
+                this.getItemBySlot(EquipmentSlot.HEAD).copy(),
+                this.getItemBySlot(EquipmentSlot.CHEST).copy(),
+                this.getItemBySlot(EquipmentSlot.LEGS).copy(),
+                this.getItemBySlot(EquipmentSlot.FEET).copy()
+            };
+        }
         configurePowerLevelLoadout(powerLevel);
         applyAttackSpeedBonus();
         updateSeniorNameForLevel(powerLevel);

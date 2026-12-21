@@ -18,6 +18,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -34,6 +37,10 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 public class KyogaiEntity extends Monster implements GeoEntity {
     private static final String QUEST_DAMAGE_PROTECTED = "KnYKyogaiQuestDamageProtected";
     private static final String QUEST_PHASE_THRESHOLD_REACHED = "KnYKyogaiPhaseThresholdReached";
+    private static final EntityDataAccessor<String> CURRENT_ANIMATION =
+        SynchedEntityData.defineId(KyogaiEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> ANIMATION_TICKS =
+        SynchedEntityData.defineId(KyogaiEntity.class, EntityDataSerializers.INT);
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     public KyogaiEntity(EntityType<? extends Monster> entityType, Level level) {
@@ -69,6 +76,13 @@ public class KyogaiEntity extends Monster implements GeoEntity {
     }
 
     @Override
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(CURRENT_ANIMATION, "idle");
+        this.entityData.define(ANIMATION_TICKS, 0);
+    }
+
+    @Override
     public void tick() {
         super.tick();
         ensureDrumsEquipped();
@@ -77,6 +91,25 @@ public class KyogaiEntity extends Monster implements GeoEntity {
             && getTarget() != null && getTarget().isAlive()) {
             KyogaiDrumsArt.tryUseQuestDrumArt(this, serverLevel);
         }
+
+        int animationTicks = getAnimationTicks();
+        if (animationTicks > 0) {
+            this.entityData.set(ANIMATION_TICKS, animationTicks - 1);
+        }
+    }
+
+    public void playGeckoAnimation(String animationName, int durationTicks) {
+        this.entityData.set(CURRENT_ANIMATION,
+            animationName == null || animationName.isEmpty() ? "idle" : animationName);
+        this.entityData.set(ANIMATION_TICKS, Math.max(0, durationTicks));
+    }
+
+    public String getCurrentAnimation() {
+        return this.entityData.get(CURRENT_ANIMATION);
+    }
+
+    public int getAnimationTicks() {
+        return this.entityData.get(ANIMATION_TICKS);
     }
 
     public void setQuestDamageProtected(boolean protectedPhase) {
@@ -151,6 +184,13 @@ public class KyogaiEntity extends Monster implements GeoEntity {
             if (this.isDeadOrDying()) {
                 return state.setAndContinue(RawAnimation.begin().thenPlay("death"));
             }
+
+            String animation = getCurrentAnimation();
+            if (getAnimationTicks() > 0 && !"idle".equals(animation)
+                && !"walk".equals(animation)) {
+                return state.setAndContinue(RawAnimation.begin().thenPlay(animation));
+            }
+
             if (state.isMoving()) {
                 return state.setAndContinue(RawAnimation.begin().thenLoop("walk"));
             }

@@ -2,6 +2,10 @@
   "replace": false,
   "values": [
     "kimetsunoyaibamultiplayer:wisteria_log",
-    "kimetsunoyaibamultiplayer:stripped_wisteria_log"
+    "kimetsunoyaibamultiplayer:stripped_wisteria_log",
+    "kimetsunoyaibamultiplayer:asakusa_log",
+    "kimetsunoyaibamultiplayer:stripped_asakusa_log",
+    "kimetsunoyaibamultiplayer:pale_oak_log",
+    "kimetsunoyaibamultiplayer:stripped_pale_oak_log"
   ]
 }

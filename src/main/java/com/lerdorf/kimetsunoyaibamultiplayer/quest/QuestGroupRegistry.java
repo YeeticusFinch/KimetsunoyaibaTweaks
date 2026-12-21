@@ -447,26 +447,114 @@ public final class QuestGroupRegistry {
                     ),
                      new QuestRewardDefinition().experiencePoints(100)
                  ),
-                 new QuestStageDefinition(
-                     "mount_natagumo",
-                     "Mission No.4 - Mount Natagumo",
-                     "Travel to Mount Natagumo. This mission is still under development.",
-                     List.of(
-                         QuestStepDefinition.builder(
-                                 "mount_natagumo_wip",
-                                 "Mount Natagumo",
-                                 "The Mount Natagumo mission is currently a work in progress.",
-                                 QuestStepType.CUSTOM
-                             )
-                             .onStart((player, context) ->
-                                 player.sendSystemMessage(Component.literal(
-                                     "§7Mount Natagumo is the next mission, but it is still a work in progress.")))
-                             .customCheck((player, context) -> false)
-                             .build()
-                     ),
-                     new QuestRewardDefinition()
-                 )
-             )
+                  new QuestStageDefinition(
+                      "mount_natagumo",
+                      "Mission No.4 - Mount Natagumo",
+                      "Travel to Mount Natagumo and investigate the demon slayer crisis.",
+                      List.of(
+                          QuestStepDefinition.builder(
+                                  "meet_tanjiro_at_wisteria_house",
+                                  "Meet Tanjiro",
+                                  "Talk to Tanjiro outside the nearest Wisteria House.",
+                                  QuestStepType.CUSTOM
+                              )
+                              .targetKey("KnYNatagumoTanjiro")
+                              .onStart(MountNatagumoScenario::startOpening)
+                              .onTick(MountNatagumoScenario::tickOpening)
+                              .customCheck(MountNatagumoScenario::hasFinishedOpening)
+                              .markerResolver(MountNatagumoScenario::resolveTanjiro)
+                              .build(),
+                           QuestStepDefinition.builder(
+                                   "meet_murata",
+                                   "Meet Murata",
+                                   "Reach the edge of Mount Natagumo and listen to Murata's warning.",
+                                   QuestStepType.CUSTOM
+                               )
+                               .onStart(MountNatagumoScenario::startMurata)
+                               .onTick(MountNatagumoScenario::tickMurata)
+                               .customCheck(MountNatagumoScenario::hasFinishedMurata)
+                               .onComplete(MountNatagumoScenario::finishMurata)
+                               .markerResolver(MountNatagumoScenario::resolveMurata)
+                               .build(),
+                           QuestStepDefinition.builder(
+                                   "reach_headless_puppet_ring",
+                                   "Enter the Headless Puppet Ring",
+                                   "Navigate to the nearest point within Mount Natagumo's Headless Puppet Ring.",
+                                   QuestStepType.CUSTOM
+                               )
+                               .onStart(MountNatagumoScenario::startHeadlessPuppetEncounter)
+                               .onTick(MountNatagumoScenario::tickHeadlessPuppetEncounter)
+                                   .customCheck(MountNatagumoScenario::hasDefeatedHeadlessPuppet)
+                                   .markerResolver(MountNatagumoScenario::resolveHeadlessBoss)
+                               .build(),
+                           QuestStepDefinition.builder(
+                                   "fight_spider_demon_mother",
+                                   "Defeat Spider Demon Mother",
+                                   "Enter the Mother Ring and defeat Spider Demon Mother.",
+                                   QuestStepType.CUSTOM
+                               )
+                               .onStart(MountNatagumoScenario::startMotherEncounter)
+                               .onTick(MountNatagumoScenario::tickMotherEncounter)
+                               .customCheck(MountNatagumoScenario::hasDefeatedMother)
+                               .markerResolver(MountNatagumoScenario::resolveMother)
+                                .build(),
+                            QuestStepDefinition.builder(
+                                    "choose_boss_minion_path",
+                                    "Climb Mount Natagumo",
+                                    "Choose a path through the Boss Minions Ring and defeat at least one Rui family member.",
+                                    QuestStepType.CUSTOM
+                                )
+                                .onStart(MountNatagumoScenario::startBossMinionPath)
+                                 .onTick(MountNatagumoScenario::tickBossMinionPath)
+                                 .customCheck(MountNatagumoScenario::hasDefeatedBossMinion)
+                                 .markerResolver(MountNatagumoScenario::resolveBossMinionPath)
+                                 .build(),
+                             QuestStepDefinition.builder(
+                                     "rui_summit_encounter",
+                                     "Confront Rui",
+                                     "Reach the summit and confront Rui.",
+                                     QuestStepType.CUSTOM
+                                 )
+                                 .onStart(MountNatagumoScenario::startRuiSummitEncounter)
+                                 .onTick(MountNatagumoScenario::tickRuiSummitEncounter)
+                                 .customCheck(MountNatagumoScenario::hasFinishedRuiSummitDialogue)
+                                 .onComplete(MountNatagumoScenario::releaseRui)
+                                 .markerResolver(MountNatagumoScenario::resolveRui)
+                                 .build(),
+                             QuestStepDefinition.builder(
+                                     "fight_rui",
+                                     "Defeat Rui",
+                                     "Defeat Rui at the summit of Mount Natagumo.",
+                                     QuestStepType.CUSTOM
+                                 )
+                                 .onTick(MountNatagumoScenario::tickRuiFight)
+                                  .customCheck(MountNatagumoScenario::hasFinishedRuiOutcome)
+                                 .onComplete(MountNatagumoScenario::finishRuiOutcome)
+                                 .markerResolver(MountNatagumoScenario::resolveRui)
+                                 .build()
+                       ),
+                      new QuestRewardDefinition()
+                  ),
+                  new QuestStageDefinition(
+                      "mugen_train",
+                      "Mission No.5 - Mugen Train",
+                      "Mugen Train is currently under development and will be released in the Season 2 update.",
+                      List.of(
+                          QuestStepDefinition.builder(
+                                  "mugen_train_wip",
+                                  "Mission No.5 - Mugen Train",
+                                  "This mission is a work-in-progress placeholder and is not yet available.",
+                                  QuestStepType.CUSTOM
+                              )
+                              .onStart((player, context) ->
+                                  player.sendSystemMessage(Component.literal(
+                                      "§eMission No.5 - Mugen Train is currently a WIP placeholder.")))
+                              .customCheck((player, context) -> false)
+                              .build()
+                      ),
+                      new QuestRewardDefinition()
+                  )
+              )
         ));
 
         register(new QuestGroupDefinition(
@@ -568,7 +656,7 @@ public final class QuestGroupRegistry {
                                 QuestScenarioActions.ensureKamanueSpawned(player, context);
                                 player.sendSystemMessage(Component.literal("§7A presence waits in the dark. Find Kamanue."));
                             })
-                            .markerResolver((player, context) -> QuestScenarioActions.getOrStoreSlayersBloodDungeon(player))
+                                 .markerResolver((player, context) -> QuestScenarioActions.resolveSlayersBloodDungeonMarker(player))
                             .build(),
                         QuestStepDefinition.builder(
                                 "talk_to_kamanue",

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "kimetsunoyaibamultiplayer:asakusa_log",
+    "kimetsunoyaibamultiplayer:stripped_asakusa_log",
+    "kimetsunoyaibamultiplayer:asakusa_wood",
+    "kimetsunoyaibamultiplayer:stripped_asakusa_wood"
+  ]
+}

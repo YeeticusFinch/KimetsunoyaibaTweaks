@@ -42,6 +42,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,6 +53,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.monster.Vindicator;
@@ -73,7 +75,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -317,6 +321,21 @@ public final class Biokineses {
         "BiokinesesEmergencyStartTick";
     private static final String BIOKINESES_EMERGENCY_PREVIOUS_NO_GRAVITY_TAG =
         "BiokinesesEmergencyPreviousNoGravity";
+    private static final String BIOKINESES_EMERGENCY_PREVIOUS_RESISTANCE_TAG =
+        "BiokinesesEmergencyPreviousResistance";
+    private static final String BIOKINESES_EMERGENCY_FLIGHT_FORWARD_TAG =
+        "BiokinesesEmergencyFlightForward";
+    private static final String BIOKINESES_EMERGENCY_FLIGHT_STRAFE_TAG =
+        "BiokinesesEmergencyFlightStrafe";
+    private static final String BIOKINESES_EMERGENCY_FLIGHT_JUMPING_TAG =
+        "BiokinesesEmergencyFlightJumping";
+    private static final String BIOKINESES_EMERGENCY_FLIGHT_DESCENDING_TAG =
+        "BiokinesesEmergencyFlightDescending";
+    private static final String BIOKINESES_EMERGENCY_FLIGHT_INPUT_TICK_TAG =
+        "BiokinesesEmergencyFlightInputTick";
+    private static final double BIOKINESES_EMERGENCY_FLIGHT_SPEED = 0.9D;
+    private static final long BIOKINESES_EMERGENCY_FLIGHT_INPUT_TIMEOUT = 4L;
+    private static final int BIOKINESES_EMERGENCY_RESISTANCE_AMPLIFIER = 9;
     /*
      * These counts mirror the currently shipped biped_shredded.geo.json:
      * head/torso have 136 fragments and each limb has 112.
@@ -3458,6 +3477,7 @@ public final class Biokineses {
 
     public static void toggleClimbing(Player player) {
         if (player == null || player.level().isClientSide() || !isBiokinesesItem(player.getMainHandItem())
+            || isEmergencyActive(player)
             || KnYEffects.hasSuffocation(player)
             || (!player.getAbilities().instabuild && !Damager.isDemon(player))) {
             return;
@@ -5376,6 +5396,34 @@ public final class Biokineses {
         return entity.getPersistentData().getBoolean(BIOKINESES_EMERGENCY_ACTIVE_TAG);
     }
 
+    /** Public state query used by the emergency flight input bridge. */
+    public static boolean isEmergencyFormActive(LivingEntity entity) {
+        return entity != null && isEmergencyActive(entity);
+    }
+
+    /**
+     * Stores the latest client movement input for the server-authoritative
+     * emergency flight mode. This deliberately does not touch arm capability
+     * state, so emergency form never re-enables tentacles or climbing poses.
+     */
+    public static void setEmergencyFlightInput(ServerPlayer player, float forward,
+                                                float strafe, boolean jumping,
+                                                boolean descending) {
+        if (player == null || !isEmergencyActive(player)
+            || !Float.isFinite(forward) || !Float.isFinite(strafe)) {
+            return;
+        }
+        CompoundTag data = player.getPersistentData();
+        data.putFloat(BIOKINESES_EMERGENCY_FLIGHT_FORWARD_TAG,
+            Math.max(-1.0F, Math.min(1.0F, forward)));
+        data.putFloat(BIOKINESES_EMERGENCY_FLIGHT_STRAFE_TAG,
+            Math.max(-1.0F, Math.min(1.0F, strafe)));
+        data.putBoolean(BIOKINESES_EMERGENCY_FLIGHT_JUMPING_TAG, jumping);
+        data.putBoolean(BIOKINESES_EMERGENCY_FLIGHT_DESCENDING_TAG, descending);
+        data.putLong(BIOKINESES_EMERGENCY_FLIGHT_INPUT_TICK_TAG,
+            player.level().getGameTime());
+    }
+
     private static void startEmergency(LivingEntity entity, ServerLevel level) {
         if (isEmergencyActive(entity)) {
             return;
@@ -5388,7 +5436,12 @@ public final class Biokineses {
             entity.isNoGravity());
         entity.getPersistentData().putLongArray(BIOKINESES_EMERGENCY_DESTROYED_FRAGMENTS_TAG,
             new long[BIOKINESES_EMERGENCY_FRAGMENT_LONG_COUNT]);
+        saveEmergencyResistance(entity);
+        clearEmergencyFlightInput(entity);
+        applyEmergencyResistance(entity);
         entity.setNoGravity(true);
+        syncEmergencyCollisionBox(entity);
+        clearEmergencyAggro(entity, level);
 
         // End the selectable form cleanly before replacing it with the automatic state.
         AbilityScheduler.cancelAll(entity.getUUID());
@@ -5409,10 +5462,12 @@ public final class Biokineses {
         }
 
         entity.setNoGravity(true);
-        CombatGravityFrame.run(entity, () -> {
-            Vec3 velocity = CombatGravityFrame.velocity(entity);
-            MovementHelper.setVelocity(entity, new Vec3(velocity.x, 0.0D, velocity.z));
-        });
+        applyEmergencyResistance(entity);
+        CombatGravityFrame.run(entity,
+            () -> MovementHelper.setVelocity(entity, emergencyFlightVelocity(entity)));
+        entity.fallDistance = 0.0F;
+        syncEmergencyCollisionBox(entity);
+        clearEmergencyAggro(entity, level);
 
         long start = entity.getPersistentData().getLong(BIOKINESES_EMERGENCY_START_TAG);
         int elapsed = (int) Math.max(0L, level.getGameTime() - start);
@@ -5439,19 +5494,30 @@ public final class Biokineses {
     private static void finishEmergency(LivingEntity entity, ServerLevel level, boolean restoreHealth) {
         boolean previousNoGravity = entity.getPersistentData()
             .getBoolean(BIOKINESES_EMERGENCY_PREVIOUS_NO_GRAVITY_TAG);
-        entity.setNoGravity(previousNoGravity);
-        CombatGravityFrame.run(entity, () -> MovementHelper.setVelocity(entity, Vec3.ZERO));
-        entity.setOnGround(false);
-
+        boolean shouldDie = false;
+        float recoveredHealth = 0.0F;
         if (restoreHealth && entity.isAlive()) {
             int remainingFragments = countRemainingEmergencyFragments(entity);
             if (remainingFragments <= 0) {
-                entity.die(entity.damageSources().genericKill());
-                return;
+                shouldDie = true;
+            } else {
+                recoveredHealth = entity.getMaxHealth() * 0.5F
+                    * ((float) remainingFragments / (float) BIOKINESES_EMERGENCY_FRAGMENT_COUNT);
             }
-            float recoveryRatio = (float) remainingFragments
-                / (float) BIOKINESES_EMERGENCY_FRAGMENT_COUNT;
-            entity.setHealth(entity.getMaxHealth() * 0.5F * recoveryRatio);
+        }
+
+        entity.setNoGravity(previousNoGravity);
+        CombatGravityFrame.run(entity, () -> MovementHelper.setVelocity(entity, Vec3.ZERO));
+        entity.fallDistance = 0.0F;
+        entity.setOnGround(false);
+        restoreEmergencyResistance(entity);
+        clearEmergencyFlightInput(entity);
+        entity.refreshDimensions();
+        entity.setBoundingBox(entity.getDimensions(entity.getPose())
+            .makeBoundingBox(entity.position()));
+
+        if (restoreHealth && entity.isAlive() && !shouldDie) {
+            entity.setHealth(recoveredHealth);
             playBiokinesesSound(level, entity.position(), "entity.player.attack.crit", 0.9F, 0.75F);
             playBiokinesesSound(level, entity.position(), "entity.zoglin.hurt", 0.8F, 1.15F);
         }
@@ -5461,6 +5527,138 @@ public final class Biokineses {
         entity.getPersistentData().remove(BIOKINESES_EMERGENCY_PREVIOUS_NO_GRAVITY_TAG);
         entity.getPersistentData().remove(BIOKINESES_EMERGENCY_DESTROYED_FRAGMENTS_TAG);
         sendEmergencyPhase(entity, false, 0);
+        if (shouldDie && entity.isAlive()) {
+            entity.setHealth(0.0F);
+            entity.die(entity.damageSources().genericKill());
+        }
+    }
+
+    private static void saveEmergencyResistance(LivingEntity entity) {
+        CompoundTag saved = new CompoundTag();
+        MobEffectInstance previous = entity.getEffect(MobEffects.DAMAGE_RESISTANCE);
+        saved.putBoolean("Present", previous != null);
+        if (previous != null) {
+            saved.putInt("Duration", previous.getDuration());
+            saved.putInt("Amplifier", previous.getAmplifier());
+            saved.putBoolean("Ambient", previous.isAmbient());
+            saved.putBoolean("Visible", previous.isVisible());
+            saved.putBoolean("ShowIcon", previous.showIcon());
+        }
+        entity.getPersistentData().put(
+            BIOKINESES_EMERGENCY_PREVIOUS_RESISTANCE_TAG, saved);
+    }
+
+    private static void applyEmergencyResistance(LivingEntity entity) {
+        MobEffectInstance current = entity.getEffect(MobEffects.DAMAGE_RESISTANCE);
+        if (current != null && current.getAmplifier() == BIOKINESES_EMERGENCY_RESISTANCE_AMPLIFIER
+            && current.getDuration() >= 40 && !current.isVisible() && !current.showIcon()) {
+            return;
+        }
+        entity.addEffect(new MobEffectInstance(
+            MobEffects.DAMAGE_RESISTANCE,
+            BIOKINESES_EMERGENCY_END_TICK + 20,
+            BIOKINESES_EMERGENCY_RESISTANCE_AMPLIFIER,
+            false, false, false));
+    }
+
+    private static void restoreEmergencyResistance(LivingEntity entity) {
+        CompoundTag data = entity.getPersistentData();
+        if (!data.contains(BIOKINESES_EMERGENCY_PREVIOUS_RESISTANCE_TAG)) {
+            return;
+        }
+
+        CompoundTag saved = data.getCompound(BIOKINESES_EMERGENCY_PREVIOUS_RESISTANCE_TAG);
+        entity.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+        if (saved.getBoolean("Present")) {
+            entity.addEffect(new MobEffectInstance(
+                MobEffects.DAMAGE_RESISTANCE,
+                saved.getInt("Duration"),
+                saved.getInt("Amplifier"),
+                saved.getBoolean("Ambient"),
+                saved.getBoolean("Visible"),
+                saved.getBoolean("ShowIcon")));
+        }
+        data.remove(BIOKINESES_EMERGENCY_PREVIOUS_RESISTANCE_TAG);
+    }
+
+    private static void clearEmergencyFlightInput(LivingEntity entity) {
+        CompoundTag data = entity.getPersistentData();
+        data.putFloat(BIOKINESES_EMERGENCY_FLIGHT_FORWARD_TAG, 0.0F);
+        data.putFloat(BIOKINESES_EMERGENCY_FLIGHT_STRAFE_TAG, 0.0F);
+        data.putBoolean(BIOKINESES_EMERGENCY_FLIGHT_JUMPING_TAG, false);
+        data.putBoolean(BIOKINESES_EMERGENCY_FLIGHT_DESCENDING_TAG, false);
+        data.putLong(BIOKINESES_EMERGENCY_FLIGHT_INPUT_TICK_TAG,
+            entity.level().getGameTime());
+    }
+
+    private static Vec3 emergencyFlightVelocity(LivingEntity entity) {
+        CompoundTag data = entity.getPersistentData();
+        long now = entity.level().getGameTime();
+        long inputTick = data.getLong(BIOKINESES_EMERGENCY_FLIGHT_INPUT_TICK_TAG);
+        if (inputTick < now - BIOKINESES_EMERGENCY_FLIGHT_INPUT_TIMEOUT) {
+            return Vec3.ZERO;
+        }
+
+        Vec3 forward = CombatGravityFrame.lookDirection(entity);
+        if (forward.lengthSqr() < 1.0E-6D) {
+            forward = new Vec3(0.0D, 0.0D, 1.0D);
+        } else {
+            forward = forward.normalize();
+        }
+        Vec3 right = new Vec3(0.0D, 1.0D, 0.0D).cross(forward);
+        if (right.lengthSqr() < 1.0E-6D) {
+            right = new Vec3(1.0D, 0.0D, 0.0D);
+        } else {
+            right = right.normalize();
+        }
+
+        double vertical = data.getBoolean(BIOKINESES_EMERGENCY_FLIGHT_JUMPING_TAG)
+            == data.getBoolean(BIOKINESES_EMERGENCY_FLIGHT_DESCENDING_TAG)
+            ? 0.0D
+            : data.getBoolean(BIOKINESES_EMERGENCY_FLIGHT_JUMPING_TAG) ? 1.0D : -1.0D;
+        Vec3 input = forward.scale(data.getFloat(BIOKINESES_EMERGENCY_FLIGHT_FORWARD_TAG))
+            .add(right.scale(data.getFloat(BIOKINESES_EMERGENCY_FLIGHT_STRAFE_TAG)))
+            .add(0.0D, vertical, 0.0D);
+        if (input.lengthSqr() < 1.0E-6D) {
+            return Vec3.ZERO;
+        }
+
+        double speed = BIOKINESES_EMERGENCY_FLIGHT_SPEED;
+        if (entity.getEffect(MobEffects.MOVEMENT_SPEED) != null) {
+            MobEffectInstance speedEffect = entity.getEffect(MobEffects.MOVEMENT_SPEED);
+            speed *= 1.0D + 0.2D * (speedEffect.getAmplifier() + 1);
+        }
+        if (entity.isSprinting()) {
+            speed *= 2.0D;
+        }
+        return input.normalize().scale(speed);
+    }
+
+    private static void syncEmergencyCollisionBox(LivingEntity entity) {
+        Vec3 position = entity.position();
+        entity.setBoundingBox(new AABB(
+            position.x - 0.1D, position.y, position.z - 0.1D,
+            position.x + 0.1D, position.y + 0.2D, position.z + 0.1D));
+    }
+
+    private static void clearEmergencyAggro(LivingEntity target, ServerLevel level) {
+        for (Mob mob : level.getEntitiesOfClass(Mob.class,
+            target.getBoundingBox().inflate(128.0D),
+            candidate -> candidate.getTarget() == target
+                || candidate.getLastHurtByMob() == target)) {
+            if (mob.getTarget() == target) {
+                mob.setTarget(null);
+            }
+            if (mob.getLastHurtByMob() == target) {
+                mob.setLastHurtByMob(null);
+            }
+            mob.getNavigation().stop();
+        }
+        if (target.getLastHurtByMob() instanceof Mob mob
+            && mob.getLastHurtByMob() == target) {
+            mob.setLastHurtByMob(null);
+        }
+        target.setLastHurtByMob(null);
     }
 
     private static void sendEmergencyPhase(LivingEntity entity, boolean active, int phase) {
@@ -5561,7 +5759,9 @@ public final class Biokineses {
     }
 
     private static void handleLeftClick(LivingEntity attacker, Entity clickedEntity) {
-        if (KnYEffects.hasSuffocation(attacker) || !isBiokinesesItem(attacker.getMainHandItem())) {
+        if (isEmergencyActive(attacker)
+            || KnYEffects.hasSuffocation(attacker)
+            || !isBiokinesesItem(attacker.getMainHandItem())) {
             return;
         }
         if (!markClawHandled(attacker)) {
@@ -5574,7 +5774,9 @@ public final class Biokineses {
     }
 
     public static void handleClientLeftClick(Player player, java.util.UUID excludedTargetId) {
-        if (!isBiokinesesItem(player.getMainHandItem()) || !markClawHandled(player)) {
+        if (isEmergencyActive(player)
+            || !isBiokinesesItem(player.getMainHandItem())
+            || !markClawHandled(player)) {
             return;
         }
         BiokinesesArmController.startCombatWhip(player, null);
@@ -5891,6 +6093,20 @@ public final class Biokineses {
             }
         }
 
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onEmergencyChangeTarget(LivingChangeTargetEvent event) {
+            LivingEntity target = event.getNewTarget();
+            if (target != null && isEmergencyActive(target)) {
+                event.setCanceled(true);
+                if (event.getEntity() instanceof Mob mob) {
+                    if (mob.getTarget() == target) {
+                        mob.setTarget(null);
+                    }
+                    mob.getNavigation().stop();
+                }
+            }
+        }
+
         @SubscribeEvent
         public static void onStartTracking(PlayerEvent.StartTracking event) {
             if (!(event.getEntity() instanceof ServerPlayer tracker)
@@ -5905,6 +6121,10 @@ public final class Biokineses {
 
         @SubscribeEvent
         public static void onAttackEntity(AttackEntityEvent event) {
+            if (isEmergencyActive(event.getEntity())) {
+                event.setCanceled(true);
+                return;
+            }
             if (!event.getEntity().level().isClientSide()) {
                 handleLeftClick(event.getEntity(), event.getTarget());
             }
@@ -5940,6 +6160,15 @@ public final class Biokineses {
         }
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onEmergencyHurt(LivingHurtEvent event) {
+            if (isEmergencyActive(event.getEntity())) {
+                // This is a second guard for damage sources or handlers that
+                // skip the normal attack event.
+                event.setCanceled(true);
+            }
+        }
+
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
         public static void onLivingAttack(LivingAttackEvent event) {
             if (event.getEntity().level().isClientSide()) {
                 return;
@@ -5948,7 +6177,6 @@ public final class Biokineses {
             LivingEntity target = event.getEntity();
             if (isEmergencyActive(target)) {
                 event.setCanceled(true);
-                destroyEmergencyFragments(target, event.getAmount(), event.getSource());
                 return;
             }
 

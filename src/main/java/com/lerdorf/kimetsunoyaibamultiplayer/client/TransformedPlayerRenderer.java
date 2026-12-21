@@ -47,25 +47,31 @@ public final class TransformedPlayerRenderer
                        PoseStack poseStack, MultiBufferSource buffers, int packedLight) {
         animatable.setCurrentPlayer(player);
         EntityRenderContext.setCurrentEntity(player);
+        float previousShadowRadius = this.shadowRadius;
 
         TransformationAppearance appearance = TransformationAppearanceRegistry.get(
             PlayerTransformationRenderer.getAppearanceId(player));
-        if (PlayerTransformationRenderer.isBiokinesesEmergency(player)) {
+        boolean emergency = PlayerTransformationRenderer.isBiokinesesEmergency(player);
+        if (emergency) {
             this.scaleWidth = 1.0F;
             this.scaleHeight = 1.0F;
+            this.shadowRadius = 0.0F;
         } else if (appearance != null) {
             float scale = appearance.scaleForSkin(
                 PlayerTransformationRenderer.getSkinIndex(player));
             this.scaleWidth = scale;
             this.scaleHeight = scale;
+            this.shadowRadius = 0.5F;
         } else {
             this.scaleWidth = 1.0F;
             this.scaleHeight = 1.0F;
+            this.shadowRadius = 0.5F;
         }
 
         try {
             super.render(player, entityYaw, partialTick, poseStack, buffers, packedLight);
         } finally {
+            this.shadowRadius = previousShadowRadius;
             EntityRenderContext.clearCurrentEntity();
             animatable.setCurrentPlayer(null);
         }
@@ -83,9 +89,11 @@ public final class TransformedPlayerRenderer
 
     @Override
     public Vec3 getRenderOffset(AbstractClientPlayer player, float partialTick) {
-        return player.isCrouching()
+        Vec3 offset = player.isCrouching()
             ? new Vec3(0.0, -0.125, 0.0)
             : super.getRenderOffset(player, partialTick);
+        return offset.add(PlayerTransformationRenderer
+            .getBiokinesesEmergencyRenderOffset(player, partialTick));
     }
 
     /**

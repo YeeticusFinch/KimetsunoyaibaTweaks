@@ -9,6 +9,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.alchemy.BlueSpiderLilyTeaHandler;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.SunlightImmunityHelper;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.CustomProgressionConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.entities.ai.DemonTargetingHelper;
+import com.lerdorf.kimetsunoyaibamultiplayer.entities.ai.SunlightShelterGoal;
 import com.lerdorf.kimetsunoyaibamultiplayer.items.ModItems;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.EntityTagHelper;
 import net.minecraft.core.particles.ParticleTypes;
@@ -261,6 +262,19 @@ public abstract class AbstractDemonEntity extends Monster implements GeoEntity {
         ResourceLocation entityId = EntityType.getKey(this.getType());
         return com.lerdorf.kimetsunoyaibamultiplayer.alchemy.AlchemyMedicineHandler.hasSunlightImmunity(this)
             || entityId != null && DemonRegistry.isSunlightImmune(entityId);
+    }
+
+    /**
+     * Public AI-facing wrapper for the protected immunity hook. Subclasses
+     * such as Nezuko and Daughter can still override isSunlightImmune().
+     */
+    public boolean shouldAvoidSunlight() {
+        return !isSunlightImmune();
+    }
+
+    @Override
+    protected void registerGoals() {
+        this.goalSelector.addGoal(0, new SunlightShelterGoal(this));
     }
 
     protected BloodDemonArtRegistry.RegisteredBloodDemonArt getBloodDemonArt() {

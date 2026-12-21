@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "type=bottom": {"model": "kimetsunoyaibamultiplayer:block/asakusa_planks_slab"},
+    "type=double": {"model": "kimetsunoyaibamultiplayer:block/asakusa_planks"},
+    "type=top": {"model": "kimetsunoyaibamultiplayer:block/asakusa_planks_slab_top"}
+  }
+}

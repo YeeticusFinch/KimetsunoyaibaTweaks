@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "kimetsunoyaibamultiplayer:wisteria_pressure_plate"
+    "kimetsunoyaibamultiplayer:wisteria_pressure_plate",
+    "kimetsunoyaibamultiplayer:asakusa_pressure_plate",
+    "kimetsunoyaibamultiplayer:pale_oak_pressure_plate"
   ]
 }

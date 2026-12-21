@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "group": "wooden_button",
+  "ingredients": [
+    {"item": "kimetsunoyaibamultiplayer:asakusa_planks"}
+  ],
+  "result": {
+    "item": "kimetsunoyaibamultiplayer:asakusa_button"
+  }
+}

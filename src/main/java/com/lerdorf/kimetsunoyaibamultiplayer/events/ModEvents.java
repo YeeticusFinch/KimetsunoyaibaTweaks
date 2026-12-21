@@ -3,6 +3,7 @@ package com.lerdorf.kimetsunoyaibamultiplayer.events;
 import com.lerdorf.kimetsunoyaibamultiplayer.Damager;
 import com.lerdorf.kimetsunoyaibamultiplayer.Log;
 import com.lerdorf.kimetsunoyaibamultiplayer.api.DemonRegistry;
+import com.lerdorf.kimetsunoyaibamultiplayer.blooddemonarts.BloodBewitchment;
 import com.lerdorf.kimetsunoyaibamultiplayer.compat.MinecraftComesAliveCompat;
 import com.lerdorf.kimetsunoyaibamultiplayer.breathingtechnique.PlayerBreathingData;
 import com.lerdorf.kimetsunoyaibamultiplayer.config.RaidConfig;
@@ -19,6 +20,7 @@ import com.lerdorf.kimetsunoyaibamultiplayer.meditation.PassiveSkillManager;
 import com.lerdorf.kimetsunoyaibamultiplayer.meditation.MeditationStatsTracker;
 import com.lerdorf.kimetsunoyaibamultiplayer.quest.QuestProgressionManager;
 import com.lerdorf.kimetsunoyaibamultiplayer.quest.QuestScenarioActions;
+import com.lerdorf.kimetsunoyaibamultiplayer.quest.MountNatagumoScenario;
 import com.lerdorf.kimetsunoyaibamultiplayer.raids.RaidTriggerHandler;
 import com.lerdorf.kimetsunoyaibamultiplayer.progression.DemonSlayerRankManager;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.EntityTagHelper;
@@ -37,6 +39,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.ServerChatEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingDropsEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
@@ -124,6 +128,24 @@ public class ModEvents {
     }
 
     @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            BloodBewitchment.tickServer(event.getServer());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        BloodBewitchment.clearServerState();
+    }
+
+    @SubscribeEvent
+    public static void onServerChat(ServerChatEvent event) {
+        BloodBewitchment.handlePotentialMuzanCurse(
+            event.getPlayer(), event.getRawText());
+    }
+
+    @SubscribeEvent
     public static void onLivingTick(LivingEvent.LivingTickEvent event) {
         LivingEntity entity = event.getEntity();
         if (!entity.level().isClientSide()) {
@@ -148,6 +170,23 @@ public class ModEvents {
 
     @SubscribeEvent
     public static void onLivingHurt(LivingHurtEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player
+            && MountNatagumoScenario.isRuiFightActive(player)
+            && player.getHealth() - event.getAmount() <= 0.0F) {
+            event.setCanceled(true);
+            MountNatagumoScenario.handleRuiPlayerDefeat(player);
+            return;
+        }
+        if (MountNatagumoScenario.isProtectedRui(event.getEntity())) {
+            event.setCanceled(true);
+            event.setAmount(0.0F);
+            return;
+        }
+        if (MountNatagumoScenario.isProtectedMurata(event.getEntity())) {
+            event.setCanceled(true);
+            event.setAmount(0.0F);
+            return;
+        }
         if (QuestScenarioActions.isQuestKamanue(event.getEntity())) {
             event.setCanceled(true);
             event.setAmount(0.0F);
@@ -228,14 +267,20 @@ public class ModEvents {
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         LivingEntity target = event.getEntity();
+
         LivingEntity source = null;
 
         if (!target.level().isClientSide()) {
+            BloodBewitchment.onCurseTargetDeath(target);
             DemonSlayerRankManager.awardDemonKillExperience(target, event.getSource());
         }
 
         if (event.getSource().getEntity() instanceof LivingEntity livingEntity) {
             source = livingEntity;
+        }
+
+        if (source instanceof ServerPlayer serverPlayer) {
+            QuestProgressionManager.recordMountNatagumoSlayerKill(serverPlayer, target);
         }
 
         if (!target.level().isClientSide() && source != null && Damager.isDemon(source)) {

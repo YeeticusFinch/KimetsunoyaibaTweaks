@@ -191,6 +191,7 @@ public class SwampDemonEntity extends AbstractDemonEntity {
 
     @Override
     protected void registerGoals() {
+        super.registerGoals();
         this.goalSelector.addGoal(0, new SwampDemonFloatGoal(this));
         this.goalSelector.addGoal(1, new SwampDemonMeleeGoal(this, 1.2D));
         this.goalSelector.addGoal(2, new SwampDemonRandomStrollGoal(this, 0.95D));

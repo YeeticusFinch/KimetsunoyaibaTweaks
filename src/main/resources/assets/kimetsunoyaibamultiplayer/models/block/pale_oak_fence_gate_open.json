@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/oak_fence_gate_open",
+  "textures": {
+    "texture": "kimetsunoyaibamultiplayer:block/pale_oak_planks"
+  }
+}

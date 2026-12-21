@@ -1,0 +1,8 @@
+{
+  "parent": "kimetsunoyaibamultiplayer:block/asakusa_planks_slab",
+  "textures": {
+    "bottom": "kimetsunoyaibamultiplayer:block/pale_oak_planks",
+    "side": "kimetsunoyaibamultiplayer:block/pale_oak_planks",
+    "top": "kimetsunoyaibamultiplayer:block/pale_oak_planks"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=north": {"model": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fusuma"},
+    "facing=east": {"model": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fusuma", "y": 90},
+    "facing=south": {"model": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fusuma", "y": 180},
+    "facing=west": {"model": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fusuma", "y": 270},
+    "facing=up": {"model": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fusuma", "x": 270},
+    "facing=down": {"model": "kimetsunoyaibamultiplayer:block/asakusa_bamboo_fusuma", "x": 90}
+  }
+}

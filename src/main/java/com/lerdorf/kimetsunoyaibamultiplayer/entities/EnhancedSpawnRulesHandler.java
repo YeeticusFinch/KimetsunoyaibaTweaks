@@ -2,6 +2,8 @@ package com.lerdorf.kimetsunoyaibamultiplayer.entities;
 
 import com.lerdorf.kimetsunoyaibamultiplayer.config.EnhancedSpawnConfig;
 import com.lerdorf.kimetsunoyaibamultiplayer.compat.InfinityCastleCompat;
+import com.lerdorf.kimetsunoyaibamultiplayer.biome.EnhancedMountBiomeSource;
+import com.lerdorf.kimetsunoyaibamultiplayer.quest.QuestScenarioActions;
 import com.lerdorf.kimetsunoyaibamultiplayer.util.EntityTagHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -11,6 +13,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraft.world.level.LightLayer;
 import net.minecraftforge.eventbus.api.Event;
@@ -76,6 +79,47 @@ public class EnhancedSpawnRulesHandler {
         }
 
         try {
+            ResourceLocation currentBiome = EntityTagHelper.getCurrentBiome(entity);
+            String questNpcTag = entity.getPersistentData().getString(
+                QuestScenarioActions.QUEST_NPC_ID_TAG);
+            boolean spiderPuppet = "KnYNatagumoPuppetSlayer".equals(questNpcTag)
+                || "KnYNatagumoMotherPuppet".equals(questNpcTag);
+            if (currentBiome != null
+                && "kimetsunoyaiba".equals(currentBiome.getNamespace())
+                && "mt_natagumo".equals(currentBiome.getPath())
+                && EntityTagHelper.isDemonSlayer(entity)
+                && !spiderPuppet) {
+                event.setSpawnCancelled(true);
+                event.setCanceled(true);
+                return;
+            }
+            if (("rui_mother".equals(entityId.getPath()) || "mother".equals(entityId.getPath()))
+                && isNatagumoRegion(level, pos)
+                && !isNatagumoMotherRing(level, pos)) {
+                event.setSpawnCancelled(true);
+                event.setCanceled(true);
+                return;
+            }
+            // Mount Natagumo's named Rui Brother is quest-controlled and must
+            // only exist at house_rui_brother. Structure spawns remain allowed;
+            // only random natural spawns in the Brother region are blocked.
+            if (event.getSpawnType() == MobSpawnType.NATURAL
+                && "kimetsunoyaiba".equals(entityId.getNamespace())
+                && "rui_brother".equals(entityId.getPath())
+                && isNatagumoBrotherRegion(level, pos)) {
+                event.setSpawnCancelled(true);
+                event.setCanceled(true);
+                return;
+            }
+            if (event.getSpawnType() == MobSpawnType.NATURAL
+                && "kimetsunoyaiba".equals(entityId.getNamespace())
+                && "kamanue".equals(entityId.getPath())
+                && level instanceof net.minecraft.server.level.ServerLevel serverLevel
+                && QuestScenarioActions.handleNaturalKamanueSpawn(entity, serverLevel, pos)) {
+                event.setSpawnCancelled(true);
+                event.setCanceled(true);
+                return;
+            }
             // Apply rules in order of priority
 
             // 1. Apply dimension-specific rules (these allow some spawns that would otherwise be denied)
@@ -130,6 +174,36 @@ public class EnhancedSpawnRulesHandler {
             System.err.println("[Enhanced Spawn Rules] Error processing spawn: " + e.getMessage());
             e.printStackTrace();
         }
+    }
+
+    private static boolean isNatagumoBrotherRegion(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return false;
+        }
+        EnhancedMountBiomeSource.NatagumoRegion region =
+            EnhancedMountBiomeSource.getNatagumoRegion(serverLevel.getSeed(), pos.getX(), pos.getZ());
+        return region != null
+            && "Boss Minions Ring - Brother Region".equals(
+                EnhancedMountBiomeSource.natagumoRegionName(region, pos.getX(), pos.getZ()));
+    }
+
+    private static boolean isNatagumoRegion(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return false;
+        }
+        return EnhancedMountBiomeSource.getNatagumoRegion(
+            serverLevel.getSeed(), pos.getX(), pos.getZ()) != null;
+    }
+
+    private static boolean isNatagumoMotherRing(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return false;
+        }
+        EnhancedMountBiomeSource.NatagumoRegion region =
+            EnhancedMountBiomeSource.getNatagumoRegion(serverLevel.getSeed(), pos.getX(), pos.getZ());
+        return region != null
+            && "Mother Ring".equals(EnhancedMountBiomeSource.natagumoRegionName(
+                region, pos.getX(), pos.getZ()));
     }
 
     /**
@@ -323,6 +397,19 @@ public class EnhancedSpawnRulesHandler {
         }
 
         // Only allow specific demons
+        boolean isSpiderPuppet = "KnYNatagumoPuppetSlayer".equals(
+                entity.getPersistentData().getString(
+                    com.lerdorf.kimetsunoyaibamultiplayer.quest.QuestScenarioActions.QUEST_NPC_ID_TAG))
+            || "KnYNatagumoMotherPuppet".equals(
+                entity.getPersistentData().getString(
+                    com.lerdorf.kimetsunoyaibamultiplayer.quest.QuestScenarioActions.QUEST_NPC_ID_TAG));
+
+        // Ordinary Demon Slayers must never naturally spawn on Mount Natagumo.
+        // The only permitted slayers are the quest-created spider puppets.
+        if (EntityTagHelper.isDemonSlayer(entity) && !isSpiderPuppet) {
+            return true;
+        }
+
         boolean isSpiderDemon = entityId.getPath().equals("demon_3") ||
                                entityId.getPath().equals("spider_demon") ||
                                entityId.getPath().equals("dice_steak_senior_demon");
@@ -333,6 +420,20 @@ public class EnhancedSpawnRulesHandler {
                              entityId.getPath().equals("rui_mother") ||
                              entityId.getPath().equals("rui_brother") ||
                              entityId.getPath().equals("rui_sister");
+
+        // Spider Demon Father is exclusively quest-controlled on Mount
+        // Natagumo. Do not allow natural, structure, or spawner instances to
+        // create additional Fathers alongside the quest boss.
+        String natagumoBossTag = entity.getPersistentData().getString(
+            com.lerdorf.kimetsunoyaibamultiplayer.quest.QuestScenarioActions.QUEST_NPC_ID_TAG);
+        if (("rui_father".equals(entityId.getPath())
+                && !"KnYNatagumoRuiFather".equals(natagumoBossTag))
+            || ("rui_brother".equals(entityId.getPath())
+                && !"KnYNatagumoRuiBrother".equals(natagumoBossTag))
+            || ("rui_sister".equals(entityId.getPath())
+                && !"KnYNatagumoRuiSister".equals(natagumoBossTag))) {
+            return true;
+        }
 
         // If not an allowed demon type, deny
         if (!isSpiderDemon && !isRuiFamily && EntityTagHelper.isDemon(entity)) {

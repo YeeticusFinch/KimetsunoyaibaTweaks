@@ -294,6 +294,8 @@ public class KanrojiEntity extends BreathingSlayerEntity {
 	@Override
 	protected void registerGoals() {
 		// Don't call super.registerGoals() - we need to customize the goals
+		this.goalSelector.addGoal(0,
+			new com.lerdorf.kimetsunoyaibamultiplayer.entities.ai.SunlightShelterGoal(this));
 
 		// Priority 0: Breathing form attacks (highest priority)
 		this.goalSelector.addGoal(0, new com.lerdorf.kimetsunoyaibamultiplayer.entities.ai.BreathingFormAttackGoal(this));

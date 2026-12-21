@@ -45,7 +45,10 @@ public class NichirinSwordBlack extends BreathingSwordItem {
     private static final String STYLE_NAME_TAG = "KnYMPBlackSwordStyleName";
     private static final String PLAYER_BLACK_SWORD_STYLE_TAG = "KnYMPBlackSwordColorChangeStyleId";
     private static final String LORE_PREFIX = "Style: ";
-    private static final Set<Integer> THUNDER_BLACK_SWORD_FORMS = Set.of(301, 302, 303, 304, 305, 306);
+    // The registered Thunder technique uses custom Form 1 ID 30001, while
+    // Forms 2-6 retain the base-mod IDs.
+    private static final Set<Integer> THUNDER_BLACK_SWORD_FORMS =
+        Set.of(30001, 302, 303, 304, 305, 306);
     private static final Set<Integer> WATER_BLACK_SWORD_FORMS = Set.of(101, 102, 103, 104, 105, 106, 107, 108, 109, 110);
     private static final BreathingTechnique FALLBACK_TECHNIQUE = createTechniqueFromStyleId("water_breathing");
 

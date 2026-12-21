@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "kimetsunoyaibamultiplayer:wisteria_button"
+    "kimetsunoyaibamultiplayer:wisteria_button",
+    "kimetsunoyaibamultiplayer:asakusa_button",
+    "kimetsunoyaibamultiplayer:pale_oak_button"
   ]
 }

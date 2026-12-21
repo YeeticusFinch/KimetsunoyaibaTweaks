@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "kimetsunoyaibamultiplayer:block/red_shingles",
+    "side": "kimetsunoyaibamultiplayer:block/red_shingles",
+    "top": "kimetsunoyaibamultiplayer:block/red_shingles"
+  }
+}

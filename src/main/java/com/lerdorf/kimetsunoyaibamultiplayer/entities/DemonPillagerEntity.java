@@ -67,6 +67,7 @@ public class DemonPillagerEntity extends AbstractDemonEntity {
 
     @Override
     protected void registerGoals() {
+        super.registerGoals();
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new DemonPillagerMeleeGoal(this, 1.15D));
         this.goalSelector.addGoal(2, new DemonPillagerRangedGoal(this, 1.0D));

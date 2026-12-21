@@ -1,0 +1,25 @@
+{
+  "structures": [
+    {
+      "structure": "kimetsunoyaibamultiplayer:butterfly_mansion",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "kimetsunoyaibamultiplayer:large_tiled",
+    "spacing": 64,
+    "salt": 581927365,
+    "tile_size": 48,
+    "tiles_x": 4,
+    "tiles_z": 4,
+    "tiles_per_sector": 16,
+    "ring_spacing": 4000,
+    "first_ring_radius": 4000,
+    "ring_band": 0.4,
+    "rotation": "none",
+    "exclusion_zone": {
+      "other_set": "kimetsunoyaibamultiplayer:headquarters",
+      "chunk_count": 13
+    }
+  }
+}

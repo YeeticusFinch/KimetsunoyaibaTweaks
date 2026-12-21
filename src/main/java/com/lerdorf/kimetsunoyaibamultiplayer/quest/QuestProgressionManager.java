@@ -126,10 +126,12 @@ public final class QuestProgressionManager {
         ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_ubuyashiki")
     );
     private static final List<ResourceLocation> SWORDSMITH_ACCESS_STRUCTURES = List.of(
-        ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_kocho"),
+        ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID, "butterfly_mansion"),
         ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_rengoku"),
         ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "house_ubuyashiki"),
-        ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "graveyard")
+        ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "graveyard"),
+        ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID, "headquarters"),
+        ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID, "wisteria_house")
     );
 
     private static final ResourceLocation MT_YOKO_BIOME = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba",
@@ -156,6 +158,10 @@ public final class QuestProgressionManager {
         if (context == null) {
             return;
         }
+        if (isMugenTrainLocked(player, context)) {
+            return;
+        }
+        MountNatagumoScenario.enforceStepThreeRegionGate(player, context);
         TsuzumiMansionScenario.tickPendingSupportNpcCleanup(player);
 
         QuestStepDefinition step = context.step();
@@ -192,6 +198,23 @@ public final class QuestProgressionManager {
         if (isStepComplete(player, context)) {
             completeStep(player, context);
         }
+    }
+
+    /** Records a demon slayer killed by a player during the Natagumo mission. */
+    public static void recordMountNatagumoSlayerKill(ServerPlayer player, LivingEntity target) {
+        if (player == null || target == null || !EntityTagHelper.isDemonSlayer(target)) {
+            return;
+        }
+        QuestRuntimeContext context = getOrInitializeContext(player, PlayerRole.DEMON_SLAYER);
+        if (context == null
+            || !"cruel".equals(context.group().id())
+            || !"mount_natagumo".equals(context.stage().id())
+            || !(player.level() instanceof ServerLevel level)
+            || !isInTargetBiome(player, MT_NATAGUMO_BIOME)) {
+            return;
+        }
+        int kills = player.getPersistentData().getInt(MountNatagumoScenario.SLAYER_KILL_COUNT);
+        player.getPersistentData().putInt(MountNatagumoScenario.SLAYER_KILL_COUNT, kills + 1);
     }
 
     public static boolean handleTalkToEntity(ServerPlayer player, Entity target, PlayerRole role) {
@@ -1404,7 +1427,7 @@ public final class QuestProgressionManager {
             MarkerResult villageMarker = resolveSwordsmithVillageWorldMarker(player);
             if (villageMarker != null) {
                 sendCrowMarker(player, villageMarker, waypointSoundForSpeaker(speaker));
-                player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + villageMarker.name() + " is at "
+                player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + villageMarker.name() + " at "
                     + formatMarkerCoordinates(villageMarker)));
                 return true;
             }
@@ -1414,7 +1437,7 @@ public final class QuestProgressionManager {
         MarkerResult meditationMarker = resolveMeditationMenuMarker(player, role);
         if (meditationMarker != null) {
             sendCrowMarker(player, meditationMarker, waypointSoundForSpeaker(speaker));
-            player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + meditationMarker.name() + " is at "
+            player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + meditationMarker.name() + " at "
                 + formatMarkerCoordinates(meditationMarker)));
             if (meditationMarker.extraCrowMessage() != null && !meditationMarker.extraCrowMessage().isBlank()) {
                 player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + meditationMarker.extraCrowMessage()));
@@ -1472,7 +1495,7 @@ public final class QuestProgressionManager {
         ), player);
         BlockPos targetPos = resolveMarkerTarget(player, context);
         if (targetPos != null) {
-            player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + context.step().title() + " is at "
+            player.sendSystemMessage(Component.literal("§6[" + speaker + "] §f" + context.step().title() + " at "
                 + (isTsuzumiZenitsuStep(context)
                     && !TsuzumiMansionScenario.isZenitsuLoadedForWaypoint(player)
                     ? targetPos.getX() + " ~ " + targetPos.getZ()
@@ -1605,7 +1628,9 @@ public final class QuestProgressionManager {
             return mtNatagumoPos == null ? null : new MarkerResult("Mt. Natagumo", mtNatagumoPos);
         }
 
-        ResourceLocation structureId = ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", locationId);
+        ResourceLocation structureId = "butterfly_mansion".equals(locationId)
+            ? ResourceLocation.fromNamespaceAndPath(KimetsunoyaibaMultiplayer.MODID, locationId)
+            : ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", locationId);
         TagKey<Structure> tagKey = QuestStructureTags.tagFor(structureId);
         BlockPos structurePos = serverLevel.findNearestMapStructure(tagKey,
             player.blockPosition(), 100, false);
@@ -1619,7 +1644,7 @@ public final class QuestProgressionManager {
 
         // Get display name from location ID
         String displayName = switch (locationId) {
-            case "house_kocho" -> "Kocho House";
+            case "house_kocho", "butterfly_mansion" -> "Butterfly Mansion";
             case "graveyard" -> "Graveyard";
             case "house_rengoku" -> "Rengoku House";
             case "house_tamayo" -> "Tamayo House";
@@ -1644,8 +1669,7 @@ public final class QuestProgressionManager {
             // Prefer any existing Kakushi near the player before attempting
             // to create the structure guide. This prevents repeated crow
             // interactions from spawning duplicate guides.
-            Mob kakushi = findNearestKakushi(serverLevel, player.blockPosition(),
-                SWORDSMITH_KAKUSHI_SEARCH_RADIUS);
+            Mob kakushi = findSwordsmithGuideKakushi(serverLevel, currentStructure.center);
             if (kakushi != null) {
                 configureSwordsmithGuideKakushi(kakushi);
             } else {
@@ -1756,7 +1780,8 @@ public final class QuestProgressionManager {
             return null;
         }
 
-        Mob nearbySpawnKakushi = findNearestKakushi(level, spawnPos, SWORDSMITH_KAKUSHI_SPAWN_GUARD_RADIUS);
+        Mob nearbySpawnKakushi = findSwordsmithGuideKakushi(level, spawnPos,
+            SWORDSMITH_KAKUSHI_SPAWN_GUARD_RADIUS);
         if (nearbySpawnKakushi != null) {
             configureSwordsmithGuideKakushi(nearbySpawnKakushi);
             return nearbySpawnKakushi;
@@ -1774,14 +1799,16 @@ public final class QuestProgressionManager {
     }
 
     private static Mob findSwordsmithGuideKakushi(ServerLevel level, BlockPos center) {
-        return findNearestKakushi(level, center, SWORDSMITH_KAKUSHI_SEARCH_RADIUS);
+        return findSwordsmithGuideKakushi(level, center, SWORDSMITH_KAKUSHI_SEARCH_RADIUS);
     }
 
-    private static Mob findNearestKakushi(ServerLevel level, BlockPos center, double radius) {
+    private static Mob findSwordsmithGuideKakushi(ServerLevel level, BlockPos center, double radius) {
         List<Mob> kakushi = level.getEntitiesOfClass(
             Mob.class,
             new AABB(center).inflate(radius),
             mob -> mob.isAlive() && KAKUSHI_ID.equals(EntityType.getKey(mob.getType()))
+                && mob.getPersistentData().getBoolean(SWORDSMITH_NAV_KAKUSHI_TAG)
+                && isSafeSurfaceGuidePosition(level, mob.blockPosition())
         );
         if (kakushi.isEmpty()) {
             return null;
@@ -1789,6 +1816,10 @@ public final class QuestProgressionManager {
         return kakushi.stream()
             .min(java.util.Comparator.comparingDouble(mob -> mob.blockPosition().distSqr(center)))
             .orElse(null);
+    }
+
+    private static boolean isSafeSurfaceGuidePosition(ServerLevel level, BlockPos pos) {
+        return isSafeSpawnSurface(level, pos) && level.canSeeSky(pos);
     }
 
     private static void configureSwordsmithGuideKakushi(Mob kakushi) {
@@ -1807,7 +1838,7 @@ public final class QuestProgressionManager {
                     int z = center.getZ() + dz;
                     int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
                     BlockPos candidate = new BlockPos(x, y, z);
-                    if (isSafeSpawnSurface(level, candidate)) {
+                    if (isSafeSurfaceGuidePosition(level, candidate)) {
                         return candidate;
                     }
                 }
@@ -1846,6 +1877,11 @@ public final class QuestProgressionManager {
         }
 
         String stepName = context.step().title();
+        if ("cruel".equals(context.group().id())
+            && "mount_natagumo".equals(context.stage().id())
+            && "choose_boss_minion_path".equals(context.step().id())) {
+            stepName = MountNatagumoScenario.bossMinionMarkerTitle(player);
+        }
         String extraMessage = null;
         if (isPermanenceFirstTaste(context)) {
             extraMessage = getPermanenceFirstTasteProgressSummary(player);
@@ -1883,6 +1919,18 @@ public final class QuestProgressionManager {
     private static boolean shouldUseApproximateHeight(ServerPlayer player,
                                                       QuestRuntimeContext context,
                                                       BlockPos position) {
+        if ("cruel".equals(context.group().id())
+            && (("kidnappers_bog".equals(context.stage().id())
+                    && "enter_village_swamp".equals(context.step().id()))
+                || ("asakusa".equals(context.stage().id())
+                    && "enter_tamayo_house".equals(context.step().id())))) {
+            return true;
+        }
+        if ("cruel".equals(context.group().id())
+            && "mount_natagumo".equals(context.stage().id())
+            && "choose_boss_minion_path".equals(context.step().id())) {
+            return false;
+        }
         if (position == null || position.getY() <= player.level().getMinBuildHeight()) {
             return true;
         }
@@ -1958,6 +2006,13 @@ public final class QuestProgressionManager {
                     && (currentSlayerRank == null || rankUnlock.level() > currentSlayerRank.level())) {
                     description.add("");
                     description.add("Slayer Rank Unlock: " + rankUnlock.displayName());
+                }
+                if ("cruel".equals(group.id())
+                    && "mugen_train".equals(stage.id())
+                    && (currentSlayerRank == null
+                        || currentSlayerRank.level() < DemonSlayerRank.KANOTO.level())) {
+                    description.add("");
+                    description.add("Requirement: You must be Kanoto rank or higher to start this quest.");
                 }
 
                 if (isActive) {
@@ -2476,6 +2531,15 @@ public final class QuestProgressionManager {
             && "spider_family".equals(context.group().stages().get(nextStageIndex).id());
     }
 
+    private static boolean isMugenTrainLocked(ServerPlayer player, QuestRuntimeContext context) {
+        if (!"cruel".equals(context.group().id())
+            || !"mugen_train".equals(context.stage().id())) {
+            return false;
+        }
+        DemonSlayerRank rank = DemonSlayerRankManager.getRank(player);
+        return rank == null || rank.level() < DemonSlayerRank.KANOTO.level();
+    }
+
     private static void applyRewards(ServerPlayer player, QuestRewardDefinition rewards) {
         if (rewards.experiencePoints() > 0) {
             player.giveExperiencePoints(rewards.experiencePoints());
@@ -2538,6 +2602,10 @@ public final class QuestProgressionManager {
 
         BlockPos targetPos = resolveMarkerTarget(player, context);
         if (targetPos != null) {
+            if (shouldUseApproximateHeight(player, context, targetPos)) {
+                return new Vec3(targetPos.getX() + 0.5D, player.getY(),
+                    targetPos.getZ() + 0.5D);
+            }
             return Vec3.atCenterOf(targetPos);
         }
 
@@ -2641,6 +2709,14 @@ public final class QuestProgressionManager {
     private static int initialStageIndex(ServerPlayer player, QuestGroupDefinition group) {
         if ("permanence".equals(group.id()) && isPermanenceFirstTasteCompleted(player) && group.stages().size() > 1) {
             return 1;
+        }
+        if ("cruel".equals(group.id())) {
+            for (int i = 0; i < group.stages().size(); i++) {
+                QuestStageDefinition stage = group.stages().get(i);
+                if (!hasCompletedQuestStage(player, group.id(), stage.id())) {
+                    return i;
+                }
+            }
         }
         return 0;
     }

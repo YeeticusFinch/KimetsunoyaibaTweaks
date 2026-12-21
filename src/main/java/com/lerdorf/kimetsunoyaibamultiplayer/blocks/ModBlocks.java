@@ -67,6 +67,400 @@ public class ModBlocks {
             .sound(SoundType.WOOD)
             .strength(2.0f, 3.0f)));
 
+    // Asakusa shingles
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES = registerBlock("asakusa_shingles",
+        () -> new Block(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_SLAB = registerBlock("asakusa_shingles_slab",
+        () -> new SlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_VERTICAL_SLAB = registerBlock("asakusa_shingles_vertical_slab",
+        () -> new VerticalSlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_STAIRS = registerBlock("asakusa_shingles_stairs",
+        () -> new StairBlock(Blocks.OAK_PLANKS.defaultBlockState(), BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_SIDEWAYS_STAIRS = registerBlock("asakusa_shingles_sideways_stairs",
+        () -> new SidewaysStairsBlock(BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    // Colored shingles
+    public static final RegistryObject<Block> BLACK_SHINGLES = registerBlock("black_shingles",
+        () -> new Block(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.COLOR_BLACK)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> BLACK_SHINGLES_SLAB = registerBlock("black_shingles_slab",
+        () -> new SlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.COLOR_BLACK)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> BLACK_SHINGLES_VERTICAL_SLAB = registerBlock("black_shingles_vertical_slab",
+        () -> new VerticalSlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.COLOR_BLACK)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> BLACK_SHINGLES_STAIRS = registerBlock("black_shingles_stairs",
+        () -> new StairBlock(Blocks.OAK_PLANKS.defaultBlockState(), BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.COLOR_BLACK)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> BLACK_SHINGLES_SIDEWAYS_STAIRS = registerBlock("black_shingles_sideways_stairs",
+        () -> new SidewaysStairsBlock(BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.COLOR_BLACK)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> PURPLE_SHINGLES = registerBlock("purple_shingles",
+        () -> new Block(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.COLOR_PURPLE)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> PURPLE_SHINGLES_SLAB = registerBlock("purple_shingles_slab",
+        () -> new SlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.COLOR_PURPLE)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> PURPLE_SHINGLES_VERTICAL_SLAB = registerBlock("purple_shingles_vertical_slab",
+        () -> new VerticalSlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.COLOR_PURPLE)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> PURPLE_SHINGLES_STAIRS = registerBlock("purple_shingles_stairs",
+        () -> new StairBlock(Blocks.OAK_PLANKS.defaultBlockState(), BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.COLOR_PURPLE)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> PURPLE_SHINGLES_SIDEWAYS_STAIRS = registerBlock("purple_shingles_sideways_stairs",
+        () -> new SidewaysStairsBlock(BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.COLOR_PURPLE)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> RED_SHINGLES = registerBlock("red_shingles",
+        () -> new Block(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.COLOR_RED)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> RED_SHINGLES_SLAB = registerBlock("red_shingles_slab",
+        () -> new SlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.COLOR_RED)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> RED_SHINGLES_VERTICAL_SLAB = registerBlock("red_shingles_vertical_slab",
+        () -> new VerticalSlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.COLOR_RED)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> RED_SHINGLES_STAIRS = registerBlock("red_shingles_stairs",
+        () -> new StairBlock(Blocks.OAK_PLANKS.defaultBlockState(), BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.COLOR_RED)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> RED_SHINGLES_SIDEWAYS_STAIRS = registerBlock("red_shingles_sideways_stairs",
+        () -> new SidewaysStairsBlock(BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.COLOR_RED)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    // Tile and shingle roof corners. These use horizontal facing only.
+    public static final RegistryObject<Block> TILE_ROOF_CORNER = registerBlock("tile_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.STONE, SoundType.STONE, true)));
+    public static final RegistryObject<Block> TILE_ROOF_CORNER_TOP = registerBlock("tile_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.STONE, SoundType.STONE, true)));
+    public static final RegistryObject<Block> TILE_ROOF_CORNER_BOTTOM = registerBlock("tile_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.STONE, SoundType.STONE, true)));
+    public static final RegistryObject<Block> TILE_SIDE_ROOF_CORNER = registerBlock("tile_side_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.STONE, SoundType.STONE, true), true));
+    public static final RegistryObject<Block> TILE_SIDE_ROOF_CORNER_TOP = registerBlock("tile_side_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.STONE, SoundType.STONE, true), true));
+    public static final RegistryObject<Block> TILE_SIDE_ROOF_CORNER_BOTTOM = registerBlock("tile_side_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.STONE, SoundType.STONE, true), true));
+
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_ROOF_CORNER = registerBlock("asakusa_shingles_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.WOOD, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_ROOF_CORNER_TOP = registerBlock("asakusa_shingles_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.WOOD, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_ROOF_CORNER_BOTTOM = registerBlock("asakusa_shingles_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.WOOD, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_SIDE_ROOF_CORNER = registerBlock("asakusa_shingles_side_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.WOOD, SoundType.WOOD, false), true));
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_SIDE_ROOF_CORNER_TOP = registerBlock("asakusa_shingles_side_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.WOOD, SoundType.WOOD, false), true));
+    public static final RegistryObject<Block> ASAKUSA_SHINGLES_SIDE_ROOF_CORNER_BOTTOM = registerBlock("asakusa_shingles_side_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.WOOD, SoundType.WOOD, false), true));
+
+    public static final RegistryObject<Block> BLACK_SHINGLES_ROOF_CORNER = registerBlock("black_shingles_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_BLACK, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> BLACK_SHINGLES_ROOF_CORNER_TOP = registerBlock("black_shingles_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_BLACK, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> BLACK_SHINGLES_ROOF_CORNER_BOTTOM = registerBlock("black_shingles_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_BLACK, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> BLACK_SHINGLES_SIDE_ROOF_CORNER = registerBlock("black_shingles_side_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_BLACK, SoundType.WOOD, false), true));
+    public static final RegistryObject<Block> BLACK_SHINGLES_SIDE_ROOF_CORNER_TOP = registerBlock("black_shingles_side_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_BLACK, SoundType.WOOD, false), true));
+    public static final RegistryObject<Block> BLACK_SHINGLES_SIDE_ROOF_CORNER_BOTTOM = registerBlock("black_shingles_side_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_BLACK, SoundType.WOOD, false), true));
+
+    public static final RegistryObject<Block> PURPLE_SHINGLES_ROOF_CORNER = registerBlock("purple_shingles_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_PURPLE, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> PURPLE_SHINGLES_ROOF_CORNER_TOP = registerBlock("purple_shingles_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_PURPLE, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> PURPLE_SHINGLES_ROOF_CORNER_BOTTOM = registerBlock("purple_shingles_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_PURPLE, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> PURPLE_SHINGLES_SIDE_ROOF_CORNER = registerBlock("purple_shingles_side_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_PURPLE, SoundType.WOOD, false), true));
+    public static final RegistryObject<Block> PURPLE_SHINGLES_SIDE_ROOF_CORNER_TOP = registerBlock("purple_shingles_side_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_PURPLE, SoundType.WOOD, false), true));
+    public static final RegistryObject<Block> PURPLE_SHINGLES_SIDE_ROOF_CORNER_BOTTOM = registerBlock("purple_shingles_side_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_PURPLE, SoundType.WOOD, false), true));
+
+    public static final RegistryObject<Block> RED_SHINGLES_ROOF_CORNER = registerBlock("red_shingles_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_RED, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> RED_SHINGLES_ROOF_CORNER_TOP = registerBlock("red_shingles_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_RED, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> RED_SHINGLES_ROOF_CORNER_BOTTOM = registerBlock("red_shingles_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_RED, SoundType.WOOD, false)));
+    public static final RegistryObject<Block> RED_SHINGLES_SIDE_ROOF_CORNER = registerBlock("red_shingles_side_roof_corner",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_RED, SoundType.WOOD, false), true));
+    public static final RegistryObject<Block> RED_SHINGLES_SIDE_ROOF_CORNER_TOP = registerBlock("red_shingles_side_roof_corner_top",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_RED, SoundType.WOOD, false), true));
+    public static final RegistryObject<Block> RED_SHINGLES_SIDE_ROOF_CORNER_BOTTOM = registerBlock("red_shingles_side_roof_corner_bottom",
+        () -> new RoofCornerBlock(roofCornerProperties(MapColor.COLOR_RED, SoundType.WOOD, false), true));
+
+    // Asakusa wood
+    public static final RegistryObject<Block> ASAKUSA_LOG = registerBlock("asakusa_log",
+        () -> new RotatedPillarBlock(BlockBehaviour.Properties.copy(Blocks.MANGROVE_LOG)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
+    public static final RegistryObject<Block> STRIPPED_ASAKUSA_LOG = registerBlock("stripped_asakusa_log",
+        () -> new RotatedPillarBlock(BlockBehaviour.Properties.copy(Blocks.STRIPPED_MANGROVE_LOG)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_WOOD = registerBlock("asakusa_wood",
+        () -> new RotatedPillarBlock(BlockBehaviour.Properties.copy(Blocks.MANGROVE_WOOD)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
+    public static final RegistryObject<Block> STRIPPED_ASAKUSA_WOOD = registerBlock("stripped_asakusa_wood",
+        () -> new RotatedPillarBlock(BlockBehaviour.Properties.copy(Blocks.STRIPPED_MANGROVE_WOOD)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_PLANKS = registerBlock("asakusa_planks",
+        () -> new Block(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_FENCE = registerBlock("asakusa_fence",
+        () -> new FenceBlock(BlockBehaviour.Properties.copy(Blocks.OAK_FENCE)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_SIDEWAYS_FENCE = registerBlock("asakusa_sideways_fence",
+        () -> new SidewaysFenceBlock(BlockBehaviour.Properties.copy(Blocks.OAK_FENCE)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> ASAKUSA_SLAB = registerBlock("asakusa_slab",
+        () -> new SlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_VERTICAL_SLAB = registerBlock("asakusa_vertical_slab",
+        () -> new VerticalSlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> ASAKUSA_STAIRS = registerBlock("asakusa_stairs",
+        () -> new StairBlock(Blocks.OAK_PLANKS.defaultBlockState(), BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_FENCE_GATE = registerBlock("asakusa_fence_gate",
+        () -> new FenceGateBlock(BlockBehaviour.Properties.copy(Blocks.OAK_FENCE_GATE)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f), WoodType.OAK));
+
+    public static final RegistryObject<Block> ASAKUSA_PRESSURE_PLATE = registerBlock("asakusa_pressure_plate",
+        () -> new PressurePlateBlock(PressurePlateBlock.Sensitivity.EVERYTHING,
+            BlockBehaviour.Properties.copy(Blocks.OAK_PRESSURE_PLATE)
+                .mapColor(MapColor.WOOD)
+                .sound(SoundType.WOOD)
+                .strength(0.5f),
+            BlockSetType.OAK));
+
+    public static final RegistryObject<Block> ASAKUSA_BUTTON = registerBlock("asakusa_button",
+        () -> new ButtonBlock(BlockBehaviour.Properties.copy(Blocks.OAK_BUTTON)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(0.5f), BlockSetType.OAK, 30, true));
+
+    public static final RegistryObject<Block> ASAKUSA_BAMBOO_FENCE = registerBlock("asakusa_bamboo_fence",
+        () -> new IronBarsBlock(BlockBehaviour.Properties.copy(Blocks.IRON_BARS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.BAMBOO_WOOD)
+            .strength(2.0f)));
+
+    public static final RegistryObject<Block> ASAKUSA_BAMBOO_SIDEWAYS_FENCE = registerBlock("asakusa_bamboo_sideways_fence",
+        () -> new SidewaysFenceBlock(BlockBehaviour.Properties.copy(Blocks.IRON_BARS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.BAMBOO_WOOD)
+            .strength(2.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> ASAKUSA_BAMBOO_FUSUMA = registerBlock("asakusa_bamboo_fusuma",
+        () -> new DarkBambooFusumaBlock(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(1.0f, 10.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> ASAKUSA_WALL = registerBlock("asakusa_wall",
+        () -> new WallBlock(BlockBehaviour.Properties.copy(Blocks.MANGROVE_LOG)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
+    public static final RegistryObject<Block> STRIPPED_ASAKUSA_WALL = registerBlock("stripped_asakusa_wall",
+        () -> new WallBlock(BlockBehaviour.Properties.copy(Blocks.STRIPPED_MANGROVE_LOG)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
+    // Pale oak wood
+    public static final RegistryObject<Block> PALE_OAK_LOG = registerBlock("pale_oak_log",
+        () -> new RotatedPillarBlock(BlockBehaviour.Properties.copy(Blocks.OAK_LOG)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
+    public static final RegistryObject<Block> STRIPPED_PALE_OAK_LOG = registerBlock("stripped_pale_oak_log",
+        () -> new RotatedPillarBlock(BlockBehaviour.Properties.copy(Blocks.STRIPPED_OAK_LOG)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
+    public static final RegistryObject<Block> PALE_OAK_PLANKS = registerBlock("pale_oak_planks",
+        () -> new Block(BlockBehaviour.Properties.copy(Blocks.OAK_PLANKS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> PALE_OAK_STAIRS = registerBlock("pale_oak_stairs",
+        () -> new StairBlock(Blocks.OAK_PLANKS.defaultBlockState(), BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> PALE_OAK_SIDEWAYS_STAIRS = registerBlock("pale_oak_sideways_stairs",
+        () -> new SidewaysStairsBlock(BlockBehaviour.Properties.copy(Blocks.OAK_STAIRS)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> PALE_OAK_FENCE = registerBlock("pale_oak_fence",
+        () -> new FenceBlock(BlockBehaviour.Properties.copy(Blocks.OAK_FENCE)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> PALE_OAK_SLAB = registerBlock("pale_oak_slab",
+        () -> new SlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)));
+
+    public static final RegistryObject<Block> PALE_OAK_VERTICAL_SLAB = registerBlock("pale_oak_vertical_slab",
+        () -> new VerticalSlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f)
+            .noOcclusion()));
+
+    public static final RegistryObject<Block> PALE_OAK_FENCE_GATE = registerBlock("pale_oak_fence_gate",
+        () -> new FenceGateBlock(BlockBehaviour.Properties.copy(Blocks.OAK_FENCE_GATE)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f, 3.0f), WoodType.OAK));
+
+    public static final RegistryObject<Block> PALE_OAK_PRESSURE_PLATE = registerBlock("pale_oak_pressure_plate",
+        () -> new PressurePlateBlock(PressurePlateBlock.Sensitivity.EVERYTHING,
+            BlockBehaviour.Properties.copy(Blocks.OAK_PRESSURE_PLATE)
+                .mapColor(MapColor.WOOD)
+                .sound(SoundType.WOOD)
+                .strength(0.5f),
+            BlockSetType.OAK));
+
+    public static final RegistryObject<Block> PALE_OAK_BUTTON = registerBlock("pale_oak_button",
+        () -> new ButtonBlock(BlockBehaviour.Properties.copy(Blocks.OAK_BUTTON)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(0.5f), BlockSetType.OAK, 30, true));
+
+    public static final RegistryObject<Block> PALE_OAK_WALL = registerBlock("pale_oak_wall",
+        () -> new WallBlock(BlockBehaviour.Properties.copy(Blocks.OAK_LOG)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
+    public static final RegistryObject<Block> STRIPPED_PALE_OAK_WALL = registerBlock("stripped_pale_oak_wall",
+        () -> new WallBlock(BlockBehaviour.Properties.copy(Blocks.STRIPPED_OAK_LOG)
+            .mapColor(MapColor.WOOD)
+            .sound(SoundType.WOOD)
+            .strength(2.0f)));
+
     public static final RegistryObject<Block> WISTERIA_VERTICAL_SLAB = registerBlock("wisteria_vertical_slab",
         () -> new VerticalSlabBlock(BlockBehaviour.Properties.copy(Blocks.OAK_SLAB)
             .mapColor(MapColor.WOOD)
@@ -1189,6 +1583,16 @@ public class ModBlocks {
             .sound(SoundType.WOOD)
             .strength(2.0f, 3.0f)
             .noOcclusion();
+    }
+
+    private static BlockBehaviour.Properties roofCornerProperties(MapColor mapColor, SoundType sound, boolean requiresTool) {
+        BlockBehaviour.Properties properties = BlockBehaviour.Properties.copy(
+                mapColor == MapColor.STONE ? Blocks.STONE_BRICKS : Blocks.OAK_PLANKS)
+            .mapColor(mapColor)
+            .sound(sound)
+            .strength(mapColor == MapColor.STONE ? 1.5f : 2.0f, mapColor == MapColor.STONE ? 6.0f : 3.0f)
+            .noOcclusion();
+        return requiresTool ? properties.requiresCorrectToolForDrops() : properties;
     }
 
     private static RegistryObject<LotusBlock> registerLotusBlock() {
