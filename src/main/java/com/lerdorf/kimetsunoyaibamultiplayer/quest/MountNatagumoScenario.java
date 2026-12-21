@@ -133,6 +133,14 @@ public final class MountNatagumoScenario {
     private static final String RUI_OUTCOME_DIALOGUE_SENT = "KnYNatagumoRuiOutcomeDialogueSent";
     private static final String RUI_OUTCOME_DIALOGUE_END_TICK = "KnYNatagumoRuiOutcomeDialogueEndTick";
     private static final String RUI_RESCUE_SHINOBU_UUID = "KnYNatagumoRescueShinobuUuid";
+    private static final String RUI_HEADQUARTERS_SEQUENCE_STARTED =
+        "KnYNatagumoRuiHeadquartersSequenceStarted";
+    private static final String RUI_HEADQUARTERS_TELEPORT_TICK =
+        "KnYNatagumoRuiHeadquartersTeleportTick";
+    private static final String RUI_HEADQUARTERS_DIALOGUE_END_TICK =
+        "KnYNatagumoRuiHeadquartersDialogueEndTick";
+    private static final String RUI_HEADQUARTERS_UBUYASHIKI_TAG =
+        "KnYNatagumoRuiHeadquartersUbuyashiki";
     public static final String SLAYER_KILL_COUNT = "KnYNatagumoDemonSlayerKillCount";
     public static final String TANJIRO_NEZUKO_BOX = "KnYNatagumoTanjiroNezukoBox";
 
@@ -638,6 +646,9 @@ public final class MountNatagumoScenario {
         player.getPersistentData().remove(RUI_OUTCOME_DIALOGUE_SENT);
         player.getPersistentData().remove(RUI_OUTCOME_DIALOGUE_END_TICK);
         player.getPersistentData().remove(RUI_RESCUE_SHINOBU_UUID);
+        player.getPersistentData().remove(RUI_HEADQUARTERS_SEQUENCE_STARTED);
+        player.getPersistentData().remove(RUI_HEADQUARTERS_TELEPORT_TICK);
+        player.getPersistentData().remove(RUI_HEADQUARTERS_DIALOGUE_END_TICK);
     }
 
     public static void tickRuiSummitEncounter(ServerPlayer player, QuestRuntimeContext context) {
@@ -735,7 +746,28 @@ public final class MountNatagumoScenario {
             finishRuiOutcome(player, context);
         }
 
-        long endTick = player.getPersistentData().getLong(RUI_OUTCOME_DIALOGUE_END_TICK);
+        CompoundTag data = player.getPersistentData();
+        if (data.getBoolean(RUI_DEFEATED)
+            && !data.getBoolean(RUI_HEADQUARTERS_SEQUENCE_STARTED)) {
+            long outcomeEnd = data.getLong(RUI_OUTCOME_DIALOGUE_END_TICK);
+            if (outcomeEnd <= 0L || player.serverLevel().getGameTime() < outcomeEnd) {
+                return false;
+            }
+            long now = player.serverLevel().getGameTime();
+            long teleportTick = data.getLong(RUI_HEADQUARTERS_TELEPORT_TICK);
+            if (teleportTick <= 0L) {
+                data.putLong(RUI_HEADQUARTERS_TELEPORT_TICK, now + 80L);
+                return false;
+            }
+            if (now < teleportTick) {
+                return false;
+            }
+            startRuiHeadquartersSequence(player);
+        }
+
+        long endTick = data.getBoolean(RUI_HEADQUARTERS_SEQUENCE_STARTED)
+            ? data.getLong(RUI_HEADQUARTERS_DIALOGUE_END_TICK)
+            : data.getLong(RUI_OUTCOME_DIALOGUE_END_TICK);
         boolean finished = player.getPersistentData().getBoolean(RUI_OUTCOME_DIALOGUE_SENT)
             && endTick > 0L
             && player.serverLevel().getGameTime() >= endTick;
@@ -962,8 +994,6 @@ public final class MountNatagumoScenario {
     }
 
     public static void finishRuiOutcome(ServerPlayer player, QuestRuntimeContext context) {
-        // Rui's victory outcome teleports the player to Headquarters. Remove
-        // the shared Rui bar before changing locations.
         clearAllNatagumoBossBars();
         cleanupNatagumoCombatEntities(player.serverLevel(), player.blockPosition());
         if (player.getPersistentData().getBoolean(RUI_PLAYER_DEFEATED)
@@ -973,43 +1003,183 @@ public final class MountNatagumoScenario {
         }
         if (player.getPersistentData().getBoolean(RUI_DEFEATED)
             && !player.getPersistentData().getBoolean(RUI_OUTCOME_DIALOGUE_SENT)) {
-            player.getPersistentData().putBoolean(RUI_OUTCOME_DIALOGUE_SENT, true);
-            ServerLevel level = player.serverLevel();
-            BlockPos headquarters = QuestScenarioActions.findNearestStructure(level,
-                player.blockPosition(), ResourceLocation.fromNamespaceAndPath(
-                    KimetsunoyaibaMultiplayer.MODID, "headquarters"));
-            StructureMarkerEntity yard = headquarters == null ? null
-                : findMarker(level, headquarters, "yard_1");
-            BlockPos yardPos = yard == null
-                ? headquarters
-                : yard.blockPosition();
-            if (yardPos != null) {
-                player.teleportTo(yardPos.getX() + 0.5D, yardPos.getY(), yardPos.getZ() + 0.5D);
-            }
-            BlockPos scenePos = yardPos == null ? player.blockPosition() : yardPos;
-            Entity shinobu = spawn(player.serverLevel(),
-                ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "kocho"),
-                scenePos.offset(2, 0, 0), "KnYNatagumoShinobuVictory");
-            Entity giyu = spawn(player.serverLevel(),
-                ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "tomioka"),
-                scenePos.offset(-2, 0, 0), "KnYNatagumoGiyuVictory");
-            if (shinobu instanceof Mob mob) {
-                mob.setNoAi(false);
-                mob.setTarget(player);
-            }
-            if (giyu instanceof Mob mob) {
-                mob.setNoAi(false);
-                mob.setTarget(player);
-            }
-            QuestScenarioActions.sendDelayedMessages(player, List.of(
+            startRuiVictoryDialogue(player);
+        }
+    }
+
+    private static void startRuiVictoryDialogue(ServerPlayer player) {
+        CompoundTag data = player.getPersistentData();
+        if (data.getBoolean(RUI_OUTCOME_DIALOGUE_SENT)) {
+            return;
+        }
+
+        ServerLevel level = player.serverLevel();
+        data.putBoolean(RUI_OUTCOME_DIALOGUE_SENT, true);
+        int kills = data.getInt(SLAYER_KILL_COUNT);
+        Entity shinobu = spawn(level,
+            ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "kocho"),
+            player.blockPosition().offset(2, 0, 0), "KnYNatagumoShinobuVictory");
+        Entity giyu = spawn(level,
+            ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "tomioka"),
+            player.blockPosition().offset(-2, 0, 0), "KnYNatagumoGiyuVictory");
+        faceEntityAt(shinobu, player);
+        faceEntityAt(giyu, player);
+        if (shinobu instanceof Mob mob) {
+            mob.setNoAi(true);
+        }
+        if (giyu instanceof Mob mob) {
+            mob.setNoAi(true);
+        }
+
+        List<Component> messages;
+        if (kills >= 4) {
+            messages = List.of(
+                Component.literal("§5[Shinobu] §fYou defeated a Kizuki demon all on your own?"),
+                Component.literal("§3[Giyu] §fVery impressive, especially for a Mizunoe rank"),
+                Component.literal("§5[Shinobu] §fYou need to learn some discipline."),
+                Component.literal("§5[Shinobu] §fYou killed " + kills
+                    + " demon slayers on Mount Natagumo!"),
+                Component.literal("§3[Giyu] §fNo accomplishments will erase the blood on your hands"),
+                Component.literal("§5[Shinobu] §fWe will clean up the mountain, and then meet you at headquarters.")
+            );
+        } else {
+            messages = List.of(
                 Component.literal("§5[Shinobu] §fYou defeated a Kizuki demon all on your own?"),
                 Component.literal("§3[Giyu] §fVery impressive, especially for a Mizunoe rank"),
                 Component.literal("§5[Shinobu] §fWe will clean up the mountain, and then meet you at headquarters.")
-            ), 30);
-            player.getPersistentData().putLong(RUI_OUTCOME_DIALOGUE_END_TICK,
-                level.getGameTime() + 61L);
-            player.sendSystemMessage(Component.literal("§6Proceed to the nearest Demon Slayer Headquarters."));
+            );
         }
+        QuestScenarioActions.sendDelayedMessages(player, messages, 30);
+        data.putLong(RUI_OUTCOME_DIALOGUE_END_TICK,
+            level.getGameTime() + (messages.size() - 1L) * 30L + 1L);
+        player.sendSystemMessage(Component.literal("§6Proceed to the nearest Demon Slayer Headquarters."));
+    }
+
+    private static void startRuiHeadquartersSequence(ServerPlayer source) {
+        List<ServerPlayer> participants = findRuiQuestPlayers(source);
+        if (participants.isEmpty()) {
+            participants = List.of(source);
+        }
+
+        ServerLevel level = source.serverLevel();
+        ResourceLocation headquartersId = ResourceLocation.fromNamespaceAndPath(
+            KimetsunoyaibaMultiplayer.MODID, "headquarters");
+        BlockPos headquarters = QuestScenarioActions.findNearestLargeTiledStructure(
+            source.server.overworld(), source.blockPosition(), headquartersId, 8);
+        if (headquarters == null) {
+            source.sendSystemMessage(Component.literal(
+                "§cThe Demon Slayer Headquarters could not be located."));
+            source.getPersistentData().putBoolean(RUI_HEADQUARTERS_SEQUENCE_STARTED, true);
+            source.getPersistentData().putLong(RUI_HEADQUARTERS_DIALOGUE_END_TICK,
+                level.getGameTime() + 1L);
+            return;
+        }
+
+        discardRuiVictorySceneEntities(level, source.blockPosition());
+        loadHeadquartersMarkerArea(level, headquarters);
+        StructureMarkerEntity[] yards = {
+            findMarker(level, headquarters, "yard_0"),
+            findMarker(level, headquarters, "yard_1"),
+            findMarker(level, headquarters, "yard_2")
+        };
+        StructureMarkerEntity fallbackYard = yards[1] != null ? yards[1]
+            : yards[0] != null ? yards[0] : yards[2];
+
+        for (int index = 0; index < participants.size(); index++) {
+            ServerPlayer participant = participants.get(index);
+            CompoundTag data = participant.getPersistentData();
+            if (!data.getBoolean(RUI_OUTCOME_DIALOGUE_SENT)) {
+                startRuiVictoryDialogue(participant);
+            }
+            data.putBoolean(RUI_HEADQUARTERS_SEQUENCE_STARTED, true);
+            StructureMarkerEntity yard = yards[index % yards.length];
+            if (yard == null) {
+                yard = fallbackYard;
+            }
+            if (yard != null) {
+                participant.teleportTo(yard.getX() + 0.5D, yard.getY(), yard.getZ() + 0.5D);
+            } else {
+                participant.teleportTo(headquarters.getX() + 0.5D, headquarters.getY(),
+                    headquarters.getZ() + 0.5D);
+            }
+            faceEntityAt(participant, findMarker(level, headquarters, "path_1"));
+        }
+
+        StructureMarkerEntity ubuyashikiMarker = findMarker(level, headquarters, "ubuyashiki");
+        StructureMarkerEntity yard1 = yards[1] != null ? yards[1] : fallbackYard;
+        Entity ubuyashiki = findEntity(level, headquarters,
+            ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "ubuyashiki"),
+            RUI_HEADQUARTERS_UBUYASHIKI_TAG, 256.0D);
+        if (ubuyashiki == null && ubuyashikiMarker != null) {
+            ubuyashiki = spawn(level,
+                ResourceLocation.fromNamespaceAndPath("kimetsunoyaiba", "ubuyashiki"),
+                ubuyashikiMarker.blockPosition(), RUI_HEADQUARTERS_UBUYASHIKI_TAG);
+        }
+        if (ubuyashiki != null) {
+            faceEntityAt(ubuyashiki, yard1);
+            if (ubuyashiki instanceof Mob mob) {
+                mob.setNoAi(true);
+                mob.setNoGravity(true);
+            }
+        }
+
+        long dialogueEnd = level.getGameTime() + 31L;
+        for (ServerPlayer participant : participants) {
+            QuestScenarioActions.sendDelayedMessages(participant, List.of(
+                Component.literal("§5[Ubuyashiki] §f" + participant.getName().getString()
+                    + ", you defeated lower rank 5 demon all on your own, that is very impressive.")
+            ), 30);
+            participant.getPersistentData().putLong(RUI_HEADQUARTERS_DIALOGUE_END_TICK, dialogueEnd);
+        }
+    }
+
+    private static List<ServerPlayer> findRuiQuestPlayers(ServerPlayer source) {
+        List<ServerPlayer> participants = new java.util.ArrayList<>();
+        for (ServerPlayer candidate : source.serverLevel().players()) {
+            CompoundTag data = candidate.getPersistentData();
+            if (candidate == source
+                || ("cruel".equals(data.getString("KnYQuestActiveGroup"))
+                    && data.getInt("KnYQuestActiveStageIndex") == 3
+                    && data.getInt("KnYQuestActiveStepIndex") == 6
+                    && data.getBoolean(RUI_DEFEATED))) {
+                participants.add(candidate);
+            }
+        }
+        return participants;
+    }
+
+    private static void loadHeadquartersMarkerArea(ServerLevel level, BlockPos center) {
+        int chunkX = center.getX() >> 4;
+        int chunkZ = center.getZ() >> 4;
+        for (int x = -7; x <= 7; x++) {
+            for (int z = -7; z <= 7; z++) {
+                level.getChunk(chunkX + x, chunkZ + z, ChunkStatus.FULL, true);
+            }
+        }
+    }
+
+    private static void discardRuiVictorySceneEntities(ServerLevel level, BlockPos center) {
+        level.getEntities((Entity) null, new AABB(center).inflate(512.0D),
+            entity -> {
+                String tag = entity.getPersistentData()
+                    .getString(QuestScenarioActions.QUEST_NPC_ID_TAG);
+                return "KnYNatagumoShinobuVictory".equals(tag)
+                    || "KnYNatagumoGiyuVictory".equals(tag);
+            }).forEach(Entity::discard);
+    }
+
+    private static void faceEntityAt(Entity entity, Entity target) {
+        if (entity == null || target == null) {
+            return;
+        }
+        double dx = target.getX() - entity.getX();
+        double dz = target.getZ() - entity.getZ();
+        if (dx * dx + dz * dz < 1.0E-6D) {
+            return;
+        }
+        float yRot = (float) (Math.atan2(dz, dx) * 180.0D / Math.PI) - 90.0F;
+        entity.setYRot(yRot);
+        entity.setYHeadRot(yRot);
     }
 
     /**

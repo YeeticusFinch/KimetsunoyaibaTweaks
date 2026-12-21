@@ -1,20 +1,14 @@
+1.6.5714
+
 1.6.5713
-- Improved the Mount Natagumo quest opening sequence, including NPC placement, gravity, dialogue timing, and entrance pathfinding cleanup
-- Fixed Mount Natagumo boss encounters spawning duplicate Rui family members; only one quest-controlled Brother, Daughter, or Father can spawn
-- Fixed Spider Demon Father, Brother, and Daughter spawning outside their intended quest encounters
-- Mount Natagumo encounters now pause during daytime and resume at night without allowing demons to burn and die
-- Fixed Mount Natagumo ending progression so the next mission starts only after the ending dialogue finishes
-- Fixed Rui ending teleports, boss-bar cleanup, Headquarters yard placement, and Butterfly Mansion rescue placement
-- Butterfly Mansion rescues now use bed markers, spawn Shinobu at the medical bay, restore players to 25% health, and remove Omen of Muzan
-- Added Mission No.5 - Mugen Train as a WIP placeholder, locked until the player reaches Kanoto rank
-- Fixed Mount Natagumo's ordinary Demon Slayer spawning and spider-puppet cleanup
-- Mount Natagumo now uses the multiplayer mod's custom Rui boss entity
-- Fixed Spider Demon Father's locomotion to use the giant_walk animation
-- Fixed Kamanue Hideout structure-void handling; only saved air carves terrain, while structure void preserves surrounding terrain
-- Disabled Kamanue Hideout beard-box terrain adaptation to prevent excessive underground carving and generation freezes
-- Fixed Butterfly Mansion locating to use the same large-tiled placement procedure as Headquarters
-- Fixed the lotus renderer wrapper and lilypad rendering integration
-- Added the Rehabilitation Training WIP sidequest unlock after the Mount Natagumo rescue ending
+- Implemented Mount Natagumo quest (WIP)
+- Added Mission No.5 Mugen Train as a WIP placeholder, locked until the player reaches Kanoto rank
+- Fixed Spider Demon Father's animations
+- Added Kamanue Hideout structure
+- Added new Butterfly Mansion
+- Fixed lotus renderer (hopefully)
+- Added new shingle blocks
+- Added roof corner blocks
 
 1.6.5712
 - Added asakusa wood and asakusa tiles
