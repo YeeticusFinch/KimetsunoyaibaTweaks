@@ -256,6 +256,9 @@ During the Mount Natagumo quest, there will be a variable counter that keeps tra
 
 Step 1: Travel to Mount Natagumo, Inosuke and Zenitsu will stay since they’re still recovering, meet Tanjiro outside the Wisteria house, he’ll tell you he came to rest as he’s wounded by entirely different battles, he carries Nezuko on his back (this way you will fight the demons alone)
 
+The quest starts at kimetsunoyaibamultiplayer:wisteria_house
+
+Talk to Tanjiro. The waypoint will point to Tanjiro (in the `kimetsunoyaibamultiplayer:wisteria_house` structure, if there is no tanjiro entity in that structure, then one will spawn). If the player isn't near a `kimetsunoyaibamultiplayer:wisteria_house` structure, then the waypoint will point towards the nearest `kimetsunoyaibamultiplayer:wisteria_house` structure. Inosuke will be standing next to Tanjiro (if there is an inosuke entity in the `kimetsunoyaibamultiplayer:wisteria_house` structure, then Inosuke will pathfind/teleport over to be 2 blocks away from Tanjiro, otherwise a new inosuke will spawn).
 Talk to Tanjiro. The quest starts at the nearest `kimetsunoyaibamultiplayer:wisteria_house` structure, and the waypoint points to Tanjiro outside it. If there is no Tanjiro entity in that structure, one will spawn. Inosuke will be standing 2 blocks away from Tanjiro; an existing Inosuke will be moved there, otherwise a new Inosuke will spawn. Tanjiro carries Nezuko on his back.
 
 40 ticks between each dialog line. After the first Kasugai Crow caw, wait an additional 60 ticks before continuing:
